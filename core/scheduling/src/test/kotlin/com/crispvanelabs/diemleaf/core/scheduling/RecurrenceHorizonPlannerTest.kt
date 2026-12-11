@@ -1,0 +1,76 @@
+package com.crispvanelabs.diemleaf.core.scheduling
+
+import com.crispvanelabs.diemleaf.core.model.AlertRule
+import com.crispvanelabs.diemleaf.core.model.ExceptionType
+import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.RecurrenceException
+import com.crispvanelabs.diemleaf.core.model.ScheduleItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+
+class RecurrenceHorizonPlannerTest {
+
+    @Test
+    fun plansMultipleAlertOffsetsAndFiltersPastTriggers() {
+        val now = Instant.parse("2026-12-12T08:00:00Z")
+        val eventStart = Instant.parse("2026-12-12T09:00:00Z")
+        val item = ScheduleItem(
+            id = "evt-1",
+            collectionId = "personal",
+            kind = ItemKind.EVENT,
+            title = "Dentist",
+            startInstant = eventStart,
+            endInstant = eventStart.plus(Duration.ofMinutes(45)),
+            zoneId = ZoneId.of("UTC"),
+            alerts = listOf(
+                AlertRule("a-1", -120), // 07:00 -> in the past, should be filtered out
+                AlertRule("a-2", -15),  // 08:45 -> future, included
+                AlertRule("a-3", 0),    // 09:00 -> future, included
+            ),
+        )
+
+        val triggers = RecurrenceHorizonPlanner.planTriggers(
+            itemsWithExceptions = listOf(item to emptyList()),
+            now = now,
+        )
+
+        assertEquals(2, triggers.size)
+        assertEquals(Instant.parse("2026-12-12T08:45:00Z").toEpochMilli(), triggers[0].fireAtEpochMs)
+        assertEquals(Instant.parse("2026-12-12T09:00:00Z").toEpochMilli(), triggers[1].fireAtEpochMs)
+    }
+
+    @Test
+    fun skippedRecurrenceExceptionProducesZeroAlarmTriggers() {
+        val now = Instant.parse("2026-12-12T08:00:00Z")
+        val start = Instant.parse("2026-12-12T09:00:00Z")
+        val item = ScheduleItem(
+            id = "rem-daily",
+            collectionId = "personal",
+            kind = ItemKind.REMINDER,
+            title = "Daily standup",
+            startInstant = start,
+            zoneId = ZoneId.of("UTC"),
+            rrule = "FREQ=DAILY;COUNT=2",
+        )
+        val skippedFirst = RecurrenceException(
+            id = "ex-1",
+            itemId = "rem-daily",
+            originalOccurrenceInstant = start,
+            type = ExceptionType.SKIPPED,
+        )
+
+        val triggers = RecurrenceHorizonPlanner.planTriggers(
+            itemsWithExceptions = listOf(item to listOf(skippedFirst)),
+            now = now,
+            horizon = Duration.ofDays(3),
+        )
+
+        assertEquals(1, triggers.size)
+        assertTrue(triggers.none { it.occurrenceEpochMs == start.toEpochMilli() })
+        assertEquals(Instant.parse("2026-12-13T09:00:00Z").toEpochMilli(), triggers[0].fireAtEpochMs)
+    }
+}
