@@ -1,0 +1,184 @@
+package com.crispvanelabs.diemleaf.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
+import androidx.room.Upsert
+import com.crispvanelabs.diemleaf.core.database.entity.AlarmTriggerEntity
+import com.crispvanelabs.diemleaf.core.database.entity.AlertRuleEntity
+import com.crispvanelabs.diemleaf.core.database.entity.CollectionEntity
+import com.crispvanelabs.diemleaf.core.database.entity.RecurrenceExceptionEntity
+import com.crispvanelabs.diemleaf.core.database.entity.ScheduleItemEntity
+import com.crispvanelabs.diemleaf.core.database.entity.SubtaskEntity
+import kotlinx.coroutines.flow.Flow
+
+data class ScheduleItemWithDetails(
+    @Embedded val item: ScheduleItemEntity,
+    @Relation(parentColumn = "id", entityColumn = "item_id")
+    val subtasks: List<SubtaskEntity>,
+    @Relation(parentColumn = "id", entityColumn = "item_id")
+    val alerts: List<AlertRuleEntity>,
+    @Relation(parentColumn = "id", entityColumn = "item_id")
+    val exceptions: List<RecurrenceExceptionEntity>,
+)
+
+@Dao
+interface CollectionDao {
+    @Query("SELECT * FROM collections ORDER BY sort_order ASC, name ASC")
+    fun observeAll(): Flow<List<CollectionEntity>>
+
+    @Upsert
+    suspend fun upsert(collection: CollectionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDefaultsIfAbsent(collections: List<CollectionEntity>)
+
+    @Query("DELETE FROM collections WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface ScheduleItemDao {
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM schedule_items
+        WHERE status != 'CANCELLED'
+          AND (
+            rrule IS NOT NULL
+            OR (start_epoch_ms IS NOT NULL AND start_epoch_ms <= :windowEndMs AND COALESCE(end_epoch_ms, start_epoch_ms) >= :windowStartMs)
+          )
+        ORDER BY start_epoch_ms ASC
+        """
+    )
+    fun observeItemsForWindow(
+        windowStartMs: Long,
+        windowEndMs: Long,
+    ): Flow<List<ScheduleItemWithDetails>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM schedule_items
+        WHERE kind IN ('REMINDER', 'TIME_BLOCK')
+          AND status = 'ACTIVE'
+        ORDER BY is_flagged DESC, priority DESC, start_epoch_ms ASC
+        """
+    )
+    fun observeActiveReminders(): Flow<List<ScheduleItemWithDetails>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM schedule_items
+        WHERE kind = 'REMINDER'
+          AND start_epoch_ms IS NULL
+          AND status = 'ACTIVE'
+        ORDER BY priority DESC, created_at_ms DESC
+        """
+    )
+    fun observeFloatingInboxReminders(): Flow<List<ScheduleItemWithDetails>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT schedule_items.* FROM schedule_items
+        JOIN schedule_items_fts ON schedule_items.rowid = schedule_items_fts.rowid
+        WHERE schedule_items_fts MATCH :ftsQuery
+          AND schedule_items.status != 'CANCELLED'
+        ORDER BY schedule_items.updated_at_ms DESC
+        LIMIT 100
+        """
+    )
+    fun searchItems(ftsQuery: String): Flow<List<ScheduleItemWithDetails>>
+
+    @Transaction
+    @Query("SELECT * FROM schedule_items WHERE id = :id")
+    suspend fun getById(id: String): ScheduleItemWithDetails?
+
+    @Upsert
+    suspend fun upsertItem(item: ScheduleItemEntity)
+
+    @Upsert
+    suspend fun upsertSubtasks(subtasks: List<SubtaskEntity>)
+
+    @Upsert
+    suspend fun upsertAlerts(alerts: List<AlertRuleEntity>)
+
+    @Upsert
+    suspend fun upsertException(exception: RecurrenceExceptionEntity)
+
+    @Query("DELETE FROM subtasks WHERE item_id = :itemId")
+    suspend fun deleteSubtasksForItem(itemId: String)
+
+    @Query("DELETE FROM alert_rules WHERE item_id = :itemId")
+    suspend fun deleteAlertsForItem(itemId: String)
+
+    @Transaction
+    suspend fun upsertItemWithDetails(
+        item: ScheduleItemEntity,
+        subtasks: List<SubtaskEntity>,
+        alerts: List<AlertRuleEntity>,
+    ) {
+        upsertItem(item)
+        deleteSubtasksForItem(item.id)
+        if (subtasks.isNotEmpty()) upsertSubtasks(subtasks)
+        deleteAlertsForItem(item.id)
+        if (alerts.isNotEmpty()) upsertAlerts(alerts)
+    }
+
+    @Query(
+        """
+        UPDATE schedule_items
+        SET status = 'COMPLETED', completed_at_ms = :completedAtMs, updated_at_ms = :completedAtMs
+        WHERE id = :id
+        """
+    )
+    suspend fun markCompleted(id: String, completedAtMs: Long)
+
+    @Query(
+        """
+        UPDATE schedule_items
+        SET kind = 'TIME_BLOCK', start_epoch_ms = :startEpochMs, end_epoch_ms = :endEpochMs,
+            zone_id = :zoneId, is_all_day = 0, updated_at_ms = :updatedAtMs
+        WHERE id = :id
+        """
+    )
+    suspend fun convertToTimeBlock(
+        id: String,
+        startEpochMs: Long,
+        endEpochMs: Long,
+        zoneId: String,
+        updatedAtMs: Long,
+    )
+
+    @Query("DELETE FROM schedule_items WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface AlarmTriggerDao {
+    @Query(
+        """
+        SELECT * FROM alarm_triggers
+        WHERE state = 'SCHEDULED' AND fire_at_epoch_ms >= :fromEpochMs
+        ORDER BY fire_at_epoch_ms ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun getUpcomingScheduled(fromEpochMs: Long, limit: Int = 32): List<AlarmTriggerEntity>
+
+    @Upsert
+    suspend fun upsertAll(triggers: List<AlarmTriggerEntity>)
+
+    @Query("UPDATE alarm_triggers SET state = :state WHERE trigger_id = :triggerId")
+    suspend fun updateState(triggerId: Long, state: String)
+
+    @Query("DELETE FROM alarm_triggers WHERE item_id = :itemId AND state = 'SCHEDULED'")
+    suspend fun clearScheduledForItem(itemId: String)
+}
