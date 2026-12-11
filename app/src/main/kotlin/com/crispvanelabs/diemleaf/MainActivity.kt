@@ -31,7 +31,7 @@ import com.crispvanelabs.diemleaf.feature.agenda.AgendaScreen
 import com.crispvanelabs.diemleaf.feature.calendar.CalendarScreen
 import com.crispvanelabs.diemleaf.feature.quickadd.QuickAddBottomSheet
 import com.crispvanelabs.diemleaf.feature.reminders.RemindersScreen
-import com.crispvanelabs.diemleaf.feature.settings.SettingsPlaceholderScreen
+import com.crispvanelabs.diemleaf.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -100,7 +100,7 @@ private fun DiemleafAppShell() {
                     TopDestination.TODAY -> AgendaScreen()
                     TopDestination.CALENDAR -> CalendarScreen()
                     TopDestination.REMINDERS -> RemindersScreen()
-                    TopDestination.SETTINGS -> SettingsPlaceholderScreen()
+                    TopDestination.SETTINGS -> SettingsScreen()
                 }
             }
         }
