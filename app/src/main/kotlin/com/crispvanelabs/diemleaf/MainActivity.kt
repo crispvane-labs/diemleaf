@@ -27,7 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
-import com.crispvanelabs.diemleaf.feature.agenda.AgendaPlaceholderScreen
+import com.crispvanelabs.diemleaf.feature.agenda.AgendaScreen
 import com.crispvanelabs.diemleaf.feature.calendar.CalendarPlaceholderScreen
 import com.crispvanelabs.diemleaf.feature.quickadd.QuickAddBottomSheet
 import com.crispvanelabs.diemleaf.feature.reminders.RemindersPlaceholderScreen
@@ -97,7 +97,7 @@ private fun DiemleafAppShell() {
                     .padding(innerPadding)
             ) {
                 when (currentDestination) {
-                    TopDestination.TODAY -> AgendaPlaceholderScreen()
+                    TopDestination.TODAY -> AgendaScreen()
                     TopDestination.CALENDAR -> CalendarPlaceholderScreen()
                     TopDestination.REMINDERS -> RemindersPlaceholderScreen()
                     TopDestination.SETTINGS -> SettingsPlaceholderScreen()
