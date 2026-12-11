@@ -89,7 +89,13 @@ fun QuickAddBottomSheet(
                 onValueChange = viewModel::onInputChanged,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Event or reminder") },
-                placeholder = { Text("e.g. Dentist next Thu 2:30pm for 45m, 2h before") },
+                placeholder = { Text("e.g. Dentist next Thursday two thirty pm for forty five minutes") },
+                supportingText = {
+                    val draft = state.draft
+                    if (draft != null && draft.normalizedInput != draft.rawInput) {
+                        Text("Recognized: ${draft.normalizedInput}")
+                    }
+                },
                 minLines = 2,
                 maxLines = 4,
             )
@@ -131,7 +137,7 @@ fun QuickAddBottomSheet(
                         }
                         val durationSuffix = draft.endInstant?.let { end ->
                             val mins = Duration.between(start, end).toMinutes()
-                            if (mins > 0) " (${mins}m)" else ""
+                            if (mins > 0) " (${formatMinutesHuman(mins)})" else ""
                         }.orEmpty()
 
                         AssistChip(
@@ -158,7 +164,9 @@ fun QuickAddBottomSheet(
                     }
 
                     if (draft.alertOffsetsMinutes.isNotEmpty()) {
-                        val label = draft.alertOffsetsMinutes.joinToString(", ") { "${-it}m before" }
+                        val label = draft.alertOffsetsMinutes.joinToString(", ") {
+                            "${formatMinutesHuman((-it).toLong())} before"
+                        }
                         AssistChip(
                             onClick = {},
                             label = { Text(label) },
@@ -181,4 +189,17 @@ fun QuickAddBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+}
+
+private fun formatMinutesHuman(totalMinutes: Long): String = when {
+    totalMinutes >= 1440L && totalMinutes % 1440L == 0L -> {
+        val days = totalMinutes / 1440L
+        if (days == 1L) "1 day" else "$days days"
+    }
+    totalMinutes >= 60L && totalMinutes % 60L == 0L -> {
+        val hours = totalMinutes / 60L
+        if (hours == 1L) "1 hour" else "$hours hours"
+    }
+    totalMinutes == 1L -> "1 minute"
+    else -> "$totalMinutes minutes"
 }

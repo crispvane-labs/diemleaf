@@ -13,6 +13,7 @@ enum class ParseProvenance {
 
 data class ParsedDraft(
     val rawInput: String,
+    val normalizedInput: String = rawInput,
     val title: String,
     val kind: ItemKind,
     val startInstant: Instant?,

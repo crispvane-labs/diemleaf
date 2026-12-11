@@ -105,4 +105,43 @@ class DeterministicNaturalLanguageParserTest {
         assertTrue(draft.rawInput.length <= DeterministicNaturalLanguageParser.MAX_INPUT_LENGTH)
         assertEquals(500, draft.title.length)
     }
+
+    @Test
+    fun parsesPureEnglishWordsWithFourtyAndThursday() = runTest {
+        val draft = parser.parse(
+            input = "Dentist next Thursday two thirty pm for fourty five minutes, remind me two hours before",
+            now = fixedNow,
+        )
+
+        assertEquals("Dentist", draft.title)
+        assertEquals(ItemKind.EVENT, draft.kind)
+        assertEquals(
+            "Dentist next Thursday 2:30 pm for 45 minutes, remind me 2 hours before",
+            draft.normalizedInput,
+        )
+        val expectedStart = ZonedDateTime.of(LocalDate.of(2026, 12, 17), LocalTime.of(14, 30), sydney).toInstant()
+        assertEquals(expectedStart, draft.startInstant)
+        assertEquals(Duration.ofMinutes(45), Duration.between(draft.startInstant, draft.endInstant))
+        assertEquals(listOf(-120), draft.alertOffsetsMinutes)
+    }
+
+    @Test
+    fun parsesBareThursdayAndThuWithFortyFiveMinutes() = runTest {
+        val fullDay = parser.parse(
+            input = "Dentist Thursday two thirty pm for forty five minutes",
+            now = fixedNow,
+        )
+        val shortDay = parser.parse(
+            input = "Dentist Thu two thirty pm for forty five minutes",
+            now = fixedNow,
+        )
+
+        val expectedStart = ZonedDateTime.of(LocalDate.of(2026, 12, 17), LocalTime.of(14, 30), sydney).toInstant()
+        assertEquals("Dentist", fullDay.title)
+        assertEquals("Dentist", shortDay.title)
+        assertEquals(expectedStart, fullDay.startInstant)
+        assertEquals(expectedStart, shortDay.startInstant)
+        assertEquals(Duration.ofMinutes(45), Duration.between(fullDay.startInstant, fullDay.endInstant))
+        assertEquals(Duration.ofMinutes(45), Duration.between(shortDay.startInstant, shortDay.endInstant))
+    }
 }

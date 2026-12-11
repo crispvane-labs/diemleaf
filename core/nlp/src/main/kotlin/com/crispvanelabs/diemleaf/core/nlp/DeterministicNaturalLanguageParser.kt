@@ -25,7 +25,8 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
         now: ZonedDateTime,
     ): ParsedDraft {
         val bounded = input.trim().take(MAX_INPUT_LENGTH)
-        var working = bounded
+        val normalized = EnglishNumberWordNormalizer.normalize(bounded)
+        var working = normalized
 
         // 1. Detect explicit reminder intent prefix
         var explicitReminder = false
@@ -132,6 +133,7 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
 
         return ParsedDraft(
             rawInput = bounded,
+            normalizedInput = normalized,
             title = cleanedTitle,
             kind = kind,
             startInstant = startInstant,
@@ -241,6 +243,13 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
                 return Triple(date, null, text.removeRange(match.range).trim())
             }
         }
+        BARE_DAY_OF_WEEK_REGEX.find(text)?.let { match ->
+            val dow = parseDayOfWeek(match.groupValues[1])
+            if (dow != null) {
+                val date = today.with(TemporalAdjusters.nextOrSame(dow))
+                return Triple(date, null, text.removeRange(match.range).trim())
+            }
+        }
         return Triple(null, null, text)
     }
 
@@ -341,6 +350,10 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
         private val TODAY_REGEX = Regex("""\btoday\b""", RegexOption.IGNORE_CASE)
         private val NEXT_DAY_OF_WEEK_REGEX = Regex(
             """\b(next|this|on)\s+(monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat|sunday|sun)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val BARE_DAY_OF_WEEK_REGEX = Regex(
+            """\b(monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat|sunday|sun)\b""",
             RegexOption.IGNORE_CASE,
         )
         private val TIME_12H_REGEX = Regex(
