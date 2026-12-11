@@ -1,0 +1,89 @@
+name: Diemleaf Android CI & SBOM Provenance
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-build-and-sbom:
+    name: Zero-PII, Unit Tests, Release AAB & CycloneDX SBOM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Zero-PII, local-path & secret audit
+        run: |
+          if git log -p -- ':!.githooks/pre-commit' ':!.github/workflows/ci.yml' | grep -Eq '(/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/|AIza[0-9A-Za-z_-]{35}|AKIA[0-9A-Z]{16}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY)'; then
+            echo "ERROR: Prohibited PII, local path, or secret found in Git history." >&2
+            exit 1
+          fi
+          echo "Zero-PII and secret history audit passed."
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run all core unit tests
+        run: |
+          ./gradlew \
+            :core:model:test \
+            :core:database:testDebugUnitTest \
+            :core:nlp:testDebugUnitTest \
+            :core:scheduling:testDebugUnitTest \
+            :core:interop:testDebugUnitTest \
+            --no-daemon
+
+      - name: Build R8-shrunk release App Bundle
+        run: ./gradlew :app:bundleRelease --no-daemon
+
+      - name: Verify zero INTERNET permission & 16 KB ELF alignment
+        run: |
+          MANIFEST="app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml"
+          if grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            echo "ERROR: Unexpected INTERNET permission detected in release manifest." >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, struct, sys, zipfile
+          aab = "app/build/outputs/bundle/release/app-release.aab"
+          size_mb = os.path.getsize(aab) / (1024 * 1024)
+          print(f"Release AAB size: {size_mb:.2f} MB")
+          assert size_mb <= 200.0, f"AAB exceeds 200 MB limit: {size_mb:.2f} MB"
+          with zipfile.ZipFile(aab) as z:
+              for info in z.infolist():
+                  if not info.filename.endswith(".so"):
+                      continue
+                  data = z.read(info.filename)
+                  if data[:4] == b"\x7fELF" and data[4] == 2:
+                      e_phoff = struct.unpack_from("<Q", data, 32)[0]
+                      e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+                      for i in range(e_phnum):
+                          off = e_phoff + i * e_phentsize
+                          if struct.unpack_from("<I", data, off)[0] == 1:
+                              p_align = struct.unpack_from("<Q", data, off + 48)[0]
+                              assert p_align >= 16384 and p_align % 16384 == 0, f"16KB alignment failed: {info.filename} ({p_align})"
+          print("Zero-INTERNET and 16 KB ELF alignment checks passed.")
+          PY
+
+      - name: Generate CycloneDX SBOM (EU CRA Art. 14)
+        uses: anchore/sbom-action@v0
+        with:
+          format: cyclonedx-json
+          output-file: sbom-diemleaf.cdx.json
+          upload-artifact: true
+          artifact-name: diemleaf-cyclonedx-sbom
