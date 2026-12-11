@@ -17,11 +17,11 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Today
@@ -72,11 +72,11 @@ private enum class AppDestination(
     val selectedIcon: ImageVector = icon,
     val showInBottomBar: Boolean = true,
 ) {
-    TODAY(R.string.nav_today, Icons.Outlined.Today),
     CALENDAR(R.string.nav_calendar, Icons.Outlined.CalendarMonth),
     REMINDERS(R.string.nav_reminders, Icons.Outlined.CheckCircle),
-    INTEGRATED(R.string.nav_integrated, Icons.Outlined.EventNote),
+    INTEGRATED(R.string.nav_integrated, Icons.AutoMirrored.Outlined.EventNote),
     PINNED(R.string.nav_pinned, Icons.Outlined.StarOutline, Icons.Filled.Star),
+    TODAY(R.string.nav_today, Icons.Outlined.Today),
     SETTINGS(R.string.nav_settings, Icons.Outlined.Settings, showInBottomBar = false),
 }
 
