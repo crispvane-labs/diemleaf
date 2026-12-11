@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
 import com.crispvanelabs.diemleaf.feature.agenda.AgendaPlaceholderScreen
 import com.crispvanelabs.diemleaf.feature.calendar.CalendarPlaceholderScreen
+import com.crispvanelabs.diemleaf.feature.quickadd.QuickAddBottomSheet
 import com.crispvanelabs.diemleaf.feature.reminders.RemindersPlaceholderScreen
 import com.crispvanelabs.diemleaf.feature.settings.SettingsPlaceholderScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -59,6 +60,7 @@ private enum class TopDestination(
 @Composable
 private fun DiemleafAppShell() {
     var currentDestination by rememberSaveable { mutableStateOf(TopDestination.TODAY) }
+    var showQuickAdd by rememberSaveable { mutableStateOf(false) }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -80,7 +82,7 @@ private fun DiemleafAppShell() {
         Scaffold(
             floatingActionButton = {
                 if (currentDestination != TopDestination.SETTINGS) {
-                    FloatingActionButton(onClick = { /* Quick-Add sheet wired in Milestone 2 */ }) {
+                    FloatingActionButton(onClick = { showQuickAdd = true }) {
                         Icon(
                             imageVector = Icons.Filled.Add,
                             contentDescription = stringResource(R.string.action_quick_add),
@@ -102,5 +104,9 @@ private fun DiemleafAppShell() {
                 }
             }
         }
+    }
+
+    if (showQuickAdd) {
+        QuickAddBottomSheet(onDismiss = { showQuickAdd = false })
     }
 }
