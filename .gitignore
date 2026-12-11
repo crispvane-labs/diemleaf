@@ -1,0 +1,41 @@
+# Gradle & Android build outputs
+.gradle/
+build/
+**/build/
+.kotlin/
+.cxx/
+captures/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.bin
+
+# Local machine & IDE config (never commit local paths)
+local.properties
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+.externalNativeBuild/
+
+# Signing keys, credentials & secrets
+.env
+.env.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+google-services.json
+service-account*.json
+
+# Dual-target untracked store release artifacts
+dist/
+
+# OS metadata
+.DS_Store
+Thumbs.db
