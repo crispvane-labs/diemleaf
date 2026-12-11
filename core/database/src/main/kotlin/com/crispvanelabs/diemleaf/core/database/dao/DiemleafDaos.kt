@@ -98,6 +98,30 @@ interface ScheduleItemDao {
     fun searchItems(ftsQuery: String): Flow<List<ScheduleItemWithDetails>>
 
     @Transaction
+    @Query(
+        """
+        SELECT * FROM schedule_items
+        WHERE status != 'CANCELLED'
+          AND (start_epoch_ms IS NOT NULL OR rrule IS NOT NULL)
+        ORDER BY start_epoch_ms ASC, updated_at_ms DESC
+        """
+    )
+    fun observeAllScheduledItems(): Flow<List<ScheduleItemWithDetails>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM schedule_items
+        WHERE is_flagged = 1
+          AND status != 'CANCELLED'
+        ORDER BY CASE WHEN start_epoch_ms IS NULL THEN 1 ELSE 0 END ASC,
+                 start_epoch_ms ASC,
+                 updated_at_ms DESC
+        """
+    )
+    fun observePinnedItems(): Flow<List<ScheduleItemWithDetails>>
+
+    @Transaction
     @Query("SELECT * FROM schedule_items WHERE id = :id")
     suspend fun getById(id: String): ScheduleItemWithDetails?
 
@@ -140,6 +164,15 @@ interface ScheduleItemDao {
         """
     )
     suspend fun markCompleted(id: String, completedAtMs: Long)
+
+    @Query(
+        """
+        UPDATE schedule_items
+        SET is_flagged = :isPinned, updated_at_ms = :updatedAtMs
+        WHERE id = :id
+        """
+    )
+    suspend fun setPinned(id: String, isPinned: Boolean, updatedAtMs: Long)
 
     @Query(
         """

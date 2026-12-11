@@ -29,6 +29,7 @@ data class AgendaEntryUi(
     val isCompleted: Boolean,
     val isOverdue: Boolean,
     val isFloating: Boolean,
+    val isPinned: Boolean,
 )
 
 data class AgendaUiState(
@@ -86,6 +87,7 @@ class AgendaViewModel @Inject constructor(
                     isCompleted = occ.isCompleted,
                     isOverdue = isOverdue,
                     isFloating = false,
+                    isPinned = domain.isFlagged,
                 )
             }
         }
@@ -102,6 +104,7 @@ class AgendaViewModel @Inject constructor(
                 isCompleted = false,
                 isOverdue = false,
                 isFloating = true,
+                isPinned = domain.isFlagged,
             )
         }
 
@@ -121,6 +124,12 @@ class AgendaViewModel @Inject constructor(
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+        }
+    }
+
+    fun onTogglePinned(itemId: String, currentlyPinned: Boolean) {
+        viewModelScope.launch {
+            scheduleItemDao.setPinned(itemId, !currentlyPinned, Instant.now().toEpochMilli())
         }
     }
 }

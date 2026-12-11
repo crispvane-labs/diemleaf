@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -100,8 +102,11 @@ fun QuickAddBottomSheet(
                 maxLines = 4,
             )
 
-            // Kind toggle chips (WCAG 2.2 AA >= 48dp touch height)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Kind & Pin toggle chips (WCAG 2.2 AA >= 48dp touch height)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 FilterChip(
                     selected = state.selectedKind == ItemKind.REMINDER,
                     onClick = { viewModel.onKindSelected(ItemKind.REMINDER) },
@@ -118,6 +123,18 @@ fun QuickAddBottomSheet(
                     label = { Text("Calendar Event") },
                     leadingIcon = {
                         Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                    },
+                )
+                FilterChip(
+                    selected = state.isPinned,
+                    onClick = viewModel::onTogglePinned,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    label = { Text("Pin") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (state.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            contentDescription = null,
+                        )
                     },
                 )
             }

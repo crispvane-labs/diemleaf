@@ -32,6 +32,7 @@ data class QuickAddUiState(
     val draft: ParsedDraft? = null,
     val selectedKind: ItemKind = ItemKind.REMINDER,
     val userOverrodeKind: Boolean = false,
+    val isPinned: Boolean = false,
     val isSaving: Boolean = false,
 )
 
@@ -68,6 +69,10 @@ class QuickAddViewModel @Inject constructor(
         _uiState.update { it.copy(selectedKind = kind, userOverrodeKind = true) }
     }
 
+    fun onTogglePinned() {
+        _uiState.update { it.copy(isPinned = !it.isPinned) }
+    }
+
     fun onSave(onSaved: () -> Unit) {
         val state = _uiState.value
         val draft = state.draft ?: return
@@ -96,6 +101,7 @@ class QuickAddViewModel @Inject constructor(
                     isAllDay = draft.isAllDay,
                     rrule = draft.rrule,
                     priority = draft.priority,
+                    isFlagged = state.isPinned,
                     alerts = draft.alertOffsetsMinutes.mapIndexed { idx, offset ->
                         AlertRule(id = "$itemId-alert-$idx", offsetMinutes = offset)
                     },

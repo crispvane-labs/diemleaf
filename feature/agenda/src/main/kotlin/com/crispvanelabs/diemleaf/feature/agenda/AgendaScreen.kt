@@ -17,12 +17,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -111,6 +114,7 @@ fun AgendaScreen(
                 AgendaEntryCard(
                     entry = entry,
                     onComplete = { viewModel.onMarkCompleted(entry.itemId) },
+                    onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                 )
             }
         }
@@ -133,6 +137,7 @@ fun AgendaScreen(
                 AgendaEntryCard(
                     entry = entry,
                     onComplete = { viewModel.onMarkCompleted(entry.itemId) },
+                    onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                 )
             }
         }
@@ -147,6 +152,7 @@ fun AgendaScreen(
 private fun AgendaEntryCard(
     entry: AgendaEntryUi,
     onComplete: () -> Unit,
+    onTogglePinned: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -238,6 +244,21 @@ private fun AgendaEntryCard(
                         }
                     }
                 }
+            }
+
+            IconButton(
+                onClick = onTogglePinned,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = if (entry.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = if (entry.isPinned) "Unpin item" else "Pin item",
+                    tint = if (entry.isPinned) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
             }
         }
     }

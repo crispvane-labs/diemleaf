@@ -1,0 +1,279 @@
+package com.crispvanelabs.diemleaf.feature.agenda
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
+import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.ItemStatus
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import javax.inject.Inject
+
+data class UnifiedListRowUi(
+    val id: String,
+    val title: String,
+    val kind: ItemKind,
+    val scheduleLabel: String,
+    val isCompleted: Boolean,
+    val isPinned: Boolean,
+)
+
+@HiltViewModel
+class IntegratedListViewModel @Inject constructor(
+    private val scheduleItemDao: ScheduleItemDao,
+) : ViewModel() {
+
+    val items: StateFlow<List<UnifiedListRowUi>> = scheduleItemDao.observeAllScheduledItems()
+        .map { rows ->
+            val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+
+            rows.map { details ->
+                val domain = details.toDomain()
+                val start = domain.startInstant
+                val end = domain.endInstant
+                val scheduleLabel = when {
+                    start == null -> "Scheduled"
+                    domain.isAllDay -> "${start.atZone(domain.zoneId).toLocalDate().format(dateFmt)} • All day"
+                    end != null -> {
+                        val s = start.atZone(domain.zoneId).format(dateTimeFmt)
+                        val e = end.atZone(domain.zoneId).toLocalTime().format(timeFmt)
+                        "$s – $e"
+                    }
+                    else -> start.atZone(domain.zoneId).format(dateTimeFmt)
+                }
+                UnifiedListRowUi(
+                    id = domain.id,
+                    title = domain.title,
+                    kind = domain.kind,
+                    scheduleLabel = scheduleLabel,
+                    isCompleted = domain.status == ItemStatus.COMPLETED,
+                    isPinned = domain.isFlagged,
+                )
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    fun onMarkCompleted(itemId: String) {
+        viewModelScope.launch {
+            scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+        }
+    }
+
+    fun onTogglePinned(itemId: String, currentlyPinned: Boolean) {
+        viewModelScope.launch {
+            scheduleItemDao.setPinned(itemId, !currentlyPinned, Instant.now().toEpochMilli())
+        }
+    }
+}
+
+@Composable
+fun IntegratedListScreen(
+    modifier: Modifier = Modifier,
+    viewModel: IntegratedListViewModel = hiltViewModel(),
+) {
+    val rows by viewModel.items.collectAsStateWithLifecycle()
+
+    UnifiedScheduleListContent(
+        title = "Integrated",
+        subtitle = "All scheduled calendar events and reminders",
+        emptyTitle = "No scheduled items yet",
+        emptyBody = "Tap + to add a calendar event or scheduled reminder. Everything appears together here in chronological list view.",
+        rows = rows,
+        onMarkCompleted = viewModel::onMarkCompleted,
+        onTogglePinned = viewModel::onTogglePinned,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun UnifiedScheduleListContent(
+    title: String,
+    subtitle: String,
+    emptyTitle: String,
+    emptyBody: String,
+    rows: List<UnifiedListRowUi>,
+    onMarkCompleted: (String) -> Unit,
+    onTogglePinned: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (rows.isEmpty()) {
+            item(key = "empty") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(text = emptyTitle, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = emptyBody,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else {
+            items(rows, key = { it.id }) { row ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (row.kind == ItemKind.EVENT || row.kind == ItemKind.TIME_BLOCK) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+
+                        if (row.kind == ItemKind.EVENT) {
+                            Box(
+                                modifier = Modifier.size(48.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CalendarMonth,
+                                    contentDescription = "Calendar event",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            Checkbox(
+                                checked = row.isCompleted,
+                                onCheckedChange = { checked -> if (checked) onMarkCompleted(row.id) },
+                                modifier = Modifier.size(48.dp),
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = row.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                textDecoration = if (row.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                            )
+                            Text(
+                                text = row.scheduleLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { onTogglePinned(row.id, row.isPinned) },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (row.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                contentDescription = if (row.isPinned) "Unpin item" else "Pin item",
+                                tint = if (row.isPinned) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "bottom_spacer") {
+            Spacer(modifier = Modifier.height(72.dp))
+        }
+    }
+}
