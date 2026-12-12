@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Original Diemleaf 'Sundial Folio Leaf' emblem (strictly inside 66dp adaptive safe zone 21..87) -->
+    <!-- Upper-left botanical folio wing -->
+    <path
+        android:fillColor="#EDF7F2"
+        android:pathData="M31,75 C30,50 46,33 74,31 C72,59 56,74 31,75 Z" />
+    <!-- Lower-right sage-emerald folio wing accent -->
+    <path
+        android:fillColor="#66B8A1"
+        android:pathData="M31,75 C56,74 72,59 74,31 C76,55 62,76 31,75 Z" />
+    <!-- Diagonal midrib stem -->
+    <path
+        android:strokeColor="#16302B"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M29,77 L71,35" />
+    <!-- Three minimalist horizontal schedule rhythm bars inside upper folio wing -->
+    <path
+        android:strokeColor="#16302B"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M38,49 L51,49 M36,56 L47,56 M35,63 L42,63" />
+    <!-- Morning sun apex dot ('Diem' = Day) -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M77,27 A4.2,4.2 0 1,1 76.99,27 Z" />
+</vector>

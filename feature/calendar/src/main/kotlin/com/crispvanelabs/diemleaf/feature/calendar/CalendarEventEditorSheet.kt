@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -55,9 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,10 +70,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.model.RecurrenceRule
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import java.time.DayOfWeek
@@ -212,6 +214,9 @@ fun CalendarEventEditorSheet(
                 onValueChange = viewModel::onTitleChanged,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Edit event title") },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
                 singleLine = true,
             )
 
@@ -219,7 +224,7 @@ fun CalendarEventEditorSheet(
             Text(
                 text = "Start",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -254,6 +259,9 @@ fun CalendarEventEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Duration (plain English words)") },
                 placeholder = { Text("e.g. one hour, forty five minutes") },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
                 supportingText = {
                     val mins = state.durationRecognizedMinutes
                     if (mins != null) {
@@ -269,7 +277,7 @@ fun CalendarEventEditorSheet(
             Text(
                 text = "End",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -301,7 +309,7 @@ fun CalendarEventEditorSheet(
             Text(
                 text = "Region / Time Zone",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             val zoneDescription = remember(state.zoneId, state.startDate, state.startTime) {
                 val eventInstant = ZonedDateTime.of(state.startDate, state.startTime, state.zoneId).toInstant()
@@ -326,7 +334,7 @@ fun CalendarEventEditorSheet(
             Text(
                 text = "Repeat",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             SimpleDropdownSelector(
                 selectedLabel = state.repeatPreset.label,
@@ -359,7 +367,7 @@ fun CalendarEventEditorSheet(
             Text(
                 text = "Alert:",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             SimpleDropdownSelector(
                 selectedLabel = state.alertOption.label,
@@ -372,7 +380,7 @@ fun CalendarEventEditorSheet(
             Text(
                 text = "Tags",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -384,6 +392,9 @@ fun CalendarEventEditorSheet(
                     onValueChange = viewModel::onNewTagInputChanged,
                     modifier = Modifier.weight(1f),
                     label = { Text("Add tag (e.g. school, sport)") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                    ),
                     singleLine = true,
                 )
                 OutlinedButton(
@@ -465,6 +476,7 @@ fun CalendarEventEditorSheet(
                 Button(
                     onClick = { viewModel.onSave(onCompleted = onDismiss) },
                     enabled = !state.isBusy,
+                    colors = DiemleafButtonStyles.primaryFilledColors(),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),
@@ -505,35 +517,17 @@ fun CalendarEventEditorSheet(
         } else {
             state.endTime
         }
-        val pickerState = rememberTimePickerState(
-            initialHour = initialTime.hour,
-            initialMinute = initialTime.minute,
-        )
-        AlertDialog(
-            onDismissRequest = { activeTimeTarget = ActiveTimeTarget.NONE },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val picked = LocalTime.of(pickerState.hour, pickerState.minute)
-                        if (activeTimeTarget == ActiveTimeTarget.START_TIME) {
-                            viewModel.onStartTimeChanged(picked)
-                        } else {
-                            viewModel.onEndTimeChanged(picked)
-                        }
-                        activeTimeTarget = ActiveTimeTarget.NONE
-                    }
-                ) {
-                    Text("OK")
+        DiemleafSetTimeDialog(
+            initialTime = initialTime,
+            onTimeConfirmed = { picked ->
+                if (activeTimeTarget == ActiveTimeTarget.START_TIME) {
+                    viewModel.onStartTimeChanged(picked)
+                } else {
+                    viewModel.onEndTimeChanged(picked)
                 }
+                activeTimeTarget = ActiveTimeTarget.NONE
             },
-            dismissButton = {
-                TextButton(onClick = { activeTimeTarget = ActiveTimeTarget.NONE }) {
-                    Text("Cancel")
-                }
-            },
-            text = {
-                TimePicker(state = pickerState)
-            },
+            onDismiss = { activeTimeTarget = ActiveTimeTarget.NONE },
         )
     }
 
@@ -596,6 +590,9 @@ private fun RepeatConfigurationCard(
                         onValueChange = onIntervalChanged,
                         modifier = Modifier.width(110.dp),
                         placeholder = { Text("1 or two") },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                        ),
                         singleLine = true,
                     )
                     val intervalNum = state.parsedIntervalCount ?: 1
@@ -624,8 +621,15 @@ private fun RepeatConfigurationCard(
                                     .aspectRatio(1f)
                                     .clip(cubeShape)
                                     .background(
-                                        if (isSelected) MaterialTheme.colorScheme.primary
+                                        if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                         else MaterialTheme.colorScheme.surfaceContainerHigh
+                                    )
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, cubeShape)
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                     .clickable { onToggleWeekDay(dow) },
                                 contentAlignment = Alignment.Center,
@@ -633,12 +637,8 @@ private fun RepeatConfigurationCard(
                                 Text(
                                     text = letter,
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -687,8 +687,15 @@ private fun RepeatConfigurationCard(
                                                     .height(40.dp)
                                                     .clip(shape)
                                                     .background(
-                                                        if (isSelected) MaterialTheme.colorScheme.primary
+                                                        if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                                         else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    )
+                                                    .then(
+                                                        if (isSelected) {
+                                                            Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape)
+                                                        } else {
+                                                            Modifier
+                                                        }
                                                     )
                                                     .clickable { onToggleMonthDay(dayNum) },
                                                 contentAlignment = Alignment.Center,
@@ -696,11 +703,8 @@ private fun RepeatConfigurationCard(
                                                 Text(
                                                     text = dayNum.toString(),
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = if (isSelected) {
-                                                        MaterialTheme.colorScheme.onPrimary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurface
-                                                    },
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                    color = MaterialTheme.colorScheme.onSurface,
                                                 )
                                             }
                                         } else {
@@ -743,8 +747,15 @@ private fun RepeatConfigurationCard(
                                             .height(42.dp)
                                             .clip(shape)
                                             .background(
-                                                if (isSelected) MaterialTheme.colorScheme.primary
+                                                if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                                 else MaterialTheme.colorScheme.surfaceContainerHigh
+                                            )
+                                            .then(
+                                                if (isSelected) {
+                                                    Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape)
+                                                } else {
+                                                    Modifier
+                                                }
                                             )
                                             .clickable { onToggleYearMonth(monthNum) },
                                         contentAlignment = Alignment.Center,
@@ -752,11 +763,8 @@ private fun RepeatConfigurationCard(
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }
@@ -850,6 +858,9 @@ private fun RepeatConfigurationCard(
                         onValueChange = onOccurrencesChanged,
                         modifier = Modifier.width(126.dp),
                         placeholder = { Text("5 or five") },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                        ),
                         singleLine = true,
                     )
                     Text("occurrences", style = MaterialTheme.typography.bodyMedium)
@@ -861,12 +872,12 @@ private fun RepeatConfigurationCard(
                         parsedCount == null ->
                             "Enter a number or English word (1–${RecurrenceRule.MAX_USER_OCCURRENCE_COUNT}, e.g. 5 or five)"
                         parsedCount !in 1..RecurrenceRule.MAX_USER_OCCURRENCE_COUNT ->
-                            "Limit: must be between 1 and ${RecurrenceRule.MAX_USER_OCCURRENCE_COUNT} occurrences"
+                            "Limit: must be between 1 and ${RecurrenceRule.MAX_USER_OCCURRENCE_COUNT} occurrences (daily over 150 years)"
                         else ->
                             "Stops strictly after $parsedCount ${if (parsedCount == 1) "occurrence" else "occurrences"}"
                     }
                     val helperColor = if (parsedCount != null && parsedCount in 1..RecurrenceRule.MAX_USER_OCCURRENCE_COUNT) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSurface
                     } else {
                         MaterialTheme.colorScheme.error
                     }
@@ -1031,18 +1042,14 @@ private fun CalendarMonthWidgetDialog(
                                         .height(40.dp)
                                         .clip(shape)
                                         .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primary
+                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                             else MaterialTheme.colorScheme.surfaceContainerHigh
                                         )
                                         .then(
-                                            if (isToday && !isSelected) {
-                                                Modifier.border(
-                                                    1.dp,
-                                                    MaterialTheme.colorScheme.primary,
-                                                    shape,
-                                                )
-                                            } else {
-                                                Modifier
+                                            when {
+                                                isSelected -> Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape)
+                                                isToday -> Modifier.border(1.dp, MaterialTheme.colorScheme.onSurface, shape)
+                                                else -> Modifier
                                             }
                                         )
                                         .clickable { onDateSelected(date) },
@@ -1051,11 +1058,8 @@ private fun CalendarMonthWidgetDialog(
                                     Text(
                                         text = dayNum.toString(),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
+                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             } else {
@@ -1105,6 +1109,9 @@ private fun TimeZonePickerDialog(
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Search city or region") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                    ),
                     singleLine = true,
                 )
                 LazyColumn(modifier = Modifier.height(260.dp)) {

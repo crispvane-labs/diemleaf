@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -29,17 +28,16 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,11 +50,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import java.time.DayOfWeek
 import java.time.format.DateTimeFormatter
@@ -65,15 +66,12 @@ import java.util.Locale
 
 private val PINNED_STAR_YELLOW = Color(0xFFFFC107)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
     onOpenReminder: (String) -> Unit = {},
     todayJumpSignal: Int = 0,
-    showTagsDialog: Boolean = false,
-    onDismissTagsDialog: () -> Unit = {},
-    onActiveTagFilterChanged: (Boolean) -> Unit = {},
+    selectedTagFilter: String? = null,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
@@ -85,8 +83,8 @@ fun CalendarScreen(
         }
     }
 
-    LaunchedEffect(state.selectedTag) {
-        onActiveTagFilterChanged(state.selectedTag != null)
+    LaunchedEffect(selectedTagFilter) {
+        viewModel.setTagFilter(selectedTagFilter)
     }
 
     var showMonthJumpDialog by remember { mutableStateOf(false) }
@@ -106,7 +104,6 @@ fun CalendarScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "month_header") {
-            // Separate 'Month' and 'Year' buttons (blue 'Today' word deleted from body and moved to top-left corner)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -132,11 +129,13 @@ fun CalendarScreen(
                             monthJumpError = null
                             showMonthJumpDialog = true
                         },
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = monthButtonLabel,
                             style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
 
@@ -146,11 +145,13 @@ fun CalendarScreen(
                             yearJumpError = null
                             showYearJumpDialog = true
                         },
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = yearButtonLabel,
                             style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -173,7 +174,7 @@ fun CalendarScreen(
                     Text(
                         text = dow.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
@@ -198,25 +199,30 @@ fun CalendarScreen(
                                 val isSelected = cellDate == state.selectedDate
                                 val isToday = cellDate == state.today
                                 val hasItems = cellDate in state.datesWithItems
+                                val cellShape = RoundedCornerShape(10.dp)
 
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(cellShape)
                                         .background(
                                             if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                             else MaterialTheme.colorScheme.surface
                                         )
                                         .then(
-                                            if (isToday && !isSelected) {
-                                                Modifier.border(
-                                                    width = 1.dp,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    shape = RoundedCornerShape(10.dp),
+                                            when {
+                                                isSelected -> Modifier.border(
+                                                    width = 2.dp,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    shape = cellShape,
                                                 )
-                                            } else {
-                                                Modifier
+                                                isToday -> Modifier.border(
+                                                    width = 1.dp,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    shape = cellShape,
+                                                )
+                                                else -> Modifier
                                             }
                                         )
                                         .clickable { viewModel.onSelectDate(cellDate) },
@@ -229,11 +235,8 @@ fun CalendarScreen(
                                         Text(
                                             text = dayNum.toString(),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
+                                            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         if (hasItems) {
                                             Box(
@@ -241,7 +244,7 @@ fun CalendarScreen(
                                                     .padding(top = 2.dp)
                                                     .size(5.dp)
                                                     .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.primary),
+                                                    .background(MaterialTheme.colorScheme.onSurface),
                                             )
                                         }
                                     }
@@ -260,7 +263,8 @@ fun CalendarScreen(
             Text(
                 text = "${state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}$activeTagSuffix",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .padding(top = 8.dp)
                     .semantics { heading() },
@@ -276,7 +280,7 @@ fun CalendarScreen(
                         "No events or reminders scheduled for this day."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
@@ -315,7 +319,7 @@ fun CalendarScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.CalendarMonth,
                                     contentDescription = "Calendar event",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         } else {
@@ -335,12 +339,13 @@ fun CalendarScreen(
                             Text(
                                 text = entry.title,
                                 style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textDecoration = if (entry.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                             )
                             Text(
                                 text = entry.timeLabel,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                         if (entry.isPinned) {
@@ -354,7 +359,7 @@ fun CalendarScreen(
                         Icon(
                             imageVector = Icons.Outlined.Edit,
                             contentDescription = "Edit item",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 6.dp),
                         )
                     }
@@ -367,11 +372,11 @@ fun CalendarScreen(
         }
     }
 
-    // Jump to Month dialog (accepts plain-text English natural language and/or numbers)
+    // Jump to Month dialog — rectangular rounded-corner 'Cancel' & 'Time Travel' buttons
     if (showMonthJumpDialog) {
         AlertDialog(
             onDismissRequest = { showMonthJumpDialog = false },
-            title = { Text("Jump to Month") },
+            title = { Text("Jump to Month", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -383,6 +388,9 @@ fun CalendarScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Month (words or number)") },
                         placeholder = { Text("e.g. March, three, 3, next month") },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                        ),
                         singleLine = true,
                     )
                     monthJumpError?.let { err ->
@@ -395,7 +403,7 @@ fun CalendarScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         if (viewModel.onJumpToMonthInput(monthJumpText)) {
                             showMonthJumpDialog = false
@@ -403,23 +411,30 @@ fun CalendarScreen(
                             monthJumpError = "Enter a month name (e.g. March), English word (three), or number (1–12)."
                         }
                     },
+                    colors = DiemleafButtonStyles.primaryFilledColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text("Jump")
+                    Text("Time Travel")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showMonthJumpDialog = false }) {
+                OutlinedButton(
+                    onClick = { showMonthJumpDialog = false },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
                     Text("Cancel")
                 }
             },
         )
     }
 
-    // Jump to Year dialog (accepts plain-text English natural language and/or numbers)
+    // Jump to Year dialog — rectangular rounded-corner 'Cancel' & 'Time Travel' buttons
     if (showYearJumpDialog) {
         AlertDialog(
             onDismissRequest = { showYearJumpDialog = false },
-            title = { Text("Jump to Year") },
+            title = { Text("Jump to Year", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -431,6 +446,9 @@ fun CalendarScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Year (words or number)") },
                         placeholder = { Text("e.g. 2027, twenty twenty seven, next year") },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                        ),
                         singleLine = true,
                     )
                     yearJumpError?.let { err ->
@@ -443,68 +461,28 @@ fun CalendarScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         if (viewModel.onJumpToYearInput(yearJumpText)) {
                             showYearJumpDialog = false
                         } else {
-                            yearJumpError = "Enter a valid year between 1970 and 2100 in words or digits."
+                            yearJumpError = "Enter a valid year between 1970 and 2200 in words or digits."
                         }
                     },
+                    colors = DiemleafButtonStyles.primaryFilledColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text("Jump")
+                    Text("Time Travel")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showYearJumpDialog = false }) {
+                OutlinedButton(
+                    onClick = { showYearJumpDialog = false },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
                     Text("Cancel")
-                }
-            },
-        )
-    }
-
-    // Top-Row 'Tags' button dialog (replaces inline tags in Calendar tab body)
-    if (showTagsDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissTagsDialog,
-            title = { Text("Calendar Tags") },
-            text = {
-                if (state.availableTags.isEmpty()) {
-                    Text(
-                        text = "No tags created yet. Open any Calendar event to add #tags for organization.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        FilterChip(
-                            selected = state.selectedTag == null,
-                            onClick = {
-                                viewModel.onSelectTag(null)
-                                onDismissTagsDialog()
-                            },
-                            modifier = Modifier.heightIn(min = 44.dp),
-                            label = { Text("All tags") },
-                        )
-                        state.availableTags.forEach { tag ->
-                            FilterChip(
-                                selected = state.selectedTag == tag,
-                                onClick = {
-                                    viewModel.onSelectTag(tag)
-                                    onDismissTagsDialog()
-                                },
-                                modifier = Modifier.heightIn(min = 44.dp),
-                                label = { Text("#$tag") },
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = onDismissTagsDialog) {
-                    Text("Done")
                 }
             },
         )

@@ -3,7 +3,9 @@
     <application>
         <receiver
             android:name=".DiemleafTodayWidgetReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:icon="@drawable/ic_diemleaf_widget_icon"
+            android:label="@string/widget_today_description">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -44,6 +44,7 @@ data class ReminderRowUi(
 
 data class RemindersUiState(
     val activeFilter: ReminderFilter = ReminderFilter.ALL,
+    val selectedTag: String? = null,
     val reminders: List<ReminderRowUi> = emptyList(),
 )
 
@@ -57,16 +58,19 @@ class RemindersViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val activeFilter = MutableStateFlow(ReminderFilter.ALL)
+    private val selectedTag = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<RemindersUiState> = combine(
         activeFilter,
+        selectedTag,
         systemClockMonitor.clockState,
         scheduleItemDao.observeActiveReminders(),
-    ) { filter, clock, rawItems ->
+    ) { filter, activeTag, clock, rawItems ->
         val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         val filtered = rawItems
             .map { it.toDomain() }
             .filter { item ->
+                if (activeTag != null && activeTag !in item.tags) return@filter false
                 when (filter) {
                     ReminderFilter.ALL -> true
                     ReminderFilter.INBOX -> item.startInstant == null
@@ -94,6 +98,7 @@ class RemindersViewModel @Inject constructor(
 
         RemindersUiState(
             activeFilter = filter,
+            selectedTag = activeTag,
             reminders = filtered,
         )
     }.stateIn(
@@ -101,6 +106,10 @@ class RemindersViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = RemindersUiState(),
     )
+
+    fun setTagFilter(tag: String?) {
+        selectedTag.value = tag
+    }
 
     fun onSelectFilter(filter: ReminderFilter) {
         activeFilter.value = filter

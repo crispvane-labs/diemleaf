@@ -19,9 +19,9 @@ data class VaultFileMeta(
  *
  * Strictly enforces:
  * - Always checks for existing folders first; reuses existing folders and NEVER duplicates
- * - Only `Calendar_Diemleaf/`, `Reminders_Diemleaf/`, and `Settings_Diemleaf/` folders
+ * - Only `Calendar_Diemleaf/`, `Reminders_Diemleaf/`, `Unscheduled_Diemleaf/`, and `Settings_Diemleaf/` folders
  * - Consolidates any duplicate cloud folders or legacy `Calendar`/`Reminders`/`Settings` folders
- * - Strictly ONE `.md` file per Calendar event or Reminder across the entire vault
+ * - Strictly ONE `.md` file per Calendar event, Reminder, or Unscheduled note across the entire vault
  */
 interface MarkdownVaultStorage {
     val displayPath: String
@@ -59,6 +59,17 @@ interface MarkdownVaultStorage {
                 if (meta.fileName.endsWith(suffix)) {
                     deleteFile(folder, meta.fileName)
                 }
+            }
+        }
+    }
+
+    fun deleteAllForUnscheduledNote(noteId: String) {
+        val cleanId = noteId.replace("-", "").take(10)
+        if (cleanId.isBlank()) return
+        val suffix = "-$cleanId.md"
+        listMarkdownFiles(MarkdownItemCodec.FOLDER_UNSCHEDULED).forEach { meta ->
+            if (meta.fileName.endsWith(suffix, ignoreCase = true)) {
+                deleteFile(MarkdownItemCodec.FOLDER_UNSCHEDULED, meta.fileName)
             }
         }
     }
@@ -115,6 +126,7 @@ class LocalFileVaultStorage(
     override fun ensureFolders() {
         resolveOrCreateSubdir(MarkdownItemCodec.FOLDER_CALENDAR, MarkdownItemCodec.LEGACY_FOLDER_CALENDAR)
         resolveOrCreateSubdir(MarkdownItemCodec.FOLDER_REMINDERS, MarkdownItemCodec.LEGACY_FOLDER_REMINDERS)
+        resolveOrCreateSubdir(MarkdownItemCodec.FOLDER_UNSCHEDULED)
         resolveOrCreateSubdir(MarkdownItemCodec.FOLDER_SETTINGS, MarkdownItemCodec.LEGACY_FOLDER_SETTINGS)
     }
 
@@ -312,6 +324,7 @@ class SafTreeVaultStorage(
     override fun ensureFolders() {
         getOrCreateSingleDir(MarkdownItemCodec.FOLDER_CALENDAR, MarkdownItemCodec.LEGACY_FOLDER_CALENDAR)
         getOrCreateSingleDir(MarkdownItemCodec.FOLDER_REMINDERS, MarkdownItemCodec.LEGACY_FOLDER_REMINDERS)
+        getOrCreateSingleDir(MarkdownItemCodec.FOLDER_UNSCHEDULED)
         getOrCreateSingleDir(MarkdownItemCodec.FOLDER_SETTINGS, MarkdownItemCodec.LEGACY_FOLDER_SETTINGS)
     }
 

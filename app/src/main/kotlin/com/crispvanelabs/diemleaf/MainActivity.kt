@@ -18,11 +18,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,11 +41,14 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,8 +70,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
+import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
@@ -86,10 +95,22 @@ import com.crispvanelabs.diemleaf.feature.reminders.ReminderEditorSheet
 import com.crispvanelabs.diemleaf.feature.reminders.RemindersScreen
 import com.crispvanelabs.diemleaf.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private val TOP_ROW_STAR_YELLOW = Color(0xFFFFC107)
+
+@HiltViewModel
+class MainShellViewModel @Inject constructor(
+    scheduleItemDao: ScheduleItemDao,
+) : ViewModel() {
+    val availableTags: StateFlow<List<String>> = scheduleItemDao.observeAllTagNames()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -132,10 +153,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Ensures physical phone volume buttons adjust the live alarm volume (`STREAM_ALARM`)
-     * whenever an audible alarm is ringing.
-     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (AudibleAlarmPlayer.isPlayingFlow.value &&
             (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
@@ -225,14 +242,16 @@ private enum class TopOverlayView {
     SETTINGS,
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DiemleafAppShell(
     isAlarmPlaying: Boolean,
     onRescheduleAlarms: () -> Unit,
+    shellViewModel: MainShellViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val availableTags by shellViewModel.availableTags.collectAsStateWithLifecycle()
 
-    // Prompt for POST_NOTIFICATIONS runtime permission on Android 13+ so pop-up notifications appear
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted -> if (granted) onRescheduleAlarms() },
@@ -260,8 +279,8 @@ private fun DiemleafAppShell(
     var editingReminderId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var calendarTodayJumpSignal by rememberSaveable { mutableIntStateOf(0) }
-    var showCalendarTagsDialog by rememberSaveable { mutableStateOf(false) }
-    var isCalendarTagFilterActive by rememberSaveable { mutableStateOf(false) }
+    var showTagsDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -288,14 +307,15 @@ private fun DiemleafAppShell(
             topBar = {
                 Column {
                     DiemleafTopRow(
-                        activeTab = activeTab,
-                        isPinnedSelected = activeOverlay == TopOverlayView.PINNED,
                         isTodaySelected = activeOverlay == TopOverlayView.TODAY,
-                        isTagsActive = showCalendarTagsDialog || isCalendarTagFilterActive,
+                        isPinnedSelected = activeOverlay == TopOverlayView.PINNED,
+                        isTagsActive = showTagsDialog || selectedTagFilter != null,
                         isUnscheduledSelected = activeOverlay == TopOverlayView.UNSCHEDULED,
                         isSettingsSelected = activeOverlay == TopOverlayView.SETTINGS,
                         onTodayClick = {
-                            if (activeTab == PrimaryTab.CALENDAR) {
+                            if (activeTab == PrimaryTab.CALENDAR && activeOverlay == TopOverlayView.NONE) {
+                                calendarTodayJumpSignal++
+                            } else if (activeTab == PrimaryTab.CALENDAR) {
                                 activeOverlay = TopOverlayView.NONE
                                 calendarTodayJumpSignal++
                             } else {
@@ -315,7 +335,7 @@ private fun DiemleafAppShell(
                         },
                         onTagsClick = {
                             activeOverlay = TopOverlayView.NONE
-                            showCalendarTagsDialog = true
+                            showTagsDialog = true
                         },
                         onUnscheduledClick = {
                             activeOverlay = if (activeOverlay == TopOverlayView.UNSCHEDULED) {
@@ -381,7 +401,9 @@ private fun DiemleafAppShell(
                             quickAddInitialText = ""
                             quickAddSourceNoteId = null
                             showQuickAdd = true
-                        }
+                        },
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Add,
@@ -418,17 +440,17 @@ private fun DiemleafAppShell(
                             onOpenCalendarEvent = { editingCalendarEventId = it },
                             onOpenReminder = { editingReminderId = it },
                             todayJumpSignal = calendarTodayJumpSignal,
-                            showTagsDialog = showCalendarTagsDialog,
-                            onDismissTagsDialog = { showCalendarTagsDialog = false },
-                            onActiveTagFilterChanged = { isCalendarTagFilterActive = it },
+                            selectedTagFilter = selectedTagFilter,
                         )
                         PrimaryTab.REMINDERS -> RemindersScreen(
                             onOpenReminder = { editingReminderId = it },
                             onOpenCalendarEvent = { editingCalendarEventId = it },
+                            selectedTagFilter = selectedTagFilter,
                         )
                         PrimaryTab.INTEGRATED -> IntegratedListScreen(
                             onOpenCalendarEvent = { editingCalendarEventId = it },
                             onOpenReminder = { editingReminderId = it },
+                            selectedTagFilter = selectedTagFilter,
                         )
                     }
                 }
@@ -436,10 +458,67 @@ private fun DiemleafAppShell(
         }
     }
 
+    if (showTagsDialog) {
+        AlertDialog(
+            onDismissRequest = { showTagsDialog = false },
+            title = { Text("Filter by Tags", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                if (availableTags.isEmpty()) {
+                    Text(
+                        text = "No tags created yet. Open any Calendar event or Reminder to add #tags.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterChip(
+                            selected = selectedTagFilter == null,
+                            onClick = {
+                                selectedTagFilter = null
+                                showTagsDialog = false
+                            },
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            label = { Text("All tags") },
+                        )
+                        availableTags.forEach { tag ->
+                            FilterChip(
+                                selected = selectedTagFilter == tag,
+                                onClick = {
+                                    selectedTagFilter = if (selectedTagFilter == tag) null else tag
+                                    showTagsDialog = false
+                                },
+                                modifier = Modifier.heightIn(min = 44.dp),
+                                label = { Text("#$tag") },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                OutlinedButton(
+                    onClick = { showTagsDialog = false },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Text("Done")
+                }
+            },
+        )
+    }
+
     if (showQuickAdd) {
         QuickAddBottomSheet(
             initialText = quickAddInitialText,
             sourceUnscheduledNoteId = quickAddSourceNoteId,
+            onBackToHomescreen = {
+                showQuickAdd = false
+                quickAddInitialText = ""
+                quickAddSourceNoteId = null
+                activeOverlay = TopOverlayView.NONE
+            },
             onDismiss = {
                 showQuickAdd = false
                 quickAddInitialText = ""
@@ -464,15 +543,13 @@ private fun DiemleafAppShell(
 }
 
 /**
- * Top action row (80dp content height):
- * - Calendar tab:   [Today] (leftmost) • [Pinned ★] • [Tags] (next to Pinned) ... [Unscheduled] (next to last) • [Settings]
- * - Reminders/Int.: [Pinned ★] (leftmost) • [Today] ... [Unscheduled] (next to last) • [Settings]
+ * Top action row (80dp content height) — evenly spaced across all 3 tabs (Calendar, Reminders, Integrated):
+ * [Today] (leftmost corner) • [Pinned ★] • [Tags] (next to Pinned) • [Unscheduled] • [Settings]
  */
 @Composable
 private fun DiemleafTopRow(
-    activeTab: PrimaryTab,
-    isPinnedSelected: Boolean,
     isTodaySelected: Boolean,
+    isPinnedSelected: Boolean,
     isTagsActive: Boolean,
     isUnscheduledSelected: Boolean,
     isSettingsSelected: Boolean,
@@ -492,63 +569,44 @@ private fun DiemleafTopRow(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .height(80.dp)
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (activeTab == PrimaryTab.CALENDAR) {
-                // Leftmost corner on Calendar tab: Today
-                TopRowActionButton(
-                    label = stringResource(R.string.nav_today),
-                    icon = Icons.Outlined.Today,
-                    selected = false,
-                    onClick = onTodayClick,
-                )
-                TopRowActionButton(
-                    label = stringResource(R.string.nav_pinned),
-                    icon = if (isPinnedSelected) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    selected = isPinnedSelected,
-                    iconTintOverride = if (isPinnedSelected) TOP_ROW_STAR_YELLOW else null,
-                    onClick = onPinnedClick,
-                )
-                // Next to Pinned on Calendar tab: Tags
-                TopRowActionButton(
-                    label = stringResource(R.string.nav_tags),
-                    icon = Icons.AutoMirrored.Outlined.Label,
-                    selected = isTagsActive,
-                    onClick = onTagsClick,
-                )
-            } else {
-                TopRowActionButton(
-                    label = stringResource(R.string.nav_pinned),
-                    icon = if (isPinnedSelected) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    selected = isPinnedSelected,
-                    iconTintOverride = if (isPinnedSelected) TOP_ROW_STAR_YELLOW else null,
-                    onClick = onPinnedClick,
-                )
-                TopRowActionButton(
-                    label = stringResource(R.string.nav_today),
-                    icon = Icons.Outlined.Today,
-                    selected = isTodaySelected,
-                    onClick = onTodayClick,
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Next to the last button on the top row: Unscheduled
+            TopRowActionButton(
+                label = stringResource(R.string.nav_today),
+                icon = Icons.Outlined.Today,
+                selected = isTodaySelected,
+                modifier = Modifier.weight(1f),
+                onClick = onTodayClick,
+            )
+            TopRowActionButton(
+                label = stringResource(R.string.nav_pinned),
+                icon = if (isPinnedSelected) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                selected = isPinnedSelected,
+                iconTintOverride = if (isPinnedSelected) TOP_ROW_STAR_YELLOW else null,
+                modifier = Modifier.weight(1f),
+                onClick = onPinnedClick,
+            )
+            TopRowActionButton(
+                label = stringResource(R.string.nav_tags),
+                icon = Icons.AutoMirrored.Outlined.Label,
+                selected = isTagsActive,
+                modifier = Modifier.weight(1f),
+                onClick = onTagsClick,
+            )
             TopRowActionButton(
                 label = stringResource(R.string.nav_unscheduled),
                 icon = Icons.Outlined.BookmarkBorder,
                 selected = isUnscheduledSelected,
+                modifier = Modifier.weight(1f),
                 onClick = onUnscheduledClick,
             )
-
-            // Last button on the top row: Settings
             TopRowActionButton(
                 label = stringResource(R.string.nav_settings),
                 icon = Icons.Outlined.Settings,
                 selected = isSettingsSelected,
+                modifier = Modifier.weight(1f),
                 onClick = onSettingsClick,
             )
         }
@@ -560,6 +618,7 @@ private fun TopRowActionButton(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     iconTintOverride: Color? = null,
     onClick: () -> Unit,
 ) {
@@ -571,19 +630,19 @@ private fun TopRowActionButton(
     val contentColor = if (selected) {
         MaterialTheme.colorScheme.onSecondaryContainer
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        MaterialTheme.colorScheme.onSurface
     }
 
     Surface(
         color = containerColor,
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-            .sizeIn(minWidth = 52.dp, minHeight = 54.dp)
+        modifier = modifier
+            .sizeIn(minHeight = 56.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

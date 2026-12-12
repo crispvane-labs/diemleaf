@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -80,17 +82,21 @@ class IntegratedListViewModel @Inject constructor(
     private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
 ) : ViewModel() {
 
+    private val selectedTag = MutableStateFlow<String?>(null)
+
     val items: StateFlow<List<UnifiedListRowUi>> = combine(
         scheduleItemDao.observeAllScheduledItems(),
+        selectedTag,
         systemClockMonitor.clockState,
-    ) { rows, clock ->
+    ) { rows, activeTag, clock ->
         val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         val displayZone = clock.zoneId
 
-        rows.map { details ->
+        rows.mapNotNull { details ->
             val domain = details.toDomain()
+            if (activeTag != null && activeTag !in domain.tags) return@mapNotNull null
             val start = domain.startInstant
             val end = domain.endInstant
             val scheduleLabel = when {
@@ -119,6 +125,10 @@ class IntegratedListViewModel @Inject constructor(
             initialValue = emptyList(),
         )
 
+    fun setTagFilter(tag: String?) {
+        selectedTag.value = tag
+    }
+
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
@@ -139,13 +149,20 @@ class IntegratedListViewModel @Inject constructor(
 fun IntegratedListScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
     onOpenReminder: (String) -> Unit = {},
+    selectedTagFilter: String? = null,
     modifier: Modifier = Modifier,
     viewModel: IntegratedListViewModel = hiltViewModel(),
 ) {
     val rows by viewModel.items.collectAsStateWithLifecycle()
 
+    LaunchedEffect(selectedTagFilter) {
+        viewModel.setTagFilter(selectedTagFilter)
+    }
+
+    val headerTitle = if (selectedTagFilter != null) "Integrated • #$selectedTagFilter" else "Integrated"
+
     UnifiedScheduleListContent(
-        title = "Integrated",
+        title = headerTitle,
         subtitle = "All scheduled calendar events and reminders",
         emptyTitle = "No scheduled items yet",
         emptyBody = "Tap + to add a calendar event or scheduled reminder. Everything appears together here in chronological list view.",
@@ -239,7 +256,7 @@ internal fun UnifiedScheduleListContent(
                                     .width(4.dp)
                                     .height(40.dp)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(MaterialTheme.colorScheme.primary),
+                                    .background(MaterialTheme.colorScheme.onSurface),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                         }
@@ -252,7 +269,7 @@ internal fun UnifiedScheduleListContent(
                                 Icon(
                                     imageVector = Icons.Outlined.CalendarMonth,
                                     contentDescription = "Calendar event",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         } else {

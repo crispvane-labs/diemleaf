@@ -188,4 +188,30 @@ class RecurrenceExpanderTest {
         val janOccs = RecurrenceExpander.expand(item, janStart, janEnd)
         assertTrue(janOccs.isEmpty())
     }
+
+    @Test
+    fun supportsDailyOccurrencesOver150YearsCeilingAndStopsAtExactCount() {
+        val utc = ZoneId.of("UTC")
+        val startDate = LocalDate.of(2026, 1, 1)
+        val start = ZonedDateTime.of(startDate, LocalTime.of(9, 0), utc).toInstant()
+        val max150YrCount = RecurrenceRule.MAX_USER_OCCURRENCE_COUNT // 54,788 daily occurrences (~150 years)
+        val item = ScheduleItem(
+            id = "daily-150y",
+            collectionId = "personal",
+            kind = ItemKind.EVENT,
+            title = "Century milestone",
+            startInstant = start,
+            zoneId = utc,
+            rrule = "FREQ=DAILY;COUNT=$max150YrCount",
+        )
+
+        // Last valid date is startDate + (54_788 - 1) days
+        val finalDate = startDate.plusDays((max150YrCount - 1).toLong())
+        val finalWindowStart = ZonedDateTime.of(finalDate, LocalTime.MIN, utc).toInstant()
+        val finalWindowEnd = ZonedDateTime.of(finalDate.plusDays(3), LocalTime.MAX, utc).toInstant()
+
+        val tailOccurrences = RecurrenceExpander.expand(item, finalWindowStart, finalWindowEnd)
+        assertEquals(1, tailOccurrences.size)
+        assertEquals(finalDate, tailOccurrences[0].startInstant.atZone(utc).toLocalDate())
+    }
 }

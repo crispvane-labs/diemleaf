@@ -107,7 +107,7 @@ fun AgendaScreen(
                 Text(
                     text = "Timeline",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .padding(top = 8.dp)
                         .semantics { heading() },
@@ -132,7 +132,7 @@ fun AgendaScreen(
                 Text(
                     text = "Anytime Reminders",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .padding(top = 12.dp)
                         .semantics { heading() },
@@ -190,7 +190,7 @@ private fun AgendaEntryCard(
                         .width(4.dp)
                         .height(40.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(MaterialTheme.colorScheme.onSurface),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
             }
@@ -203,7 +203,7 @@ private fun AgendaEntryCard(
                     Icon(
                         imageVector = Icons.Outlined.CalendarMonth,
                         contentDescription = "Calendar event",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             } else {
@@ -238,7 +238,7 @@ private fun AgendaEntryCard(
                         Text(
                             text = "Time-blocked",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     if (entry.isOverdue) {

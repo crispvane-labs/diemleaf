@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -24,7 +27,6 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -35,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -43,10 +46,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -71,6 +73,8 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toAlertEntities
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
@@ -84,8 +88,10 @@ import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -127,6 +133,8 @@ data class ReminderEditorUiState(
     val limitOccurrences: Boolean = false,
     val occurrencesText: String = "5",
     val alertOption: ReminderAlertOption = ReminderAlertOption.SILENT_POPUP,
+    val tags: List<String> = emptyList(),
+    val newTagInput: String = "",
     val isBusy: Boolean = false,
     val errorMessage: String? = null,
 )
@@ -142,6 +150,9 @@ class ReminderEditorViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ReminderEditorUiState())
     val uiState: StateFlow<ReminderEditorUiState> = _uiState.asStateFlow()
+
+    val allKnownTags: StateFlow<List<String>> = scheduleItemDao.observeAllTagNames()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var loadedBaseItem: ScheduleItem? = null
     private var loadedCreatedAtMs: Long = 0L
@@ -190,6 +201,7 @@ class ReminderEditorViewModel @Inject constructor(
                 limitOccurrences = parsedRule?.count != null,
                 occurrencesText = (parsedRule?.count ?: 5).toString(),
                 alertOption = alertOpt,
+                tags = domain.tags,
             )
         }
     }
@@ -240,6 +252,29 @@ class ReminderEditorViewModel @Inject constructor(
 
     fun onAlertSelected(option: ReminderAlertOption) {
         _uiState.update { it.copy(alertOption = option) }
+    }
+
+    fun onNewTagInputChanged(raw: String) {
+        _uiState.update { it.copy(newTagInput = raw) }
+    }
+
+    fun onAddTagFromInput() {
+        val clean = _uiState.value.newTagInput.trim().removePrefix("#").lowercase()
+        if (clean.isBlank()) return
+        _uiState.update { state ->
+            state.copy(
+                tags = (state.tags + clean).distinct(),
+                newTagInput = "",
+            )
+        }
+    }
+
+    fun onToggleTag(tag: String) {
+        val clean = tag.trim().removePrefix("#").lowercase()
+        _uiState.update { state ->
+            val next = if (clean in state.tags) state.tags - clean else state.tags + clean
+            state.copy(tags = next)
+        }
     }
 
     fun onSave(onCompleted: () -> Unit) {
@@ -305,6 +340,7 @@ class ReminderEditorViewModel @Inject constructor(
                     isAllDay = false,
                     rrule = rrule,
                     isFlagged = state.isPinned,
+                    tags = state.tags,
                     alerts = alerts,
                 )
                 val nowMs = Instant.now().toEpochMilli()
@@ -340,7 +376,7 @@ class ReminderEditorViewModel @Inject constructor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReminderEditorSheet(
     reminderId: String,
@@ -352,6 +388,7 @@ fun ReminderEditorSheet(
     }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val allKnownTags by viewModel.allKnownTags.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var showDatePicker by remember { mutableStateOf(false) }
@@ -383,6 +420,7 @@ fun ReminderEditorSheet(
                 Text(
                     text = "Edit Reminder",
                     style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
@@ -419,6 +457,9 @@ fun ReminderEditorSheet(
                 onValueChange = viewModel::onTitleChanged,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Edit reminder title") },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
                 singleLine = true,
             )
 
@@ -427,7 +468,11 @@ fun ReminderEditorSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Schedule date & time", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "Schedule date & time",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Switch(
                     checked = state.hasSchedule,
                     onCheckedChange = viewModel::onHasScheduleChanged,
@@ -480,7 +525,7 @@ fun ReminderEditorSheet(
                 Text(
                     text = "Repeat",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
@@ -536,6 +581,9 @@ fun ReminderEditorSheet(
                             onValueChange = viewModel::onOccurrencesTextChanged,
                             modifier = Modifier.width(120.dp),
                             placeholder = { Text("5 or five") },
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                            ),
                             singleLine = true,
                         )
                         Text("occurrences", style = MaterialTheme.typography.bodyMedium)
@@ -547,7 +595,7 @@ fun ReminderEditorSheet(
             Text(
                 text = "Alert:",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
@@ -555,7 +603,7 @@ fun ReminderEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),
-                ) {
+                    ) {
                     Text(state.alertOption.label, modifier = Modifier.weight(1f))
                     Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
                 }
@@ -575,6 +623,51 @@ fun ReminderEditorSheet(
                 }
             }
 
+            // Tags System for Reminders & Integrated filtering
+            Text(
+                text = "Tags",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = state.newTagInput,
+                    onValueChange = viewModel::onNewTagInputChanged,
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Add tag (e.g. school, homework)") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                    ),
+                    singleLine = true,
+                )
+                OutlinedButton(
+                    onClick = viewModel::onAddTagFromInput,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("Add")
+                }
+            }
+            val combinedTagPool = (state.tags + allKnownTags).distinct()
+            if (combinedTagPool.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    combinedTagPool.forEach { tag ->
+                        InputChip(
+                            selected = tag in state.tags,
+                            onClick = { viewModel.onToggleTag(tag) },
+                            modifier = Modifier.heightIn(min = 40.dp),
+                            label = { Text("#$tag") },
+                        )
+                    }
+                }
+            }
+
             state.errorMessage?.let { err ->
                 Text(
                     text = err,
@@ -585,7 +678,7 @@ fun ReminderEditorSheet(
 
             HorizontalDivider()
 
-            // Two-step fail-safe Delete button ("Delete" -> pop-up menu with "Confirm Deletion") + Save
+            // Near-instant Two-step fail-safe Delete button ("Delete" -> "Confirm Deletion") + Save
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -628,6 +721,7 @@ fun ReminderEditorSheet(
                 Button(
                     onClick = { viewModel.onSave(onCompleted = onDismiss) },
                     enabled = !state.isBusy,
+                    colors = DiemleafButtonStyles.primaryFilledColors(),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),
@@ -667,26 +761,13 @@ fun ReminderEditorSheet(
     }
 
     if (showTimePicker) {
-        val tpState = rememberTimePickerState(
-            initialHour = state.dueTime.hour,
-            initialMinute = state.dueTime.minute,
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onDueTimeSelected(LocalTime.of(tpState.hour, tpState.minute))
-                        showTimePicker = false
-                    },
-                ) {
-                    Text("OK")
-                }
+        DiemleafSetTimeDialog(
+            initialTime = state.dueTime,
+            onTimeConfirmed = { picked ->
+                viewModel.onDueTimeSelected(picked)
+                showTimePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
-            },
-            text = { TimePicker(state = tpState) },
+            onDismiss = { showTimePicker = false },
         )
     }
 }

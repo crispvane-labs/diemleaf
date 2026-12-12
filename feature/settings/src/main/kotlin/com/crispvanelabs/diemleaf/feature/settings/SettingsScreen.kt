@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmSchedulingMode
 
 @Composable
@@ -97,13 +98,14 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Single-instance folders: Calendar_Diemleaf/ (${state.vaultSync.calendarFileCount} files) • Reminders_Diemleaf/ (${state.vaultSync.reminderFileCount} files) • Settings_Diemleaf/settings.md\nBi-directional live sync active (${state.vaultSync.lastPollMicros} µs check) — checks and reuses existing local or Google Drive, OneDrive, Dropbox, or iCloud Drive folders without duplicating.",
+                        text = "Single-instance folders: Calendar_Diemleaf/ (${state.vaultSync.calendarFileCount} files) • Reminders_Diemleaf/ (${state.vaultSync.reminderFileCount} files) • Unscheduled_Diemleaf/ (${state.vaultSync.unscheduledFileCount} files) • Settings_Diemleaf/settings.md\nBi-directional live sync active (${state.vaultSync.lastPollMicros} µs check) — checks and reuses existing local or Google Drive, OneDrive, Dropbox, or iCloud Drive folders without duplicating.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { folderPickerLauncher.launch(null) },
+                            colors = DiemleafButtonStyles.primaryFilledColors(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Choose Folder")
@@ -260,6 +262,7 @@ fun SettingsScreen(
                                     }
                                     context.startActivity(intent)
                                 },
+                                colors = DiemleafButtonStyles.primaryFilledColors(),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text("Enable Notifications")
@@ -273,6 +276,7 @@ fun SettingsScreen(
                                     )
                                     context.startActivity(intent)
                                 },
+                                colors = DiemleafButtonStyles.primaryFilledColors(),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text("Enable Exact Alarms")
@@ -333,6 +337,7 @@ fun SettingsScreen(
                         Button(
                             onClick = { exportLauncher.launch("diemleaf-backup.ics") },
                             enabled = !state.isBusy,
+                            colors = DiemleafButtonStyles.primaryFilledColors(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Export .ics")
@@ -349,7 +354,7 @@ fun SettingsScreen(
                         Text(
                             text = msg,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }

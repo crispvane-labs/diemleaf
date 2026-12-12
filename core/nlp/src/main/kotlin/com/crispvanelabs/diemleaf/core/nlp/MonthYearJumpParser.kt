@@ -10,7 +10,7 @@ import java.time.YearMonth
 object MonthYearJumpParser {
 
     const val MIN_SUPPORTED_YEAR = 1970
-    const val MAX_SUPPORTED_YEAR = 2100
+    const val MAX_SUPPORTED_YEAR = 2200
 
     private val MONTH_ALIASES: Map<String, Month> = buildMap {
         put("january", Month.JANUARY)

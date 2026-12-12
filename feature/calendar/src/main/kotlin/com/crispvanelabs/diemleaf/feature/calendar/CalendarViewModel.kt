@@ -191,6 +191,10 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
+    fun setTagFilter(tag: String?) {
+        selectedTag.value = tag
+    }
+
     fun onSelectTag(tag: String?) {
         selectedTag.value = if (tag == null || selectedTag.value == tag) null else tag
     }

@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,10 +55,15 @@ private val STAR_YELLOW = Color(0xFFFFC107)
 fun RemindersScreen(
     onOpenReminder: (String) -> Unit = {},
     onOpenCalendarEvent: (String) -> Unit = {},
+    selectedTagFilter: String? = null,
     modifier: Modifier = Modifier,
     viewModel: RemindersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(selectedTagFilter) {
+        viewModel.setTagFilter(selectedTagFilter)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -65,9 +71,11 @@ fun RemindersScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
+            val tagSuffix = state.selectedTag?.let { " • #$it" }.orEmpty()
             Text(
-                text = "Reminders",
+                text = "Reminders$tagSuffix",
                 style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() },
             )
         }
@@ -159,7 +167,7 @@ fun RemindersScreen(
                                     Text(
                                         text = reminder.priority.name,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -168,7 +176,7 @@ fun RemindersScreen(
                             Text(
                                 text = "Blocked",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             )
                         } else {

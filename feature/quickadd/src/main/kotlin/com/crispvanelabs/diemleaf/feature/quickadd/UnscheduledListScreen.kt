@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
 import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,8 +64,7 @@ class UnscheduledViewModel @Inject constructor(
 
     fun onConfirmDelete(noteId: String) {
         viewModelScope.launch {
-            repository.removeNote(noteId)
-            vaultSyncEngine.pushUnscheduledToMarkdownAsync()
+            vaultSyncEngine.deleteUnscheduledNoteFast(noteId)
         }
     }
 }
@@ -150,6 +150,7 @@ fun UnscheduledListScreen(
                         ) {
                             Button(
                                 onClick = { onSendToQuickAdd(note.id, note.text) },
+                                colors = DiemleafButtonStyles.primaryFilledColors(),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp),

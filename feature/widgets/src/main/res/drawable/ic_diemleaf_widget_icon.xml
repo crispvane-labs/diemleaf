@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Original Diemleaf Widget Badge Icon (IP-cleared Sundial Folio Leaf inside rounded squircle) -->
+    <path
+        android:fillColor="#16302B"
+        android:pathData="M24,6 L84,6 C94,6 102,14 102,24 L102,84 C102,94 94,102 84,102 L24,102 C14,102 6,94 6,84 L6,24 C6,14 14,6 24,6 Z" />
+    <path
+        android:fillColor="#EDF7F2"
+        android:pathData="M28,78 C27,50 45,30 76,28 C74,60 56,77 28,78 Z" />
+    <path
+        android:fillColor="#66B8A1"
+        android:pathData="M28,78 C56,77 74,60 76,28 C78,55 62,79 28,78 Z" />
+    <path
+        android:strokeColor="#16302B"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:pathData="M26,80 L73,33" />
+    <path
+        android:strokeColor="#16302B"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M36,48 L51,48 M34,56 L46,56 M33,64 L41,64" />
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M80,24 A4.8,4.8 0 1,1 79.99,24 Z" />
+</vector>

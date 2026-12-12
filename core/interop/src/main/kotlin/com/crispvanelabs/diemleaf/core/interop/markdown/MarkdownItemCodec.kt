@@ -17,14 +17,16 @@ import java.util.UUID
  * Pure-Kotlin Markdown (+ YAML frontmatter) codec for single-file-per-item persistence.
  *
  * Folder mapping (strictly one instance per folder, one file per item, zero Integrated folder):
- * - Calendar_Diemleaf/   -> ItemKind.EVENT and ItemKind.TIME_BLOCK
- * - Reminders_Diemleaf/  -> ItemKind.REMINDER
- * - Settings_Diemleaf/settings.md & unscheduled.md -> App settings & unscheduled quick-add notes
+ * - Calendar_Diemleaf/    -> ItemKind.EVENT and ItemKind.TIME_BLOCK
+ * - Reminders_Diemleaf/   -> ItemKind.REMINDER
+ * - Unscheduled_Diemleaf/ -> Unscheduled Quick-Add notes (one .md file per unscheduled note)
+ * - Settings_Diemleaf/settings.md -> App settings (theme_mode, etc.)
  */
 object MarkdownItemCodec {
 
     const val FOLDER_CALENDAR = "Calendar_Diemleaf"
     const val FOLDER_REMINDERS = "Reminders_Diemleaf"
+    const val FOLDER_UNSCHEDULED = "Unscheduled_Diemleaf"
     const val FOLDER_SETTINGS = "Settings_Diemleaf"
 
     // Legacy folder names migrated automatically into *_Diemleaf if encountered
@@ -33,7 +35,7 @@ object MarkdownItemCodec {
     const val LEGACY_FOLDER_SETTINGS = "Settings"
 
     const val SETTINGS_FILENAME = "settings.md"
-    const val UNSCHEDULED_FILENAME = "unscheduled.md"
+    const val LEGACY_UNSCHEDULED_FILENAME = "unscheduled.md"
 
     private val NON_SLUG_REGEX = Regex("""[^a-z0-9]+""")
     private val SUBTASK_REGEX = Regex("""^-\s+\[([ xX])\]\s+(.+)$""")
@@ -56,6 +58,60 @@ object MarkdownItemCodec {
             .ifBlank { "item" }
         val shortId = item.id.replace("-", "").take(8).ifBlank { "00000000" }
         return "$slug-$shortId.md"
+    }
+
+    fun unscheduledFileNameFor(note: UnscheduledDraftNote): String {
+        val slug = note.text.lowercase()
+            .replace(NON_SLUG_REGEX, "-")
+            .trim('-')
+            .take(36)
+            .ifBlank { "unscheduled" }
+        val cleanId = note.id.replace("-", "").take(10).ifBlank { "0000000000" }
+        return "$slug-$cleanId.md"
+    }
+
+    fun serializeSingleUnscheduledNote(note: UnscheduledDraftNote): String = buildString {
+        appendLine("---")
+        appendLine("id: ${note.id}")
+        appendLine("kind: UNSCHEDULED")
+        appendLine("text: ${escapeYaml(note.text)}")
+        appendLine("created_at: ${Instant.ofEpochMilli(note.createdAtMs)}")
+        appendLine("---")
+        appendLine()
+        appendLine("# ${note.text}")
+    }
+
+    fun parseSingleUnscheduledNote(
+        markdown: String,
+        fallbackFileName: String,
+        fallbackModifiedMs: Long,
+    ): UnscheduledDraftNote? {
+        val (frontmatter, body) = splitFrontmatter(markdown)
+        val headingText = body.lines().firstOrNull { it.trimStart().startsWith("# ") }
+            ?.trimStart()
+            ?.removePrefix("# ")
+            ?.trim()
+        val bodyPlain = body.trim().takeIf { it.isNotBlank() }
+        val text = frontmatter["text"]?.takeIf { it.isNotBlank() }
+            ?: headingText?.takeIf { it.isNotBlank() }
+            ?: bodyPlain
+            ?: fallbackFileName.removeSuffix(".md").replace('-', ' ').trim()
+        if (text.isBlank()) return null
+
+        val id = frontmatter["id"]?.takeIf { it.isNotBlank() }
+            ?: UUID.nameUUIDFromBytes("$FOLDER_UNSCHEDULED/$fallbackFileName".toByteArray())
+                .toString()
+                .replace("-", "")
+                .take(10)
+        val createdAtMs = frontmatter["created_at"]
+            ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            ?: fallbackModifiedMs
+
+        return UnscheduledDraftNote(
+            id = id,
+            text = text,
+            createdAtMs = createdAtMs,
+        )
     }
 
     fun serializeItem(item: ScheduleItem, updatedAtMs: Long): String = buildString {
@@ -287,32 +343,12 @@ object MarkdownItemCodec {
         return ParsedSettings(themeMode = mode, updatedAtMs = updatedAtMs)
     }
 
-    data class ParsedUnscheduledNotes(
+    data class ParsedLegacyUnscheduledNotes(
         val notes: List<UnscheduledDraftNote>,
         val updatedAtMs: Long,
     )
 
-    fun serializeUnscheduledNotes(
-        notes: List<UnscheduledDraftNote>,
-        updatedAtMs: Long,
-    ): String = buildString {
-        appendLine("---")
-        appendLine("updated_at: ${Instant.ofEpochMilli(updatedAtMs)}")
-        appendLine("---")
-        appendLine()
-        appendLine("# Unscheduled Diemleaf Notes")
-        if (notes.isNotEmpty()) {
-            appendLine()
-            notes.forEach { note ->
-                val cleanText = note.text.replace("\r", " ").replace("\n", " ").trim()
-                if (cleanText.isNotEmpty()) {
-                    appendLine("- [id:${note.id}|ts:${note.createdAtMs}] $cleanText")
-                }
-            }
-        }
-    }
-
-    fun parseUnscheduledNotes(markdown: String, fallbackModifiedMs: Long): ParsedUnscheduledNotes? {
+    fun parseLegacyUnscheduledNotes(markdown: String, fallbackModifiedMs: Long): ParsedLegacyUnscheduledNotes? {
         val (frontmatter, body) = splitFrontmatter(markdown)
         val updatedAtMs = frontmatter["updated_at"]
             ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
@@ -324,7 +360,7 @@ object MarkdownItemCodec {
             val text = match.groupValues[3].trim()
             if (text.isEmpty()) null else UnscheduledDraftNote(id = id, text = text, createdAtMs = ts)
         }
-        return ParsedUnscheduledNotes(notes = notes, updatedAtMs = updatedAtMs)
+        return ParsedLegacyUnscheduledNotes(notes = notes, updatedAtMs = updatedAtMs)
     }
 
     private fun splitFrontmatter(raw: String): Pair<Map<String, String>, String> {

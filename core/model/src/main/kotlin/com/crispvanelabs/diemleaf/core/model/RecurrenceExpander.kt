@@ -110,9 +110,9 @@ data class RecurrenceRule(
     }.joinToString(";")
 
     companion object {
-        const val MAX_USER_OCCURRENCE_COUNT = 365
-        const val MAX_USER_INTERVAL = 99
-        private const val MAX_PARSED_COUNT_CAP = 1000
+        const val MAX_USER_OCCURRENCE_COUNT = 54_788 // Daily over 150 years (including leap years)
+        const val MAX_USER_INTERVAL = 999
+        private const val MAX_PARSED_COUNT_CAP = 54_788
         private val UTC_BASIC_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
         private val DATE_BASIC_FORMAT: DateTimeFormatter =
@@ -243,7 +243,7 @@ object RecurrenceExpander {
         maxOccurrences: Int = DEFAULT_MAX_OCCURRENCES,
     ): List<ScheduleOccurrence> {
         require(!windowEnd.isBefore(windowStart)) { "windowEnd must not precede windowStart" }
-        require(maxOccurrences in 1..2000) { "maxOccurrences must be in 1..2000" }
+        require(maxOccurrences in 1..60_000) { "maxOccurrences must be in 1..60000" }
 
         val anchorStart = item.startInstant ?: return emptyList()
         val duration = item.endInstant?.let { Duration.between(anchorStart, it) }
@@ -263,7 +263,7 @@ object RecurrenceExpander {
 
         var generatedCount = 0
         var safetySteps = 0
-        val maxSafetySteps = 10_000
+        val maxSafetySteps = 70_000
 
         val effectiveEnd = listOfNotNull(windowEnd, rule.until).minOrNull() ?: windowEnd
         val candidates = candidateDates(anchorZdt.toLocalDate(), rule, effectiveEnd.atZone(item.zoneId).toLocalDate())

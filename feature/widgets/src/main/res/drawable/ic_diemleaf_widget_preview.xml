@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="132dp"
+    android:viewportWidth="240"
+    android:viewportHeight="132">
+    <!-- Original Diemleaf Widget Picker Preview Card -->
+    <path
+        android:fillColor="#1C1C1E"
+        android:pathData="M18,4 L222,4 C230,4 236,10 236,18 L236,114 C236,122 230,128 222,128 L18,128 C10,128 4,122 4,114 L4,18 C4,10 10,4 18,4 Z" />
+    <!-- Mini Diemleaf emblem in top-left of widget card -->
+    <path
+        android:fillColor="#EDF7F2"
+        android:pathData="M20,34 C20,23 27,16 38,15 C37,27 30,33 20,34 Z" />
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M40,13 A2.2,2.2 0 1,1 39.99,13 Z" />
+    <!-- Clean abstract agenda schedule bars (no copied vendor chrome) -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M50,25 L118,25" />
+    <path
+        android:strokeColor="#D1D1D6"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M22,56 L192,56 M22,78 L168,78 M22,100 L144,100" />
+</vector>

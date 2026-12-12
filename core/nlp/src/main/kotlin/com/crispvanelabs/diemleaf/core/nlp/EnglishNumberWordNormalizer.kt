@@ -102,6 +102,9 @@ object EnglishNumberWordNormalizer {
     private val NUMBER_1_TO_999_PHRASE =
         "(?:(?:$ONES_1_TO_9)\\s+hundred(?:\\s+and)?(?:\\s+$NUMBER_1_TO_99_PHRASE)?|$NUMBER_1_TO_99_PHRASE)"
 
+    private val NUMBER_1_TO_99999_PHRASE =
+        "(?:$NUMBER_1_TO_99_PHRASE\\s+thousand(?:\\s+and)?(?:\\s+$NUMBER_1_TO_999_PHRASE)?|$NUMBER_1_TO_999_PHRASE)"
+
     private val MERIDIEM_REGEX = Regex("""\b([ap])\.?\s*m\.?(?![A-Za-z])""", RegexOption.IGNORE_CASE)
 
     private val HALF_PAST_REGEX = Regex(
@@ -145,7 +148,7 @@ object EnglishNumberWordNormalizer {
     )
 
     private val NUMBER_BEFORE_UNIT_REGEX = Regex(
-        """\b($NUMBER_1_TO_999_PHRASE)\s+(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|wks?|w|months?|years?|occurrences?|occurences?|times?)\b""",
+        """\b($NUMBER_1_TO_99999_PHRASE)\s+(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|wks?|w|months?|years?|occurrences?|occurences?|times?)\b""",
         RegexOption.IGNORE_CASE,
     )
 

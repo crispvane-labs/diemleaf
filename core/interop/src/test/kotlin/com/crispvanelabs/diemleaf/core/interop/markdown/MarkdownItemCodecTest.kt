@@ -72,15 +72,16 @@ class MarkdownItemCodecTest {
     }
 
     @Test
-    fun mapsFoldersStrictlyToDiemleafSuffixedNamesNeverIntegrated() {
+    fun mapsFoldersStrictlyToDiemleafSuffixedNamesIncludingUnscheduled() {
         assertEquals("Calendar_Diemleaf", MarkdownItemCodec.targetFolderFor(ItemKind.EVENT))
         assertEquals("Calendar_Diemleaf", MarkdownItemCodec.targetFolderFor(ItemKind.TIME_BLOCK))
         assertEquals("Reminders_Diemleaf", MarkdownItemCodec.targetFolderFor(ItemKind.REMINDER))
+        assertEquals("Unscheduled_Diemleaf", MarkdownItemCodec.FOLDER_UNSCHEDULED)
         assertEquals("Settings_Diemleaf", MarkdownItemCodec.FOLDER_SETTINGS)
     }
 
     @Test
-    fun roundTripsSettingsAndUnscheduledMarkdown() {
+    fun roundTripsSettingsAndDedicatedUnscheduledDiemleafNoteFile() {
         val ts = Instant.parse("2026-12-12T02:00:00Z").toEpochMilli()
         val md = MarkdownItemCodec.serializeSettings(ThemeMode.DARK, ts)
         val parsed = MarkdownItemCodec.parseSettings(md, ts)
@@ -88,14 +89,13 @@ class MarkdownItemCodecTest {
         assertEquals(ThemeMode.DARK, parsed!!.themeMode)
         assertEquals(ts, parsed.updatedAtMs)
 
-        val unscheduled = listOf(
-            UnscheduledDraftNote("n1", "Study biology chapter 4", ts),
-            UnscheduledDraftNote("n2", "Pack sports uniform", ts - 1000L),
-        )
-        val unschedMd = MarkdownItemCodec.serializeUnscheduledNotes(unscheduled, ts)
-        val parsedUnsched = MarkdownItemCodec.parseUnscheduledNotes(unschedMd, ts)
-        assertNotNull(parsedUnsched)
-        assertEquals(2, parsedUnsched!!.notes.size)
-        assertEquals("Study biology chapter 4", parsedUnsched.notes[0].text)
+        val note = UnscheduledDraftNote("n123456789", "Study biology chapter 4", ts)
+        val fileName = MarkdownItemCodec.unscheduledFileNameFor(note)
+        val noteMd = MarkdownItemCodec.serializeSingleUnscheduledNote(note)
+        val parsedNote = MarkdownItemCodec.parseSingleUnscheduledNote(noteMd, fileName, ts)
+        assertNotNull(parsedNote)
+        assertEquals("n123456789", parsedNote!!.id)
+        assertEquals("Study biology chapter 4", parsedNote.text)
+        assertEquals(ts, parsedNote.createdAtMs)
     }
 }

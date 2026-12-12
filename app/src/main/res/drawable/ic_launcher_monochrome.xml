@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome themed-icon layer for Android 13-16 Pixel home screens -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31,75 C30,50 46,33 74,31 C72,59 56,74 31,75 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M77,27 A4.2,4.2 0 1,1 76.99,27 Z" />
+</vector>

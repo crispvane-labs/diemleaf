@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.StarOutline
@@ -37,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -50,12 +52,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
-import com.crispvanelabs.diemleaf.core.nlp.ParseProvenance
 import java.time.Duration
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -64,6 +67,7 @@ import java.time.format.FormatStyle
 @Composable
 fun QuickAddBottomSheet(
     onDismiss: () -> Unit,
+    onBackToHomescreen: () -> Unit = onDismiss,
     initialText: String = "",
     sourceUnscheduledNoteId: String? = null,
     viewModel: QuickAddViewModel = hiltViewModel(),
@@ -98,22 +102,18 @@ fun QuickAddBottomSheet(
                 Text(
                     text = "Quick Add",
                     style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
-                val provenanceLabel = when (state.draft?.provenance) {
-                    ParseProvenance.ON_DEVICE_AI -> "On-device AI"
-                    else -> "Parsed locally"
-                }
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                // Top-right corner 'Back to homescreen' button
+                OutlinedButton(
+                    onClick = onBackToHomescreen,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text(
-                        text = provenanceLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                    Icon(Icons.Outlined.Home, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Back to homescreen")
                 }
             }
 
@@ -123,6 +123,9 @@ fun QuickAddBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Event or reminder") },
                 placeholder = { Text("e.g. Math study repeat daily for five occurrences at 4pm for one hour") },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
                 supportingText = {
                     val draft = state.draft
                     if (draft != null && draft.normalizedInput != draft.rawInput) {
@@ -256,7 +259,7 @@ fun QuickAddBottomSheet(
                 }
             }
 
-            // Save typed text (>= 1 character) without date/time under 'Unscheduled'
+            // Save typed text (>= 1 character) without date/time under 'Unscheduled' (Unscheduled_Diemleaf/)
             if (state.canSaveToUnscheduled) {
                 OutlinedButton(
                     onClick = { viewModel.onSaveToUnscheduled(onSaved = onDismiss) },
@@ -274,6 +277,7 @@ fun QuickAddBottomSheet(
             Button(
                 onClick = { viewModel.onSave(onSaved = onDismiss) },
                 enabled = !state.isSaving && !state.draft?.title.isNullOrBlank(),
+                colors = DiemleafButtonStyles.primaryFilledColors(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),

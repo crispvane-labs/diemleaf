@@ -15,6 +15,7 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
+import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
 import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
 import com.crispvanelabs.diemleaf.core.datastore.VaultPreferencesRepository
 import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
@@ -37,6 +38,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +48,7 @@ data class VaultSyncState(
     val isLiveSyncRunning: Boolean = false,
     val calendarFileCount: Int = 0,
     val reminderFileCount: Int = 0,
+    val unscheduledFileCount: Int = 0,
     val lastSyncedAtMs: Long? = null,
     val lastPollMicros: Long = 0L,
     val statusMessage: String? = null,
@@ -53,10 +56,13 @@ data class VaultSyncState(
 
 /**
  * Bi-directional live sync engine bridging Room's fast local query index with the user's
- * Markdown folder (Local folder, Google Drive, OneDrive, Dropbox, or iCloud Drive via SAF).
+ * Markdown vault (`Calendar_Diemleaf/`, `Reminders_Diemleaf/`, `Unscheduled_Diemleaf/`,
+ * and `Settings_Diemleaf/`).
  *
- * Strictly checks for existing `Calendar_Diemleaf`, `Reminders_Diemleaf`, and `Settings_Diemleaf`
- * folders first, reuses existing folders if present, creates only if missing, and prevents duplicates.
+ * Deletion architecture:
+ * - Local Room / DataStore deletion executes immediately (<10 ms) without waiting on cloud SAF locks,
+ *   recording tombstones so concurrent cloud sync never resurrects in-flight deleted files,
+ *   while background I/O removes the `.md` file from Google Drive or local disk asynchronously.
  */
 @Singleton
 class MarkdownVaultSyncEngine @Inject constructor(
@@ -71,6 +77,11 @@ class MarkdownVaultSyncEngine @Inject constructor(
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
 
+    // Tombstone sets preventing background sync from resurrecting items whose cloud .md file delete is in flight
+    private val deletedItemTombstones = ConcurrentHashMap.newKeySet<String>()
+    private val deletedShortIdTombstones = ConcurrentHashMap.newKeySet<String>()
+    private val deletedUnscheduledTombstones = ConcurrentHashMap.newKeySet<String>()
+
     private val _syncState = MutableStateFlow(VaultSyncState())
     val syncState: StateFlow<VaultSyncState> = _syncState.asStateFlow()
 
@@ -81,7 +92,6 @@ class MarkdownVaultSyncEngine @Inject constructor(
 
     fun defaultLocalVaultDir(): File {
         val base = appContext.getExternalFilesDir(null) ?: appContext.filesDir
-        // Reuse existing DiemleafVault folder case-insensitively if present; create only if missing
         val existing = base.listFiles()?.firstOrNull {
             it.isDirectory && it.name.equals("DiemleafVault", ignoreCase = true)
         }
@@ -100,7 +110,6 @@ class MarkdownVaultSyncEngine @Inject constructor(
             if (safStorage.isAccessible()) {
                 return safStorage
             }
-            // Selected cloud/Google Drive folder was deleted or access was revoked -> fall back cleanly
             vaultPreferences.resetToDefaultLocalVault()
         }
         return LocalFileVaultStorage(defaultLocalVaultDir())
@@ -118,7 +127,9 @@ class MarkdownVaultSyncEngine @Inject constructor(
             syncNowInternal()
 
             while (isActive) {
-                delay(250L)
+                val isSaf = _syncState.value.isCustomSafFolder
+                // Local POSIX folders poll in microseconds every 250ms; cloud SAF uses ContentObserver + 2.5s cadence
+                delay(if (isSaf) 2_500L else 250L)
                 val startNs = System.nanoTime()
                 val changed = hasMetadataChanged()
                 val elapsedMicros = (System.nanoTime() - startNs) / 1_000L
@@ -144,6 +155,10 @@ class MarkdownVaultSyncEngine @Inject constructor(
     }
 
     fun pushItemToMarkdownAsync(itemId: String) {
+        deletedItemTombstones.remove(itemId)
+        val shortId = itemId.replace("-", "").take(8)
+        if (shortId.isNotBlank()) deletedShortIdTombstones.remove(shortId)
+
         engineScope.launch {
             syncMutex.withLock {
                 runCatching {
@@ -153,7 +168,6 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     val domain = details.toDomain()
                     val folder = MarkdownItemCodec.targetFolderFor(domain.kind)
                     val fileName = MarkdownItemCodec.fileNameFor(domain)
-                    val shortId = domain.id.replace("-", "").take(8)
                     val content = MarkdownItemCodec.serializeItem(domain, details.item.updatedAtMs)
                     storage.writeText(folder, fileName, content)
                     storage.removeDuplicatesForItem(shortId, folder, fileName)
@@ -163,19 +177,107 @@ class MarkdownVaultSyncEngine @Inject constructor(
         }
     }
 
-    suspend fun deleteItemEverywhere(itemId: String) = withContext(Dispatchers.IO) {
-        syncMutex.withLock {
+    /**
+     * Near-instant deletion (<10ms UI latency):
+     * 1. Marks tombstones and deletes immediately from local Room without waiting on cloud SAF locks.
+     * 2. Asynchronously cancels alarms and deletes the `.md` file from `Calendar_Diemleaf` or `Reminders_Diemleaf`
+     *    in local storage or Google Drive.
+     */
+    suspend fun deleteItemEverywhere(itemId: String) {
+        if (itemId.isBlank()) return
+        val shortId = itemId.replace("-", "").take(8)
+        deletedItemTombstones.add(itemId)
+        if (shortId.isNotBlank()) {
+            deletedShortIdTombstones.add(shortId)
+        }
+
+        // Immediate local SQLite delete (no syncMutex wait, no Google Drive IPC wait)
+        withContext(Dispatchers.IO) {
+            scheduleItemDao.deleteById(itemId)
+        }
+
+        // Non-blocking background alarm cancellation + cloud/local .md file deletion
+        engineScope.launch {
             runCatching {
-                val storage = resolveStorage()
-                val shortId = itemId.replace("-", "").take(8)
-                if (shortId.isNotBlank()) {
-                    storage.deleteAllForItem(shortId)
-                }
                 immediateAlarmCoordinator.cancelAllForItem(itemId)
-                scheduleItemDao.deleteById(itemId)
                 immediateAlarmCoordinator.rescheduleAllNow()
                 RecurrenceHorizonWorker.enqueueImmediate(appContext)
-                refreshFingerprint(storage)
+            }
+            syncMutex.withLock {
+                runCatching {
+                    val storage = resolveStorage()
+                    if (shortId.isNotBlank()) {
+                        storage.deleteAllForItem(shortId)
+                    }
+                    refreshFingerprint(storage)
+                }
+            }
+        }
+    }
+
+    fun pushUnscheduledNoteAsync(note: UnscheduledDraftNote) {
+        deletedUnscheduledTombstones.remove(note.id)
+        engineScope.launch {
+            syncMutex.withLock {
+                runCatching {
+                    val storage = resolveStorage()
+                    storage.ensureFolders()
+                    val fileName = MarkdownItemCodec.unscheduledFileNameFor(note)
+                    val content = MarkdownItemCodec.serializeSingleUnscheduledNote(note)
+                    storage.deleteAllForUnscheduledNote(note.id)
+                    storage.writeText(MarkdownItemCodec.FOLDER_UNSCHEDULED, fileName, content)
+                    refreshFingerprint(storage)
+                }
+            }
+        }
+    }
+
+    /**
+     * Near-instant deletion of an unscheduled note from local DataStore, followed by non-blocking
+     * background deletion of its `.md` file inside `Unscheduled_Diemleaf/`.
+     */
+    suspend fun deleteUnscheduledNoteFast(noteId: String) {
+        if (noteId.isBlank()) return
+        deletedUnscheduledTombstones.add(noteId)
+        withContext(Dispatchers.IO) {
+            unscheduledNotesRepository.removeNote(noteId)
+        }
+        engineScope.launch {
+            syncMutex.withLock {
+                runCatching {
+                    val storage = resolveStorage()
+                    storage.deleteAllForUnscheduledNote(noteId)
+                    refreshFingerprint(storage)
+                }
+            }
+        }
+    }
+
+    fun pushUnscheduledToMarkdownAsync() {
+        engineScope.launch {
+            syncMutex.withLock {
+                runCatching {
+                    val snap = unscheduledNotesRepository.snapshot.first()
+                    val storage = resolveStorage()
+                    storage.ensureFolders()
+                    val activeIds = snap.notes.map { it.id }.toSet()
+                    // Remove any disk files in Unscheduled_Diemleaf/ whose ID is no longer active
+                    storage.listMarkdownFiles(MarkdownItemCodec.FOLDER_UNSCHEDULED).forEach { meta ->
+                        val text = storage.readText(meta.folderName, meta.fileName)
+                        val parsed = text?.let {
+                            MarkdownItemCodec.parseSingleUnscheduledNote(it, meta.fileName, meta.lastModifiedMs)
+                        }
+                        if (parsed != null && parsed.id !in activeIds) {
+                            storage.deleteFile(MarkdownItemCodec.FOLDER_UNSCHEDULED, meta.fileName)
+                        }
+                    }
+                    snap.notes.forEach { note ->
+                        val fileName = MarkdownItemCodec.unscheduledFileNameFor(note)
+                        val md = MarkdownItemCodec.serializeSingleUnscheduledNote(note)
+                        storage.writeText(MarkdownItemCodec.FOLDER_UNSCHEDULED, fileName, md)
+                    }
+                    refreshFingerprint(storage)
+                }
             }
         }
     }
@@ -192,26 +294,6 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     storage.writeText(
                         MarkdownItemCodec.FOLDER_SETTINGS,
                         MarkdownItemCodec.SETTINGS_FILENAME,
-                        md,
-                    )
-                    refreshFingerprint(storage)
-                }
-            }
-        }
-    }
-
-    fun pushUnscheduledToMarkdownAsync() {
-        engineScope.launch {
-            syncMutex.withLock {
-                runCatching {
-                    val snap = unscheduledNotesRepository.snapshot.first()
-                    val storage = resolveStorage()
-                    storage.ensureFolders()
-                    val ts = if (snap.updatedAtMs > 0L) snap.updatedAtMs else Instant.now().toEpochMilli()
-                    val md = MarkdownItemCodec.serializeUnscheduledNotes(snap.notes, ts)
-                    storage.writeText(
-                        MarkdownItemCodec.FOLDER_SETTINGS,
-                        MarkdownItemCodec.UNSCHEDULED_FILENAME,
                         md,
                     )
                     refreshFingerprint(storage)
@@ -241,6 +323,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
     }
 
     private suspend fun hasMetadataChanged(): Boolean = runCatching {
+        if (syncMutex.isLocked) return@runCatching false
         val storage = resolveStorage()
         val current = buildFingerprint(storage)
         current != lastFingerprint
@@ -251,6 +334,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
         for (folder in listOf(
             MarkdownItemCodec.FOLDER_CALENDAR,
             MarkdownItemCodec.FOLDER_REMINDERS,
+            MarkdownItemCodec.FOLDER_UNSCHEDULED,
             MarkdownItemCodec.FOLDER_SETTINGS,
         )) {
             storage.listMarkdownFiles(folder).forEach { meta ->
@@ -264,12 +348,14 @@ class MarkdownVaultSyncEngine @Inject constructor(
         lastFingerprint = buildFingerprint(storage)
         val calCount = lastFingerprint.keys.count { it.startsWith("${MarkdownItemCodec.FOLDER_CALENDAR}/") }
         val remCount = lastFingerprint.keys.count { it.startsWith("${MarkdownItemCodec.FOLDER_REMINDERS}/") }
+        val unschedCount = lastFingerprint.keys.count { it.startsWith("${MarkdownItemCodec.FOLDER_UNSCHEDULED}/") }
         _syncState.update {
             it.copy(
                 activeFolderLabel = storage.displayPath,
                 isCustomSafFolder = storage.safTreeUri != null,
                 calendarFileCount = calCount,
                 reminderFileCount = remCount,
+                unscheduledFileCount = unschedCount,
                 lastSyncedAtMs = Instant.now().toEpochMilli(),
             )
         }
@@ -281,7 +367,6 @@ class MarkdownVaultSyncEngine @Inject constructor(
                 val storage = resolveStorage()
                 storage.ensureFolders()
 
-                // 1. Seed default collections so Room FK inserts never fail
                 collectionDao.insertDefaultsIfAbsent(
                     listOf(
                         CollectionEntity("inbox", "Inbox", "primary", "inbox", 0),
@@ -289,7 +374,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     )
                 )
 
-                // 2. Bi-directional Settings_Diemleaf/settings.md sync
+                // 1. Bi-directional Settings_Diemleaf/settings.md sync
                 val localTheme = themePreferences.themeMode.first()
                 val cfg = vaultPreferences.config.first()
                 val settingsText = storage.readText(
@@ -318,41 +403,77 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     }
                 }
 
-                // 2b. Bi-directional Settings_Diemleaf/unscheduled.md sync
-                val localUnsched = unscheduledNotesRepository.snapshot.first()
-                val unschedText = storage.readText(
+                // 2. Migrate any legacy Settings_Diemleaf/unscheduled.md into Unscheduled_Diemleaf/*.md once
+                val legacyUnschedText = storage.readText(
                     MarkdownItemCodec.FOLDER_SETTINGS,
-                    MarkdownItemCodec.UNSCHEDULED_FILENAME,
+                    MarkdownItemCodec.LEGACY_UNSCHEDULED_FILENAME,
                 )
-                if (unschedText == null) {
-                    if (localUnsched.notes.isNotEmpty()) {
-                        val ts = if (localUnsched.updatedAtMs > 0L) localUnsched.updatedAtMs else Instant.now().toEpochMilli()
-                        storage.writeText(
-                            MarkdownItemCodec.FOLDER_SETTINGS,
-                            MarkdownItemCodec.UNSCHEDULED_FILENAME,
-                            MarkdownItemCodec.serializeUnscheduledNotes(localUnsched.notes, ts),
-                        )
+                if (legacyUnschedText != null) {
+                    val legacyParsed = MarkdownItemCodec.parseLegacyUnscheduledNotes(legacyUnschedText, 0L)
+                    legacyParsed?.notes?.forEach { legacyNote ->
+                        if (legacyNote.id !in deletedUnscheduledTombstones) {
+                            storage.writeText(
+                                MarkdownItemCodec.FOLDER_UNSCHEDULED,
+                                MarkdownItemCodec.unscheduledFileNameFor(legacyNote),
+                                MarkdownItemCodec.serializeSingleUnscheduledNote(legacyNote),
+                            )
+                        }
                     }
-                } else {
-                    val parsedUnsched = MarkdownItemCodec.parseUnscheduledNotes(unschedText, 0L)
-                    if (parsedUnsched != null && parsedUnsched.updatedAtMs > localUnsched.updatedAtMs) {
-                        unscheduledNotesRepository.replaceAllFromSync(
-                            parsedUnsched.notes,
-                            parsedUnsched.updatedAtMs,
-                        )
-                    } else if (localUnsched.updatedAtMs > (parsedUnsched?.updatedAtMs ?: 0L)) {
+                    storage.deleteFile(
+                        MarkdownItemCodec.FOLDER_SETTINGS,
+                        MarkdownItemCodec.LEGACY_UNSCHEDULED_FILENAME,
+                    )
+                }
+
+                // 3. Bi-directional Unscheduled_Diemleaf/*.md sync
+                val localUnschedSnap = unscheduledNotesRepository.snapshot.first()
+                val localUnschedById = localUnschedSnap.notes.associateBy { it.id }
+                val diskUnschedMetas = storage.listMarkdownFiles(MarkdownItemCodec.FOLDER_UNSCHEDULED)
+                val mergedUnsched = LinkedHashMap<String, UnscheduledDraftNote>()
+
+                // Keep all local unscheduled notes first
+                localUnschedSnap.notes.forEach { note ->
+                    if (note.id !in deletedUnscheduledTombstones) {
+                        mergedUnsched[note.id] = note
+                    }
+                }
+
+                // Pull external or existing unscheduled .md files (excluding tombstoned IDs)
+                val diskUnschedIds = mutableSetOf<String>()
+                for (meta in diskUnschedMetas) {
+                    val text = storage.readText(meta.folderName, meta.fileName) ?: continue
+                    val parsed = MarkdownItemCodec.parseSingleUnscheduledNote(
+                        markdown = text,
+                        fallbackFileName = meta.fileName,
+                        fallbackModifiedMs = meta.lastModifiedMs,
+                    ) ?: continue
+                    if (parsed.id in deletedUnscheduledTombstones) {
+                        storage.deleteFile(MarkdownItemCodec.FOLDER_UNSCHEDULED, meta.fileName)
+                        continue
+                    }
+                    diskUnschedIds.add(parsed.id)
+                    if (parsed.id !in mergedUnsched) {
+                        mergedUnsched[parsed.id] = parsed
+                    }
+                }
+
+                // Push any local unscheduled notes not yet written to Unscheduled_Diemleaf/
+                for ((id, note) in mergedUnsched) {
+                    if (id !in diskUnschedIds) {
                         storage.writeText(
-                            MarkdownItemCodec.FOLDER_SETTINGS,
-                            MarkdownItemCodec.UNSCHEDULED_FILENAME,
-                            MarkdownItemCodec.serializeUnscheduledNotes(
-                                localUnsched.notes,
-                                localUnsched.updatedAtMs,
-                            ),
+                            MarkdownItemCodec.FOLDER_UNSCHEDULED,
+                            MarkdownItemCodec.unscheduledFileNameFor(note),
+                            MarkdownItemCodec.serializeSingleUnscheduledNote(note),
                         )
                     }
                 }
 
-                // 3. Read all Room items & all Markdown files in Calendar_Diemleaf/ and Reminders_Diemleaf/
+                if (mergedUnsched.keys != localUnschedById.keys) {
+                    val sorted = mergedUnsched.values.sortedByDescending { it.createdAtMs }
+                    unscheduledNotesRepository.replaceAllFromSync(sorted, Instant.now().toEpochMilli())
+                }
+
+                // 4. Read all Room items & all Markdown files in Calendar_Diemleaf/ and Reminders_Diemleaf/
                 val roomItems = scheduleItemDao.getAllNonCancelledSnapshot()
                     .associateBy { it.item.id }
 
@@ -365,6 +486,14 @@ class MarkdownVaultSyncEngine @Inject constructor(
                 var alarmsNeedRefresh = false
 
                 for (meta in diskFiles) {
+                    val matchesTombstonedShortId = deletedShortIdTombstones.any { shortId ->
+                        meta.fileName.endsWith("-$shortId.md", ignoreCase = true)
+                    }
+                    if (matchesTombstonedShortId) {
+                        storage.deleteFile(meta.folderName, meta.fileName)
+                        continue
+                    }
+
                     val text = storage.readText(meta.folderName, meta.fileName) ?: continue
                     val parsed = MarkdownItemCodec.parseItem(
                         markdown = text,
@@ -373,14 +502,20 @@ class MarkdownVaultSyncEngine @Inject constructor(
                         fallbackModifiedMs = meta.lastModifiedMs,
                     ) ?: continue
 
+                    if (parsed.item.id in deletedItemTombstones) {
+                        storage.deleteFile(meta.folderName, meta.fileName)
+                        continue
+                    }
+
                     val existing = diskParsedById[parsed.item.id]
                     if (existing == null || parsed.updatedAtMs > existing.second.updatedAtMs) {
                         diskParsedById[parsed.item.id] = meta to parsed
                     }
                 }
 
-                // 4. Reconcile Disk -> Room (newer or brand-new external Markdown files)
+                // 5. Reconcile Disk -> Room (newer or brand-new external Markdown files)
                 for ((id, pair) in diskParsedById) {
+                    if (id in deletedItemTombstones) continue
                     val (meta, parsed) = pair
                     val roomRow = roomItems[id]
                     val diskTs = maxOf(parsed.updatedAtMs, meta.lastModifiedMs)
@@ -399,8 +534,9 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     }
                 }
 
-                // 5. Reconcile Room -> Disk (new app items or newer app edits)
+                // 6. Reconcile Room -> Disk (new app items or newer app edits)
                 for ((id, roomRow) in roomItems) {
+                    if (id in deletedItemTombstones) continue
                     val diskEntry = diskParsedById[id]
                     val diskTs = diskEntry?.let { maxOf(it.second.updatedAtMs, it.first.lastModifiedMs) } ?: -1L
                     if (diskEntry == null || roomRow.item.updatedAtMs > diskTs + 500L) {
@@ -442,6 +578,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
             val dirs = listOf(
                 File(localDir, MarkdownItemCodec.FOLDER_CALENDAR),
                 File(localDir, MarkdownItemCodec.FOLDER_REMINDERS),
+                File(localDir, MarkdownItemCodec.FOLDER_UNSCHEDULED),
                 File(localDir, MarkdownItemCodec.FOLDER_SETTINGS),
             ).filter { it.exists() && it.isDirectory }
             fileObservers = dirs.map { dir ->

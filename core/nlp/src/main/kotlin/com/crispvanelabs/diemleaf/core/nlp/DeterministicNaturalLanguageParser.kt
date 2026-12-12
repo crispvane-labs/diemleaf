@@ -347,8 +347,8 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
 
     companion object {
         const val MAX_INPUT_LENGTH = 500
-        const val MAX_OCCURRENCES_LIMIT = 365
-        const val MAX_INTERVAL_LIMIT = 99
+        const val MAX_OCCURRENCES_LIMIT = 54_788 // Daily over 150 years
+        const val MAX_INTERVAL_LIMIT = 999
 
         private val REMINDER_PREFIX_REGEX =
             Regex("""^(?:remind\s+me\s+to|remind\s+me|todo:?)\s+""", RegexOption.IGNORE_CASE)
@@ -363,7 +363,7 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
             RegexOption.IGNORE_CASE,
         )
         private val OCCURRENCE_COUNT_REGEX = Regex(
-            """(?:,?\s*(?:for|ends?\s+after|after)\s+)?\b(\d{1,4})\s*(?:occurrences?|occurences?|times?)\b""",
+            """(?:,?\s*(?:for|ends?\s+after|after)\s+)?\b(\d{1,5})\s*(?:occurrences?|occurences?|times?)\b""",
             RegexOption.IGNORE_CASE,
         )
         private val REPEAT_INTERVAL_REGEX = Regex(

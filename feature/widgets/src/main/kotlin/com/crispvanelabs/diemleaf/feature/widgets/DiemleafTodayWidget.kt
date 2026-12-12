@@ -6,10 +6,13 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -17,6 +20,8 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -98,19 +103,30 @@ private fun TodayWidgetContent(rows: List<WidgetRow>) {
             .background(GlanceTheme.colors.surface)
             .padding(14.dp),
     ) {
-        Text(
-            text = "Diemleaf • Today",
-            style = TextStyle(
-                color = GlanceTheme.colors.primary,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_diemleaf_widget_icon),
+                contentDescription = "Diemleaf",
+                modifier = GlanceModifier.size(22.dp),
+            )
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            Text(
+                text = "Diemleaf • Today",
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurface,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
         Spacer(modifier = GlanceModifier.height(8.dp))
 
         if (rows.isEmpty()) {
             Text(
                 text = "Your day is clear",
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant),
+                style = TextStyle(color = GlanceTheme.colors.onSurface),
             )
         } else {
             rows.forEach { row ->

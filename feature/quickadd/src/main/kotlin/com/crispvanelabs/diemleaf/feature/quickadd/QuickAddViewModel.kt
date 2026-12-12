@@ -121,10 +121,12 @@ class QuickAddViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 state.sourceUnscheduledNoteId?.let { oldId ->
-                    unscheduledNotesRepository.removeNote(oldId)
+                    vaultSyncEngine.deleteUnscheduledNoteFast(oldId)
                 }
-                unscheduledNotesRepository.addNote(rawText)
-                vaultSyncEngine.pushUnscheduledToMarkdownAsync()
+                val created = unscheduledNotesRepository.addNote(rawText)
+                if (created != null) {
+                    vaultSyncEngine.pushUnscheduledNoteAsync(created)
+                }
                 _uiState.value = QuickAddUiState()
                 onSaved()
             } finally {
@@ -196,10 +198,9 @@ class QuickAddViewModel @Inject constructor(
                     alerts = item.toAlertEntities(),
                 )
 
-                // If this item came from Unscheduled, remove the source unscheduled draft cleanly
+                // If this item came from Unscheduled, remove the source unscheduled draft & file cleanly
                 state.sourceUnscheduledNoteId?.let { sourceId ->
-                    unscheduledNotesRepository.removeNote(sourceId)
-                    vaultSyncEngine.pushUnscheduledToMarkdownAsync()
+                    vaultSyncEngine.deleteUnscheduledNoteFast(sourceId)
                 }
 
                 vaultSyncEngine.pushItemToMarkdownAsync(itemId)
