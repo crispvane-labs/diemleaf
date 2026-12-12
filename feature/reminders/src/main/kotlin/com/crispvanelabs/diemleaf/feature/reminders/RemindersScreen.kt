@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Card
@@ -85,43 +84,43 @@ fun RemindersScreen(
         }
 
         item(key = "filters") {
+            val isLightMode = DiemleafButtonStyles.isLightTheme()
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(ReminderFilter.entries, key = { it.name }) { filter ->
                     val isSelected = filter == state.activeFilter
+                    // Tapping/selecting inverts the button colour:
+                    // - Light Mode selected: White background, Black text, Black outline (+ "✓ " tick)
+                    //   Light Mode unselected: macOS Black background, White text, White outline
+                    // - Dark Mode selected: Black background, White text, White outline (+ "✓ " tick)
+                    //   Dark Mode unselected: White background, Black text, Black outline
+                    val useWhiteBg = if (isSelected) isLightMode else !isLightMode
+                    val bgColor = if (useWhiteBg) Color.White else DiemleafButtonStyles.MacOsBlack
+                    val fgColor = if (useWhiteBg) Color.Black else Color.White
+                    val borderColor = if (useWhiteBg) Color.Black else Color.White
+                    val displayLabel = if (isSelected) "✓ ${filter.label}" else filter.label
+
                     FilterChip(
                         selected = isSelected,
                         onClick = { viewModel.onSelectFilter(filter) },
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = DiemleafButtonStyles.MacOsBlack,
-                            labelColor = Color.White,
-                            iconColor = Color.White,
-                            selectedContainerColor = DiemleafButtonStyles.MacOsBlack,
-                            selectedLabelColor = Color.White,
-                            selectedLeadingIconColor = Color.White,
+                            containerColor = bgColor,
+                            labelColor = fgColor,
+                            iconColor = fgColor,
+                            selectedContainerColor = bgColor,
+                            selectedLabelColor = fgColor,
+                            selectedLeadingIconColor = fgColor,
                         ),
                         border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = Color.White,
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = borderColor,
                         ),
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
                         modifier = Modifier.heightIn(min = 48.dp),
                         label = {
                             Text(
-                                text = filter.label,
-                                color = Color.White,
+                                text = displayLabel,
+                                color = fgColor,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             )
                         },
@@ -260,7 +259,7 @@ fun RemindersScreen(
         }
 
         item(key = "bottom_spacer") {
-            Spacer(modifier = Modifier.height(72.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

@@ -140,24 +140,26 @@ fun QuickAddBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                val reminderSelected = state.selectedKind == ItemKind.REMINDER
                 FilterChip(
-                    selected = state.selectedKind == ItemKind.REMINDER,
+                    selected = reminderSelected,
                     onClick = { viewModel.onKindSelected(ItemKind.REMINDER) },
                     colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(if (state.selectedKind == ItemKind.REMINDER) 2.dp else 1.dp),
+                    border = DiemleafButtonStyles.crispOutlineBorder(if (reminderSelected) 2.dp else 1.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
-                    label = { Text("Reminder") },
+                    label = { Text(if (reminderSelected) "✓ Reminder" else "Reminder") },
                     leadingIcon = {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                     },
                 )
+                val eventSelected = state.selectedKind == ItemKind.EVENT
                 FilterChip(
-                    selected = state.selectedKind == ItemKind.EVENT,
+                    selected = eventSelected,
                     onClick = { viewModel.onKindSelected(ItemKind.EVENT) },
                     colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(if (state.selectedKind == ItemKind.EVENT) 2.dp else 1.dp),
+                    border = DiemleafButtonStyles.crispOutlineBorder(if (eventSelected) 2.dp else 1.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
-                    label = { Text("Calendar Event") },
+                    label = { Text(if (eventSelected) "✓ Calendar Event" else "Calendar Event") },
                     leadingIcon = {
                         Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
                     },
@@ -168,7 +170,7 @@ fun QuickAddBottomSheet(
                     colors = DiemleafButtonStyles.tagFilterChipColors(),
                     border = DiemleafButtonStyles.crispOutlineBorder(if (state.isPinned) 2.dp else 1.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
-                    label = { Text("Pin") },
+                    label = { Text(if (state.isPinned) "✓ Pin" else "Pin") },
                     leadingIcon = {
                         Icon(
                             imageVector = if (state.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -201,8 +203,9 @@ fun QuickAddBottomSheet(
                     onDismissRequest = { alertMenuExpanded = false },
                 ) {
                     QuickAddAlertOption.entries.forEach { opt ->
+                        val isOptSelected = opt == state.alertOption
                         DropdownMenuItem(
-                            text = { Text(opt.label) },
+                            text = { Text(if (isOptSelected) "✓ ${opt.label}" else opt.label) },
                             onClick = {
                                 viewModel.onAlertOptionSelected(opt)
                                 alertMenuExpanded = false

@@ -542,8 +542,9 @@ fun ReminderEditorSheet(
                         onDismissRequest = { repeatMenuExpanded = false },
                     ) {
                         ReminderRepeatOption.entries.forEach { opt ->
+                            val isOptSelected = opt == state.repeatOption
                             DropdownMenuItem(
-                                text = { Text(opt.label) },
+                                text = { Text(if (isOptSelected) "✓ ${opt.label}" else opt.label) },
                                 onClick = {
                                     viewModel.onRepeatSelected(opt)
                                     repeatMenuExpanded = false
@@ -612,8 +613,9 @@ fun ReminderEditorSheet(
                     onDismissRequest = { alertMenuExpanded = false },
                 ) {
                     ReminderAlertOption.entries.forEach { opt ->
+                        val isOptSelected = opt == state.alertOption
                         DropdownMenuItem(
-                            text = { Text(opt.label) },
+                            text = { Text(if (isOptSelected) "✓ ${opt.label}" else opt.label) },
                             onClick = {
                                 viewModel.onAlertSelected(opt)
                                 alertMenuExpanded = false
@@ -669,7 +671,7 @@ fun ReminderEditorSheet(
                             modifier = Modifier.heightIn(min = 40.dp),
                             label = {
                                 Text(
-                                    text = "#$tag",
+                                    text = if (isSelected) "✓ #$tag" else "#$tag",
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 )
                             },

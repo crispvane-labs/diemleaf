@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,10 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.SettingsBrightness
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,9 +33,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +53,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val isLightMode = DiemleafButtonStyles.isLightTheme()
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -103,15 +108,19 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        // Identical crisp outline across Choose Folder & Sync Now
+                        OutlinedButton(
                             onClick = { folderPickerLauncher.launch(null) },
-                            colors = DiemleafButtonStyles.primaryFilledColors(),
+                            colors = DiemleafButtonStyles.outlinedActionColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Choose Folder")
                         }
                         OutlinedButton(
                             onClick = viewModel::onSyncVaultNow,
+                            colors = DiemleafButtonStyles.outlinedActionColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Sync Now")
@@ -120,6 +129,8 @@ fun SettingsScreen(
                     if (state.vaultSync.isCustomSafFolder) {
                         OutlinedButton(
                             onClick = viewModel::onResetVaultFolder,
+                            colors = DiemleafButtonStyles.outlinedActionColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Reset to Local Default")
@@ -158,32 +169,26 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        ThemeModeSelectableChip(
+                            label = "Light",
+                            icon = Icons.Outlined.LightMode,
                             selected = state.themeMode == ThemeMode.LIGHT,
+                            isLightMode = isLightMode,
                             onClick = { viewModel.onThemeModeSelected(ThemeMode.LIGHT) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            label = { Text("Light") },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.LightMode, contentDescription = null)
-                            },
                         )
-                        FilterChip(
+                        ThemeModeSelectableChip(
+                            label = "Dark",
+                            icon = Icons.Outlined.DarkMode,
                             selected = state.themeMode == ThemeMode.DARK,
+                            isLightMode = isLightMode,
                             onClick = { viewModel.onThemeModeSelected(ThemeMode.DARK) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            label = { Text("Dark") },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.DarkMode, contentDescription = null)
-                            },
                         )
-                        FilterChip(
+                        ThemeModeSelectableChip(
+                            label = "Auto",
+                            icon = Icons.Outlined.SettingsBrightness,
                             selected = state.themeMode == ThemeMode.SYSTEM,
+                            isLightMode = isLightMode,
                             onClick = { viewModel.onThemeModeSelected(ThemeMode.SYSTEM) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            label = { Text("Auto") },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.SettingsBrightness, contentDescription = null)
-                            },
                         )
                     }
                 }
@@ -250,25 +255,28 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = viewModel::refreshHealth,
+                            colors = DiemleafButtonStyles.outlinedActionColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Refresh")
                         }
                         if (!state.alarmHealth.notificationsEnabled) {
-                            Button(
+                            OutlinedButton(
                                 onClick = {
                                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                                         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                                     }
                                     context.startActivity(intent)
                                 },
-                                colors = DiemleafButtonStyles.primaryFilledColors(),
+                                colors = DiemleafButtonStyles.outlinedActionColors(),
+                                border = DiemleafButtonStyles.crispOutlineBorder(),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text("Enable Notifications")
                             }
                         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !state.alarmHealth.exactAlarmsPermitted) {
-                            Button(
+                            OutlinedButton(
                                 onClick = {
                                     val intent = Intent(
                                         Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
@@ -276,7 +284,8 @@ fun SettingsScreen(
                                     )
                                     context.startActivity(intent)
                                 },
-                                colors = DiemleafButtonStyles.primaryFilledColors(),
+                                colors = DiemleafButtonStyles.outlinedActionColors(),
+                                border = DiemleafButtonStyles.crispOutlineBorder(),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text("Enable Exact Alarms")
@@ -334,10 +343,12 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        // Identical crisp outline across Export .ics & Import .ics
+                        OutlinedButton(
                             onClick = { exportLauncher.launch("diemleaf-backup.ics") },
                             enabled = !state.isBusy,
-                            colors = DiemleafButtonStyles.primaryFilledColors(),
+                            colors = DiemleafButtonStyles.outlinedActionColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Export .ics")
@@ -345,6 +356,8 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = { importLauncher.launch(arrayOf("text/calendar", "text/plain", "*/*")) },
                             enabled = !state.isBusy,
+                            colors = DiemleafButtonStyles.outlinedActionColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text("Import .ics")
@@ -362,7 +375,61 @@ fun SettingsScreen(
         }
 
         item(key = "bottom_spacer") {
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+/**
+ * Theme selector chip where the selected button is inverted relative to the current Light/Dark mode:
+ * - Light Mode selected: Black background, White text, White outline (+ "✓ " tick prefix)
+ * - Light Mode unselected: White background, Black text, Black outline
+ * - Dark Mode selected: White background, Black text, Black outline (+ "✓ " tick prefix)
+ * - Dark Mode unselected: Black (#1C1C1E) background, White text, White outline
+ */
+@Composable
+private fun ThemeModeSelectableChip(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    isLightMode: Boolean,
+    onClick: () -> Unit,
+) {
+    val useBlackBg = if (selected) isLightMode else !isLightMode
+    val bgColor = if (useBlackBg) Color.Black else Color.White
+    val fgColor = if (useBlackBg) Color.White else Color.Black
+    val outlineColor = if (useBlackBg) Color.White else Color.Black
+    val displayLabel = if (selected) "✓ $label" else label
+
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = bgColor,
+            labelColor = fgColor,
+            iconColor = fgColor,
+            selectedContainerColor = bgColor,
+            selectedLabelColor = fgColor,
+            selectedLeadingIconColor = fgColor,
+        ),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = outlineColor,
+        ),
+        modifier = Modifier.heightIn(min = 48.dp),
+        label = {
+            Text(
+                text = displayLabel,
+                color = fgColor,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fgColor,
+            )
+        },
+    )
 }

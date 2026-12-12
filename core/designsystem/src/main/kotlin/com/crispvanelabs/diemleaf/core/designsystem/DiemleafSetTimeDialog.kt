@@ -315,7 +315,7 @@ fun DiemleafSetTimeDialog(
                                     colors = DiemleafButtonStyles.tagFilterChipColors(),
                                     border = DiemleafButtonStyles.crispOutlineBorder(if (!isPm) 2.dp else 1.dp),
                                     modifier = Modifier.heightIn(min = 44.dp),
-                                    label = { Text("AM") },
+                                    label = { Text(if (!isPm) "✓ AM" else "AM") },
                                 )
                                 FilterChip(
                                     selected = isPm,
@@ -323,7 +323,7 @@ fun DiemleafSetTimeDialog(
                                     colors = DiemleafButtonStyles.tagFilterChipColors(),
                                     border = DiemleafButtonStyles.crispOutlineBorder(if (isPm) 2.dp else 1.dp),
                                     modifier = Modifier.heightIn(min = 44.dp),
-                                    label = { Text("PM") },
+                                    label = { Text(if (isPm) "✓ PM" else "PM") },
                                 )
                             }
                         }

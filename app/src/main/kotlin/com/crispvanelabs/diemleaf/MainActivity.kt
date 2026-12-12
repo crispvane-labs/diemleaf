@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
@@ -45,8 +48,6 @@ import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -374,7 +375,7 @@ private fun DiemleafAppShell(
     Scaffold(
         topBar = {
             Column {
-                // Row 1 (Top Row): Today • Pinned ★ • Tags • Unscheduled • Settings (evenly spaced)
+                // Top Row: Today • Pinned ★ • Tags • Unscheduled • Settings (evenly spaced)
                 DiemleafTopRow(
                     isTodaySelected = activeOverlay == TopOverlayView.TODAY,
                     isPinnedSelected = activeOverlay == TopOverlayView.PINNED,
@@ -424,18 +425,6 @@ private fun DiemleafAppShell(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                // Row 2 (Second Row below Top Row): Calendar • Reminders • Integrated (evenly spaced)
-                DiemleafSecondTabRow(
-                    activeTab = activeTab,
-                    isTabRowFocused = activeOverlay == TopOverlayView.NONE,
-                    onSelectTab = { tab ->
-                        activeTab = tab
-                        activeOverlay = TopOverlayView.NONE
-                    },
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
                 if (isAlarmPlaying) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
@@ -477,34 +466,21 @@ private fun DiemleafAppShell(
                 }
             }
         },
-        floatingActionButtonPosition = FabPosition.Center,
-        floatingActionButton = {
-            if (activeOverlay != TopOverlayView.SETTINGS) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        quickAddInitialText = ""
-                        quickAddSourceNoteId = null
-                        showQuickAdd = true
-                    },
-                    containerColor = quickAddBlue,
-                    contentColor = Color.White,
-                    modifier = Modifier.navigationBarsPadding(),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = Color.White,
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = stringResource(R.string.action_quick_add),
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    },
-                )
-            }
+        bottomBar = {
+            DiemleafDualBottomBar(
+                activeTab = activeTab,
+                isTabRowFocused = activeOverlay == TopOverlayView.NONE,
+                quickAddBlue = quickAddBlue,
+                onQuickAddClick = {
+                    quickAddInitialText = ""
+                    quickAddSourceNoteId = null
+                    showQuickAdd = true
+                },
+                onSelectTab = { tab ->
+                    activeTab = tab
+                    activeOverlay = TopOverlayView.NONE
+                },
+            )
         },
     ) { innerPadding ->
         Box(
@@ -579,7 +555,7 @@ private fun DiemleafAppShell(
                             modifier = Modifier.heightIn(min = 44.dp),
                             label = {
                                 Text(
-                                    text = "All tags",
+                                    text = if (allSelected) "✓ All tags" else "All tags",
                                     fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Normal,
                                 )
                             },
@@ -597,7 +573,7 @@ private fun DiemleafAppShell(
                                 modifier = Modifier.heightIn(min = 44.dp),
                                 label = {
                                     Text(
-                                        text = "#$tag",
+                                        text = if (isSelected) "✓ #$tag" else "#$tag",
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                     )
                                 },
@@ -662,7 +638,7 @@ private fun DiemleafAppShell(
 }
 
 /**
- * Row 1 — Top action row (80dp content height), evenly spaced:
+ * Top action row (80dp content height), evenly spaced:
  * [Today] • [Pinned ★] • [Tags] • [Unscheduled] • [Settings]
  */
 @Composable
@@ -733,37 +709,81 @@ private fun DiemleafTopRow(
 }
 
 /**
- * Row 2 — Second row directly below Top Row (72dp content height), evenly spaced:
- * [Calendar] • [Reminders] • [Integrated]
+ * Unified Dual Bottom Rows (with NO divider line between the two bottom rows):
+ * - Second bottom blank row (above bottom row): centered macOS-blue "Quick Add" button
+ * - Bottom row: evenly spaced [Calendar] • [Reminders] • [Integrated] tabs
  */
 @Composable
-private fun DiemleafSecondTabRow(
+private fun DiemleafDualBottomBar(
     activeTab: PrimaryTab,
     isTabRowFocused: Boolean,
+    quickAddBlue: Color,
+    onQuickAddClick: () -> Unit,
     onSelectTab: (PrimaryTab) -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 2.dp,
+        tonalElevation = 3.dp,
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .navigationBarsPadding(),
         ) {
-            PrimaryTab.entries.forEach { tab ->
-                val isSelected = isTabRowFocused && tab == activeTab
-                TopRowActionButton(
-                    label = stringResource(tab.labelRes),
-                    icon = tab.icon,
-                    selected = isSelected,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelectTab(tab) },
-                )
+            // Second bottom blank row (above bottom row): centered macOS-blue Quick Add button
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Button(
+                    onClick = onQuickAddClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = quickAddBlue,
+                        contentColor = Color.White,
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        tint = Color.White,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_quick_add),
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            // Intentionally NO divider line between the two bottom rows
+
+            // Bottom row: evenly spaced Calendar, Reminders, Integrated tabs
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PrimaryTab.entries.forEach { tab ->
+                    val isSelected = isTabRowFocused && tab == activeTab
+                    TopRowActionButton(
+                        label = stringResource(tab.labelRes),
+                        icon = tab.icon,
+                        selected = isSelected,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectTab(tab) },
+                    )
+                }
             }
         }
     }
@@ -788,6 +808,7 @@ private fun TopRowActionButton(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
+    val displayLabel = if (selected) "✓ $label" else label
 
     Surface(
         color = containerColor,
@@ -808,7 +829,7 @@ private fun TopRowActionButton(
                 tint = iconTintOverride ?: contentColor,
             )
             Text(
-                text = label,
+                text = displayLabel,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 color = contentColor,

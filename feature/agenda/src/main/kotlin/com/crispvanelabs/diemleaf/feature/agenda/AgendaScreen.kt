@@ -153,7 +153,7 @@ fun AgendaScreen(
         }
 
         item(key = "bottom_spacer") {
-            Spacer(modifier = Modifier.height(72.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

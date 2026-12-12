@@ -423,7 +423,7 @@ fun CalendarEventEditorSheet(
                             modifier = Modifier.heightIn(min = 40.dp),
                             label = {
                                 Text(
-                                    text = "#$tag",
+                                    text = if (isSelected) "✓ #$tag" else "#$tag",
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 )
                             },
@@ -660,21 +660,27 @@ private fun RepeatConfigurationCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val eachSelected = state.monthlySubMode == MonthlySubMode.EACH_DAY_NUMBERS
                         FilterChip(
-                            selected = state.monthlySubMode == MonthlySubMode.EACH_DAY_NUMBERS,
+                            selected = eachSelected,
                             onClick = { onMonthlySubModeSelected(MonthlySubMode.EACH_DAY_NUMBERS) },
+                            colors = DiemleafButtonStyles.tagFilterChipColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(if (eachSelected) 2.dp else 1.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp),
-                            label = { Text("Calendar dates") },
+                            label = { Text(if (eachSelected) "✓ Calendar dates" else "Calendar dates") },
                         )
+                        val ordinalSelected = state.monthlySubMode == MonthlySubMode.ON_THE_ORDINAL
                         FilterChip(
-                            selected = state.monthlySubMode == MonthlySubMode.ON_THE_ORDINAL,
+                            selected = ordinalSelected,
                             onClick = { onMonthlySubModeSelected(MonthlySubMode.ON_THE_ORDINAL) },
+                            colors = DiemleafButtonStyles.tagFilterChipColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(if (ordinalSelected) 2.dp else 1.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp),
-                            label = { Text("Relative weekday") },
+                            label = { Text(if (ordinalSelected) "✓ Relative weekday" else "Relative weekday") },
                         )
                     }
 
@@ -770,7 +776,7 @@ private fun RepeatConfigurationCard(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = label,
+                                            text = if (isSelected) "✓ $label" else label,
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -965,8 +971,10 @@ private fun <T> SimpleDropdownSelector(
             onDismissRequest = { expanded = false },
         ) {
             options.forEach { option ->
+                val itemLabel = optionLabel(option)
+                val isItemSelected = itemLabel == selectedLabel
                 DropdownMenuItem(
-                    text = { Text(optionLabel(option)) },
+                    text = { Text(if (isItemSelected) "✓ $itemLabel" else itemLabel) },
                     onClick = {
                         onSelect(option)
                         expanded = false
