@@ -94,4 +94,35 @@ class RecurrenceHorizonPlannerTest {
         )
         assertTrue(triggers.isEmpty())
     }
+
+    @Test
+    fun reminderWithExplicitNoneDeliveryModeProducesZeroTriggersWhileAudibleVibratePlansTrigger() {
+        val now = Instant.parse("2026-12-12T08:00:00Z")
+        val due = Instant.parse("2026-12-12T08:30:00Z")
+        val mutedReminder = ScheduleItem(
+            id = "rem-muted",
+            collectionId = "inbox",
+            kind = ItemKind.REMINDER,
+            title = "Quiet note",
+            startInstant = due,
+            zoneId = ZoneId.of("UTC"),
+            alerts = listOf(AlertRule("a0", 0, com.crispvanelabs.diemleaf.core.model.DeliveryMode.NONE)),
+        )
+        val vibrateReminder = ScheduleItem(
+            id = "rem-vib",
+            collectionId = "inbox",
+            kind = ItemKind.REMINDER,
+            title = "Exam prep alarm",
+            startInstant = due,
+            zoneId = ZoneId.of("UTC"),
+            alerts = listOf(AlertRule("a1", 0, com.crispvanelabs.diemleaf.core.model.DeliveryMode.AUDIBLE_VIBRATE_ALARM)),
+        )
+
+        val triggers = RecurrenceHorizonPlanner.planTriggers(
+            itemsWithExceptions = listOf(mutedReminder to emptyList(), vibrateReminder to emptyList()),
+            now = now,
+        )
+        assertEquals(1, triggers.size)
+        assertEquals("rem-vib", triggers[0].itemId)
+    }
 }

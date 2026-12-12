@@ -22,11 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -67,24 +67,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.model.RecurrenceRule
+import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
+
+private val YELLOW_STAR_COLOR = Color(0xFFFFC107)
 
 private enum class ActiveDateTarget {
     NONE,
@@ -142,6 +146,7 @@ fun CalendarEventEditorSheet(
     var activeDateTarget by remember { mutableStateOf(ActiveDateTarget.NONE) }
     var activeTimeTarget by remember { mutableStateOf(ActiveTimeTarget.NONE) }
     var showZonePicker by remember { mutableStateOf(false) }
+    var showConfirmDeleteMenu by remember { mutableStateOf(false) }
 
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val timeFormatter = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
@@ -153,7 +158,7 @@ fun CalendarEventEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.92f)
+                .fillMaxHeight(0.95f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -173,12 +178,40 @@ fun CalendarEventEditorSheet(
                 }
             }
 
+            // 'Pinned' button above "Edit event title" row:
+            // Tapping 'Pinned' turns the button into a yellow star symbol and pins the calendar event.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (state.isPinned) {
+                    OutlinedButton(
+                        onClick = viewModel::onTogglePinned,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = "Pinned (yellow star)",
+                            tint = YELLOW_STAR_COLOR,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = viewModel::onTogglePinned,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("Pinned")
+                    }
+                }
+            }
+
             // 1. Edit calendar title
             OutlinedTextField(
                 value = state.title,
                 onValueChange = viewModel::onTitleChanged,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Calendar title") },
+                label = { Text("Edit event title") },
                 singleLine = true,
             )
 
@@ -264,14 +297,15 @@ fun CalendarEventEditorSheet(
                 }
             }
 
-            // 5. Region / Time Zone
+            // 5. Region / Time Zone (auto-computes exact DST offset for the event's selected date/time)
             Text(
                 text = "Region / Time Zone",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
-            val zoneOffset = remember(state.zoneId) {
-                state.zoneId.rules.getOffset(Instant.now()).id
+            val zoneDescription = remember(state.zoneId, state.startDate, state.startTime) {
+                val eventInstant = ZonedDateTime.of(state.startDate, state.startTime, state.zoneId).toInstant()
+                SystemClockMonitor.describeZoneAt(state.zoneId, eventInstant)
             }
             OutlinedButton(
                 onClick = { showZonePicker = true },
@@ -282,28 +316,29 @@ fun CalendarEventEditorSheet(
                 Icon(Icons.Outlined.Public, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "${state.zoneId.id} (UTC$zoneOffset)",
+                    text = zoneDescription,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
             }
 
-            // 6. Recurrence
+            // 6. Repeat (rephrased from 'Recurrence' / 'Recur' to student-friendly 'Repeat')
             Text(
-                text = "Recurrence",
+                text = "Repeat",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
             SimpleDropdownSelector(
-                selectedLabel = state.recurrencePreset.label,
-                options = RecurrencePreset.entries,
+                selectedLabel = state.repeatPreset.label,
+                options = RepeatPreset.entries,
                 optionLabel = { it.label },
-                onSelect = viewModel::onRecurrencePresetSelected,
+                onSelect = viewModel::onRepeatPresetSelected,
             )
 
-            if (state.recurrencePreset == RecurrencePreset.CUSTOM) {
-                CustomRecurrenceSection(
+            if (state.repeatPreset != RepeatPreset.NONE) {
+                RepeatConfigurationCard(
                     state = state,
+                    showCustomFrequencySection = state.repeatPreset == RepeatPreset.CUSTOM,
                     dateFormatter = dateFormatter,
                     onIntervalChanged = viewModel::onCustomIntervalChanged,
                     onUnitSelected = viewModel::onCustomUnitSelected,
@@ -320,7 +355,7 @@ fun CalendarEventEditorSheet(
                 )
             }
 
-            // 7. Alert Dropdown Menu (exact 3 options)
+            // 7. Alert Dropdown Menu (all 4 options including audible alarm + phone vibration, max 5m)
             Text(
                 text = "Alert:",
                 style = MaterialTheme.typography.labelLarge,
@@ -348,7 +383,7 @@ fun CalendarEventEditorSheet(
                     value = state.newTagInput,
                     onValueChange = viewModel::onNewTagInputChanged,
                     modifier = Modifier.weight(1f),
-                    label = { Text("Add tag (e.g. work, health)") },
+                    label = { Text("Add tag (e.g. school, sport)") },
                     singleLine = true,
                 )
                 OutlinedButton(
@@ -387,24 +422,44 @@ fun CalendarEventEditorSheet(
 
             HorizontalDivider()
 
-            // 9. Delete and Save buttons
+            // 9. Two-step fail-safe Delete button ("Delete" -> pop-up menu with "Confirm Deletion") + Save button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
-                    onClick = { viewModel.onDelete(onCompleted = onDismiss) },
-                    enabled = !state.isBusy,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 50.dp),
-                ) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Delete")
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { showConfirmDeleteMenu = true },
+                        enabled = !state.isBusy,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp),
+                    ) {
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Delete")
+                    }
+                    DropdownMenu(
+                        expanded = showConfirmDeleteMenu,
+                        onDismissRequest = { showConfirmDeleteMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Confirm Deletion",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            },
+                            onClick = {
+                                showConfirmDeleteMenu = false
+                                viewModel.onConfirmDelete(onCompleted = onDismiss)
+                            },
+                        )
+                    }
                 }
 
                 Button(
@@ -422,7 +477,6 @@ fun CalendarEventEditorSheet(
         }
     }
 
-    // Calendar Month Widget Date Picker Dialog (used for Start Date, End Date, and Custom Recurrence Until Y Date)
     if (activeDateTarget != ActiveDateTarget.NONE) {
         val initialDate = when (activeDateTarget) {
             ActiveDateTarget.START_DATE -> state.startDate
@@ -445,7 +499,6 @@ fun CalendarEventEditorSheet(
         )
     }
 
-    // Time Picker Dialog
     if (activeTimeTarget != ActiveTimeTarget.NONE) {
         val initialTime = if (activeTimeTarget == ActiveTimeTarget.START_TIME) {
             state.startTime
@@ -484,10 +537,13 @@ fun CalendarEventEditorSheet(
         )
     }
 
-    // Searchable Region / Time Zone Dialog
     if (showZonePicker) {
         TimeZonePickerDialog(
             currentZone = state.zoneId,
+            onSyncToDeviceZone = {
+                viewModel.onSyncToDeviceZone()
+                showZonePicker = false
+            },
             onZonePicked = { picked ->
                 viewModel.onZoneSelected(picked)
                 showZonePicker = false
@@ -498,8 +554,9 @@ fun CalendarEventEditorSheet(
 }
 
 @Composable
-private fun CustomRecurrenceSection(
+private fun RepeatConfigurationCard(
     state: CalendarEventEditorUiState,
+    showCustomFrequencySection: Boolean,
     dateFormatter: DateTimeFormatter,
     onIntervalChanged: (String) -> Unit,
     onUnitSelected: (CustomUnit) -> Unit,
@@ -510,7 +567,7 @@ private fun CustomRecurrenceSection(
     onYearlyUseOrdinalChanged: (Boolean) -> Unit,
     onOrdinalSelected: (OrdinalPosition) -> Unit,
     onRelativeDayUnitSelected: (RelativeDayUnit) -> Unit,
-    onEndModeSelected: (RecurrenceEndMode) -> Unit,
+    onEndModeSelected: (RepeatEndMode) -> Unit,
     onOpenUntilDateWidget: () -> Unit,
     onOccurrencesChanged: (String) -> Unit,
 ) {
@@ -524,217 +581,218 @@ private fun CustomRecurrenceSection(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Repeats every [X] [day | week | month | year]
-            Text(
-                text = "Repeats every",
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = state.customIntervalText,
-                    onValueChange = onIntervalChanged,
-                    modifier = Modifier.width(90.dp),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            if (showCustomFrequencySection) {
+                Text(
+                    text = "Repeats every",
+                    style = MaterialTheme.typography.titleSmall,
                 )
-                val intervalNum = state.customIntervalText.toIntOrNull() ?: 1
-                Box(modifier = Modifier.weight(1f)) {
-                    SimpleDropdownSelector(
-                        selectedLabel = if (intervalNum == 1) state.customUnit.singular else state.customUnit.plural,
-                        options = CustomUnit.entries,
-                        optionLabel = { if (intervalNum == 1) it.singular else it.plural },
-                        onSelect = onUnitSelected,
-                    )
-                }
-            }
-
-            // Weekly sub-feature: S M T W T F S spaced cubes with four rounded corners
-            if (state.customUnit == CustomUnit.WEEK) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    WEEK_ROW_DAYS.forEach { (dow, letter) ->
-                        val isSelected = dow in state.customWeekDays
-                        val cubeShape = RoundedCornerShape(10.dp)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f)
-                                .clip(cubeShape)
-                                .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                    OutlinedTextField(
+                        value = state.customIntervalText,
+                        onValueChange = onIntervalChanged,
+                        modifier = Modifier.width(110.dp),
+                        placeholder = { Text("1 or two") },
+                        singleLine = true,
+                    )
+                    val intervalNum = state.parsedIntervalCount ?: 1
+                    Box(modifier = Modifier.weight(1f)) {
+                        SimpleDropdownSelector(
+                            selectedLabel = if (intervalNum == 1) state.customUnit.singular else state.customUnit.plural,
+                            options = CustomUnit.entries,
+                            optionLabel = { if (intervalNum == 1) it.singular else it.plural },
+                            onSelect = onUnitSelected,
+                        )
+                    }
+                }
+
+                // Weekly sub-feature: S M T W T F S spaced cubes with four rounded corners
+                if (state.customUnit == CustomUnit.WEEK) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WEEK_ROW_DAYS.forEach { (dow, letter) ->
+                            val isSelected = dow in state.customWeekDays
+                            val cubeShape = RoundedCornerShape(10.dp)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(cubeShape)
+                                    .background(
+                                        if (isSelected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                                    )
+                                    .clickable { onToggleWeekDay(dow) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = letter,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
-                                .clickable { onToggleWeekDay(dow) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = letter,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
+                            }
                         }
                     }
                 }
-            }
 
-            // Monthly sub-features (Diemleaf distinct segmented-pill & spaced-cube layout)
-            if (state.customUnit == CustomUnit.MONTH) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = state.monthlySubMode == MonthlySubMode.EACH_DAY_NUMBERS,
-                        onClick = { onMonthlySubModeSelected(MonthlySubMode.EACH_DAY_NUMBERS) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 44.dp),
-                        label = { Text("Calendar dates") },
-                    )
-                    FilterChip(
-                        selected = state.monthlySubMode == MonthlySubMode.ON_THE_ORDINAL,
-                        onClick = { onMonthlySubModeSelected(MonthlySubMode.ON_THE_ORDINAL) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 44.dp),
-                        label = { Text("Relative weekday") },
-                    )
+                // Monthly sub-features
+                if (state.customUnit == CustomUnit.MONTH) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = state.monthlySubMode == MonthlySubMode.EACH_DAY_NUMBERS,
+                            onClick = { onMonthlySubModeSelected(MonthlySubMode.EACH_DAY_NUMBERS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp),
+                            label = { Text("Calendar dates") },
+                        )
+                        FilterChip(
+                            selected = state.monthlySubMode == MonthlySubMode.ON_THE_ORDINAL,
+                            onClick = { onMonthlySubModeSelected(MonthlySubMode.ON_THE_ORDINAL) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp),
+                            label = { Text("Relative weekday") },
+                        )
+                    }
+
+                    if (state.monthlySubMode == MonthlySubMode.EACH_DAY_NUMBERS) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (rowIdx in 0 until 5) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    for (colIdx in 0 until 7) {
+                                        val dayNum = rowIdx * 7 + colIdx + 1
+                                        if (dayNum <= 31) {
+                                            val isSelected = dayNum in state.customMonthDays
+                                            val shape = RoundedCornerShape(8.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(40.dp)
+                                                    .clip(shape)
+                                                    .background(
+                                                        if (isSelected) MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    )
+                                                    .clickable { onToggleMonthDay(dayNum) },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = dayNum.toString(),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (isSelected) {
+                                                        MaterialTheme.colorScheme.onPrimary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(modifier = Modifier.weight(1f).height(40.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        OrdinalPatternSelector(
+                            ordinal = state.ordinalPosition,
+                            dayUnit = state.relativeDayUnit,
+                            onOrdinalSelected = onOrdinalSelected,
+                            onDayUnitSelected = onRelativeDayUnitSelected,
+                        )
+                    }
                 }
 
-                if (state.monthlySubMode == MonthlySubMode.EACH_DAY_NUMBERS) {
+                // Yearly sub-features
+                if (state.customUnit == CustomUnit.YEAR) {
+                    Text(
+                        text = "Active months",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (rowIdx in 0 until 5) {
+                        for (rowIdx in 0 until 4) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                for (colIdx in 0 until 7) {
-                                    val dayNum = rowIdx * 7 + colIdx + 1
-                                    if (dayNum <= 31) {
-                                        val isSelected = dayNum in state.customMonthDays
-                                        val shape = RoundedCornerShape(8.dp)
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(40.dp)
-                                                .clip(shape)
-                                                .background(
-                                                    if (isSelected) MaterialTheme.colorScheme.primary
-                                                    else MaterialTheme.colorScheme.surfaceContainerHigh
-                                                )
-                                                .clickable { onToggleMonthDay(dayNum) },
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = dayNum.toString(),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.onPrimary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                },
+                                for (colIdx in 0 until 3) {
+                                    val (monthNum, label) = MONTH_LABELS[rowIdx * 3 + colIdx]
+                                    val isSelected = monthNum in state.customYearMonths
+                                    val shape = RoundedCornerShape(10.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .clip(shape)
+                                            .background(
+                                                if (isSelected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.surfaceContainerHigh
                                             )
-                                        }
-                                    } else {
-                                        Spacer(modifier = Modifier.weight(1f).height(40.dp))
+                                            .clickable { onToggleYearMonth(monthNum) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        )
                                     }
                                 }
                             }
                         }
                     }
-                } else {
-                    OrdinalPatternSelector(
-                        ordinal = state.ordinalPosition,
-                        dayUnit = state.relativeDayUnit,
-                        onOrdinalSelected = onOrdinalSelected,
-                        onDayUnitSelected = onRelativeDayUnitSelected,
-                    )
-                }
-            }
 
-            // Yearly sub-features (Diemleaf distinct spaced pill-chip 3x4 month selector + switch)
-            if (state.customUnit == CustomUnit.YEAR) {
-                Text(
-                    text = "Active months",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (rowIdx in 0 until 4) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            for (colIdx in 0 until 3) {
-                                val (monthNum, label) = MONTH_LABELS[rowIdx * 3 + colIdx]
-                                val isSelected = monthNum in state.customYearMonths
-                                val shape = RoundedCornerShape(10.dp)
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(42.dp)
-                                        .clip(shape)
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                                        )
-                                        .clickable { onToggleYearMonth(monthNum) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Use relative weekday pattern",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Switch(
+                            checked = state.yearlyUseOrdinal,
+                            onCheckedChange = onYearlyUseOrdinalChanged,
+                        )
+                    }
+
+                    if (state.yearlyUseOrdinal) {
+                        OrdinalPatternSelector(
+                            ordinal = state.ordinalPosition,
+                            dayUnit = state.relativeDayUnit,
+                            onOrdinalSelected = onOrdinalSelected,
+                            onDayUnitSelected = onRelativeDayUnitSelected,
+                        )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Use relative weekday pattern",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Switch(
-                        checked = state.yearlyUseOrdinal,
-                        onCheckedChange = onYearlyUseOrdinalChanged,
-                    )
-                }
-
-                if (state.yearlyUseOrdinal) {
-                    OrdinalPatternSelector(
-                        ordinal = state.ordinalPosition,
-                        dayUnit = state.relativeDayUnit,
-                        onOrdinalSelected = onOrdinalSelected,
-                        onDayUnitSelected = onRelativeDayUnitSelected,
-                    )
-                }
+                HorizontalDivider()
             }
 
-            HorizontalDivider()
-
-            // Ends: Never | On Y date (opens Calendar Month Widget) | After Z occurrences
+            // Ends: Never | On Y date (opens Calendar Month Widget) | After Z occurrences (words OR numbers, 1..365)
             Text(
                 text = "Ends",
                 style = MaterialTheme.typography.titleSmall,
@@ -744,11 +802,11 @@ private fun CustomRecurrenceSection(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onEndModeSelected(RecurrenceEndMode.NEVER) },
+                    .clickable { onEndModeSelected(RepeatEndMode.NEVER) },
             ) {
                 RadioButton(
-                    selected = state.endMode == RecurrenceEndMode.NEVER,
-                    onClick = { onEndModeSelected(RecurrenceEndMode.NEVER) },
+                    selected = state.endMode == RepeatEndMode.NEVER,
+                    onClick = { onEndModeSelected(RepeatEndMode.NEVER) },
                 )
                 Text("Never", style = MaterialTheme.typography.bodyMedium)
             }
@@ -759,13 +817,13 @@ private fun CustomRecurrenceSection(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 RadioButton(
-                    selected = state.endMode == RecurrenceEndMode.ON_DATE,
-                    onClick = { onEndModeSelected(RecurrenceEndMode.ON_DATE) },
+                    selected = state.endMode == RepeatEndMode.ON_DATE,
+                    onClick = { onEndModeSelected(RepeatEndMode.ON_DATE) },
                 )
                 Text("On", style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(
                     onClick = {
-                        onEndModeSelected(RecurrenceEndMode.ON_DATE)
+                        onEndModeSelected(RepeatEndMode.ON_DATE)
                         onOpenUntilDateWidget()
                     },
                     modifier = Modifier.heightIn(min = 44.dp),
@@ -776,24 +834,49 @@ private fun CustomRecurrenceSection(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                RadioButton(
-                    selected = state.endMode == RecurrenceEndMode.AFTER_OCCURRENCES,
-                    onClick = { onEndModeSelected(RecurrenceEndMode.AFTER_OCCURRENCES) },
-                )
-                Text("After", style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
-                    value = state.endOccurrencesText,
-                    onValueChange = onOccurrencesChanged,
-                    modifier = Modifier.width(86.dp),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                Text("occurrences", style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    RadioButton(
+                        selected = state.endMode == RepeatEndMode.AFTER_OCCURRENCES,
+                        onClick = { onEndModeSelected(RepeatEndMode.AFTER_OCCURRENCES) },
+                    )
+                    Text("After", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = state.endOccurrencesText,
+                        onValueChange = onOccurrencesChanged,
+                        modifier = Modifier.width(126.dp),
+                        placeholder = { Text("5 or five") },
+                        singleLine = true,
+                    )
+                    Text("occurrences", style = MaterialTheme.typography.bodyMedium)
+                }
+
+                if (state.endMode == RepeatEndMode.AFTER_OCCURRENCES) {
+                    val parsedCount = state.parsedOccurrencesCount
+                    val helperText = when {
+                        parsedCount == null ->
+                            "Enter a number or English word (1–${RecurrenceRule.MAX_USER_OCCURRENCE_COUNT}, e.g. 5 or five)"
+                        parsedCount !in 1..RecurrenceRule.MAX_USER_OCCURRENCE_COUNT ->
+                            "Limit: must be between 1 and ${RecurrenceRule.MAX_USER_OCCURRENCE_COUNT} occurrences"
+                        else ->
+                            "Stops strictly after $parsedCount ${if (parsedCount == 1) "occurrence" else "occurrences"}"
+                    }
+                    val helperColor = if (parsedCount != null && parsedCount in 1..RecurrenceRule.MAX_USER_OCCURRENCE_COUNT) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    }
+                    Text(
+                        text = helperText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = helperColor,
+                        modifier = Modifier.padding(start = 48.dp),
+                    )
+                }
             }
         }
     }
@@ -874,10 +957,6 @@ private fun <T> SimpleDropdownSelector(
     }
 }
 
-/**
- * Interactive Calendar Month Widget Dialog: lets the user browse months and tap on a
- * calendar date cell to select and immediately prefill the field.
- */
 @Composable
 private fun CalendarMonthWidgetDialog(
     initialDate: LocalDate,
@@ -993,10 +1072,12 @@ private fun CalendarMonthWidgetDialog(
 @Composable
 private fun TimeZonePickerDialog(
     currentZone: ZoneId,
+    onSyncToDeviceZone: () -> Unit,
     onZonePicked: (ZoneId) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    val deviceZone = remember { ZoneId.systemDefault() }
     val allZones = remember { ZoneId.getAvailableZoneIds().sorted() }
     val filtered = remember(query) {
         if (query.isBlank()) allZones
@@ -1011,6 +1092,14 @@ private fun TimeZonePickerDialog(
         title = { Text("Select Region / Time Zone") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onSyncToDeviceZone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp),
+                ) {
+                    Text("Sync with Device Clock (${deviceZone.id})")
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -1018,7 +1107,7 @@ private fun TimeZonePickerDialog(
                     label = { Text("Search city or region") },
                     singleLine = true,
                 )
-                LazyColumn(modifier = Modifier.height(280.dp)) {
+                LazyColumn(modifier = Modifier.height(260.dp)) {
                     items(filtered, key = { it }) { zoneStr ->
                         val isCurrent = zoneStr == currentZone.id
                         Surface(

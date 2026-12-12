@@ -1,7 +1,9 @@
 package com.crispvanelabs.diemleaf.core.interop.markdown
 
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
+import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
 import com.crispvanelabs.diemleaf.core.model.AlertRule
+import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
 import com.crispvanelabs.diemleaf.core.model.ScheduleItem
@@ -32,7 +34,7 @@ class MarkdownItemCodecTest {
             priority = Priority.HIGH,
             isFlagged = true,
             tags = listOf("health", "work"),
-            alerts = listOf(AlertRule("a1", -120, com.crispvanelabs.diemleaf.core.model.DeliveryMode.AUDIBLE_ALARM)),
+            alerts = listOf(AlertRule("a1", -120, DeliveryMode.AUDIBLE_VIBRATE_ALARM)),
             subtasks = listOf(
                 Subtask("s0", "Pack card", isCompleted = true, sortOrder = 0),
                 Subtask("s1", "Confirm time", isCompleted = false, sortOrder = 1),
@@ -63,26 +65,37 @@ class MarkdownItemCodecTest {
         assertTrue(restored.isFlagged)
         assertEquals(listOf("health", "work"), restored.tags)
         assertEquals(listOf(-120), restored.alerts.map { it.offsetMinutes })
-        assertEquals(com.crispvanelabs.diemleaf.core.model.DeliveryMode.AUDIBLE_ALARM, restored.alerts.first().deliveryMode)
+        assertEquals(DeliveryMode.AUDIBLE_VIBRATE_ALARM, restored.alerts.first().deliveryMode)
         assertEquals(2, restored.subtasks.size)
         assertTrue(restored.subtasks[0].isCompleted)
         assertEquals(updatedMs, parsed.updatedAtMs)
     }
 
     @Test
-    fun mapsFoldersStrictlyToCalendarAndRemindersNeverIntegrated() {
-        assertEquals("Calendar", MarkdownItemCodec.targetFolderFor(ItemKind.EVENT))
-        assertEquals("Calendar", MarkdownItemCodec.targetFolderFor(ItemKind.TIME_BLOCK))
-        assertEquals("Reminders", MarkdownItemCodec.targetFolderFor(ItemKind.REMINDER))
+    fun mapsFoldersStrictlyToDiemleafSuffixedNamesNeverIntegrated() {
+        assertEquals("Calendar_Diemleaf", MarkdownItemCodec.targetFolderFor(ItemKind.EVENT))
+        assertEquals("Calendar_Diemleaf", MarkdownItemCodec.targetFolderFor(ItemKind.TIME_BLOCK))
+        assertEquals("Reminders_Diemleaf", MarkdownItemCodec.targetFolderFor(ItemKind.REMINDER))
+        assertEquals("Settings_Diemleaf", MarkdownItemCodec.FOLDER_SETTINGS)
     }
 
     @Test
-    fun roundTripsSettingsMarkdown() {
+    fun roundTripsSettingsAndUnscheduledMarkdown() {
         val ts = Instant.parse("2026-12-12T02:00:00Z").toEpochMilli()
         val md = MarkdownItemCodec.serializeSettings(ThemeMode.DARK, ts)
         val parsed = MarkdownItemCodec.parseSettings(md, ts)
         assertNotNull(parsed)
         assertEquals(ThemeMode.DARK, parsed!!.themeMode)
         assertEquals(ts, parsed.updatedAtMs)
+
+        val unscheduled = listOf(
+            UnscheduledDraftNote("n1", "Study biology chapter 4", ts),
+            UnscheduledDraftNote("n2", "Pack sports uniform", ts - 1000L),
+        )
+        val unschedMd = MarkdownItemCodec.serializeUnscheduledNotes(unscheduled, ts)
+        val parsedUnsched = MarkdownItemCodec.parseUnscheduledNotes(unschedMd, ts)
+        assertNotNull(parsedUnsched)
+        assertEquals(2, parsedUnsched!!.notes.size)
+        assertEquals("Study biology chapter 4", parsedUnsched.notes[0].text)
     }
 }

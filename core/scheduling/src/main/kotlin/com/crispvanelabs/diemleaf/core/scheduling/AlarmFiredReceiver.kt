@@ -1,6 +1,7 @@
 package com.crispvanelabs.diemleaf.core.scheduling
 
 import android.Manifest
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,14 +9,31 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.crispvanelabs.diemleaf.core.database.dao.AlarmTriggerDao
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
- * Internal-only receiver (android:exported="false") that posts either:
- * - A non-audible heads-up pop-up notification (`DeliveryMode.SILENT_POPUP`), or
- * - A heads-up pop-up notification + auto-triggered audible alarm (`DeliveryMode.AUDIBLE_ALARM`).
+ * Internal-only receiver (android:exported="false") that posts heads-up pop-up notifications
+ * for Calendar events, Reminders, and Time-Blocks across all 4 alert modes:
+ * - `NONE` (suppressed)
+ * - `SILENT_POPUP` (IMPORTANCE_HIGH heads-up pop-up with zero sound/vibration)
+ * - `AUDIBLE_ALARM` (IMPORTANCE_HIGH heads-up pop-up + volume-adjustable alarm up to 5 minutes)
+ * - `AUDIBLE_VIBRATE_ALARM` (IMPORTANCE_HIGH heads-up pop-up + alarm + phone vibration up to 5 minutes)
  */
 class AlarmFiredReceiver : BroadcastReceiver() {
+
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface FiredEntryPoint {
+        fun alarmTriggerDao(): AlarmTriggerDao
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_ALARM_FIRED) return
@@ -24,17 +42,36 @@ class AlarmFiredReceiver : BroadcastReceiver() {
         val triggerId = intent.getLongExtra(EXTRA_TRIGGER_ID, 0L)
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Upcoming event" }
-        val isUrgent = intent.getBooleanExtra(EXTRA_IS_URGENT, false)
         val rawMode = intent.getStringExtra(EXTRA_DELIVERY_MODE)
         val deliveryMode = runCatching {
             if (rawMode != null) DeliveryMode.valueOf(rawMode) else DeliveryMode.SILENT_POPUP
         }.getOrDefault(DeliveryMode.SILENT_POPUP)
 
+        if (deliveryMode == DeliveryMode.NONE) return
+
+        // Mark trigger as FIRED so immediate grace-window reschedules never double-fire it
+        if (triggerId > 0L) {
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val ep = EntryPointAccessors.fromApplication(
+                        context.applicationContext,
+                        FiredEntryPoint::class.java,
+                    )
+                    ep.alarmTriggerDao().updateState(triggerId, "FIRED")
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
+
+        val withVibration = deliveryMode == DeliveryMode.AUDIBLE_VIBRATE_ALARM
         val isAudible = deliveryMode == DeliveryMode.AUDIBLE_ALARM ||
+            deliveryMode == DeliveryMode.AUDIBLE_VIBRATE_ALARM ||
             deliveryMode == DeliveryMode.HIGH_PRIORITY_ALERT
 
         if (isAudible) {
-            AudibleAlarmPlayer.start(context)
+            AudibleAlarmPlayer.start(context, withVibration = withVibration)
         }
 
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -44,18 +81,32 @@ class AlarmFiredReceiver : BroadcastReceiver() {
         }
 
         val channelId = when {
-            isAudible -> NotificationChannels.CHANNEL_EVENTS_AUDIBLE_ALARM
-            deliveryMode == DeliveryMode.SILENT_POPUP -> NotificationChannels.CHANNEL_EVENTS_SILENT_POPUP
-            isUrgent -> NotificationChannels.CHANNEL_URGENT
-            else -> NotificationChannels.CHANNEL_REMINDERS
+            withVibration -> NotificationChannels.CHANNEL_POPUP_AUDIBLE_VIBRATE
+            isAudible -> NotificationChannels.CHANNEL_POPUP_AUDIBLE
+            else -> NotificationChannels.CHANNEL_POPUP_SILENT
         }
 
-        val notificationId = triggerId.toInt()
+        val notificationId = if (triggerId != 0L) triggerId.toInt() else itemId.hashCode()
         val publicNotification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Diemleaf")
-            .setContentText("Upcoming event or reminder")
+            .setContentText("Scheduled event or reminder")
             .build()
+
+        val launchAppIntent = context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_STOP_ACTIVE_ALARM, true)
+            }
+        val contentPendingIntent = launchAppIntent?.let {
+            PendingIntent.getActivity(
+                context,
+                notificationId * 10 + 9,
+                it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         val dismissIntent = NotificationActionReceiver.createPendingIntent(
             context = context,
@@ -82,20 +133,30 @@ class AlarmFiredReceiver : BroadcastReceiver() {
             requestCode = notificationId * 10 + 2,
         )
 
+        val subtitle = when {
+            withVibration -> "Diemleaf • Audible alarm & vibration (max 5m)"
+            isAudible -> "Diemleaf • Audible alarm (max 5m)"
+            else -> "Diemleaf • Scheduled alert"
+        }
+
+        // NOTE: Never call builder.setSilent(true) here — Android SystemUI suppresses heads-up
+        // pop-up banners whenever Notification.isSilent() is true. Non-audible mode achieves
+        // silent heads-up peeking via CHANNEL_POPUP_SILENT (IMPORTANCE_HIGH, sound=null, vibrate=false).
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
-            .setContentText(if (isAudible) "Diemleaf • Audible alarm" else "Diemleaf")
+            .setContentText(subtitle)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(if (isAudible) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_EVENT)
+            .setCategory(if (isAudible) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicNotification)
             .setDeleteIntent(dismissIntent)
             .setAutoCancel(true)
 
-        if (!isAudible) {
-            builder.setSilent(true)
-        } else {
+        if (contentPendingIntent != null) {
+            builder.setContentIntent(contentPendingIntent)
+        }
+        if (isAudible) {
             builder.addAction(0, "Stop Alarm", dismissIntent)
         }
 
@@ -114,5 +175,6 @@ class AlarmFiredReceiver : BroadcastReceiver() {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_IS_URGENT = "extra_is_urgent"
         const val EXTRA_DELIVERY_MODE = "extra_delivery_mode"
+        const val EXTRA_STOP_ACTIVE_ALARM = "extra_stop_active_alarm"
     }
 }

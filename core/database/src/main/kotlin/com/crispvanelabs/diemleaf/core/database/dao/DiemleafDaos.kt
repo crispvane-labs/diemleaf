@@ -245,6 +245,15 @@ interface AlarmTriggerDao {
     )
     suspend fun getUpcomingScheduled(fromEpochMs: Long, limit: Int = 32): List<AlarmTriggerEntity>
 
+    @Query("SELECT * FROM alarm_triggers WHERE state = 'SCHEDULED'")
+    suspend fun getAllScheduled(): List<AlarmTriggerEntity>
+
+    @Query("SELECT * FROM alarm_triggers WHERE item_id = :itemId AND state = 'SCHEDULED'")
+    suspend fun getScheduledForItem(itemId: String): List<AlarmTriggerEntity>
+
+    @Query("SELECT * FROM alarm_triggers WHERE state != 'SCHEDULED' AND fire_at_epoch_ms >= :sinceEpochMs")
+    suspend fun getHandledSince(sinceEpochMs: Long): List<AlarmTriggerEntity>
+
     @Upsert
     suspend fun upsertAll(triggers: List<AlarmTriggerEntity>)
 
@@ -253,4 +262,7 @@ interface AlarmTriggerDao {
 
     @Query("DELETE FROM alarm_triggers WHERE item_id = :itemId AND state = 'SCHEDULED'")
     suspend fun clearScheduledForItem(itemId: String)
+
+    @Query("DELETE FROM alarm_triggers WHERE state = 'SCHEDULED'")
+    suspend fun clearAllScheduled()
 }

@@ -8,7 +8,9 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
+import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.RecurrenceHorizonWorker
+import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +20,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -50,6 +51,8 @@ data class RemindersUiState(
 class RemindersViewModel @Inject constructor(
     private val scheduleItemDao: ScheduleItemDao,
     private val vaultSyncEngine: MarkdownVaultSyncEngine,
+    private val systemClockMonitor: SystemClockMonitor,
+    private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -57,8 +60,9 @@ class RemindersViewModel @Inject constructor(
 
     val uiState: StateFlow<RemindersUiState> = combine(
         activeFilter,
+        systemClockMonitor.clockState,
         scheduleItemDao.observeActiveReminders(),
-    ) { filter, rawItems ->
+    ) { filter, clock, rawItems ->
         val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         val filtered = rawItems
             .map { it.toDomain() }
@@ -74,7 +78,7 @@ class RemindersViewModel @Inject constructor(
             .map { item ->
                 val start = item.startInstant
                 val dueLabel = if (start != null) {
-                    start.atZone(item.zoneId).format(fmt)
+                    start.atZone(clock.zoneId).format(fmt)
                 } else {
                     "No due date"
                 }
@@ -106,6 +110,13 @@ class RemindersViewModel @Inject constructor(
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
+            immediateAlarmCoordinator.rescheduleAllNow()
+        }
+    }
+
+    fun onConfirmDelete(itemId: String) {
+        viewModelScope.launch {
+            vaultSyncEngine.deleteItemEverywhere(itemId)
         }
     }
 
@@ -115,7 +126,7 @@ class RemindersViewModel @Inject constructor(
      */
     fun onTimeBlockNextHour(itemId: String) {
         viewModelScope.launch {
-            val zone = ZoneId.systemDefault()
+            val zone = systemClockMonitor.refreshNow().zoneId
             val nextHour = ZonedDateTime.now(zone)
                 .plusHours(1)
                 .withMinute(0)
@@ -132,8 +143,8 @@ class RemindersViewModel @Inject constructor(
                 zoneId = zone.id,
                 updatedAtMs = nowMs,
             )
-            // Moves single .md file from Reminders/ to Calendar/ with zero duplicates
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
+            immediateAlarmCoordinator.rescheduleAllNow()
             RecurrenceHorizonWorker.enqueueImmediate(appContext)
         }
     }

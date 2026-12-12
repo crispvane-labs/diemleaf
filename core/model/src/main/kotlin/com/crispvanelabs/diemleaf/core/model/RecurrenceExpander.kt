@@ -110,6 +110,9 @@ data class RecurrenceRule(
     }.joinToString(";")
 
     companion object {
+        const val MAX_USER_OCCURRENCE_COUNT = 365
+        const val MAX_USER_INTERVAL = 99
+        private const val MAX_PARSED_COUNT_CAP = 1000
         private val UTC_BASIC_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
         private val DATE_BASIC_FORMAT: DateTimeFormatter =
@@ -131,9 +134,10 @@ data class RecurrenceRule(
             val freq = RecurrenceFrequency.valueOf(
                 requireNotNull(parts["FREQ"]) { "RRULE missing FREQ" }.uppercase()
             )
-            val interval = parts["INTERVAL"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-            val count = parts["COUNT"]?.toIntOrNull()?.also {
-                require(it >= 1) { "RRULE COUNT must be >= 1" }
+            val interval = parts["INTERVAL"]?.toIntOrNull()?.coerceIn(1, MAX_USER_INTERVAL) ?: 1
+            val count = parts["COUNT"]?.toIntOrNull()?.let { rawCount ->
+                require(rawCount >= 1) { "RRULE COUNT must be >= 1" }
+                rawCount.coerceAtMost(MAX_PARSED_COUNT_CAP)
             }
             val until = parts["UNTIL"]?.let { parseUntil(it) }
 

@@ -1,6 +1,7 @@
 package com.crispvanelabs.diemleaf.core.interop.markdown
 
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
+import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
 import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.ItemKind
@@ -15,20 +16,28 @@ import java.util.UUID
 /**
  * Pure-Kotlin Markdown (+ YAML frontmatter) codec for single-file-per-item persistence.
  *
- * Folder mapping (strictly one file per item, zero Integrated folder):
- * - Calendar/   -> ItemKind.EVENT and ItemKind.TIME_BLOCK
- * - Reminders/  -> ItemKind.REMINDER
- * - Settings/settings.md -> App settings (theme_mode, etc.)
+ * Folder mapping (strictly one instance per folder, one file per item, zero Integrated folder):
+ * - Calendar_Diemleaf/   -> ItemKind.EVENT and ItemKind.TIME_BLOCK
+ * - Reminders_Diemleaf/  -> ItemKind.REMINDER
+ * - Settings_Diemleaf/settings.md & unscheduled.md -> App settings & unscheduled quick-add notes
  */
 object MarkdownItemCodec {
 
-    const val FOLDER_CALENDAR = "Calendar"
-    const val FOLDER_REMINDERS = "Reminders"
-    const val FOLDER_SETTINGS = "Settings"
+    const val FOLDER_CALENDAR = "Calendar_Diemleaf"
+    const val FOLDER_REMINDERS = "Reminders_Diemleaf"
+    const val FOLDER_SETTINGS = "Settings_Diemleaf"
+
+    // Legacy folder names migrated automatically into *_Diemleaf if encountered
+    const val LEGACY_FOLDER_CALENDAR = "Calendar"
+    const val LEGACY_FOLDER_REMINDERS = "Reminders"
+    const val LEGACY_FOLDER_SETTINGS = "Settings"
+
     const val SETTINGS_FILENAME = "settings.md"
+    const val UNSCHEDULED_FILENAME = "unscheduled.md"
 
     private val NON_SLUG_REGEX = Regex("""[^a-z0-9]+""")
     private val SUBTASK_REGEX = Regex("""^-\s+\[([ xX])\]\s+(.+)$""")
+    private val UNSCHEDULED_LINE_REGEX = Regex("""^-\s+\[id:([a-zA-Z0-9_-]+)\|ts:(\d+)\]\s+(.+)$""")
 
     fun targetFolderFor(kind: ItemKind): String = when (kind) {
         ItemKind.EVENT, ItemKind.TIME_BLOCK -> FOLDER_CALENDAR
@@ -73,10 +82,13 @@ object MarkdownItemCodec {
         if (item.locationText.isNotBlank()) {
             appendLine("location: ${escapeYaml(item.locationText)}")
         }
-        if (item.alerts.isNotEmpty()) {
-            val offsets = item.alerts.joinToString(", ") { it.offsetMinutes.toString() }
+        val activeAlerts = item.alerts.filter { it.deliveryMode != DeliveryMode.NONE }
+        if (activeAlerts.isNotEmpty()) {
+            val offsets = activeAlerts.joinToString(", ") { it.offsetMinutes.toString() }
             appendLine("alerts: [$offsets]")
-            appendLine("alert_mode: ${item.alerts.first().deliveryMode.name}")
+            appendLine("alert_mode: ${activeAlerts.first().deliveryMode.name}")
+        } else {
+            appendLine("alert_mode: ${DeliveryMode.NONE.name}")
         }
         appendLine("updated_at: ${Instant.ofEpochMilli(updatedAtMs)}")
         appendLine("---")
@@ -122,11 +134,10 @@ object MarkdownItemCodec {
         val id = frontmatter["id"]?.takeIf { it.isNotBlank() }
             ?: UUID.nameUUIDFromBytes("$folderName/$fallbackFileName".toByteArray()).toString()
 
-        val defaultKind = if (folderName.equals(FOLDER_CALENDAR, ignoreCase = true)) {
-            ItemKind.EVENT
-        } else {
-            ItemKind.REMINDER
-        }
+        val isCalendarFolder = folderName.equals(FOLDER_CALENDAR, ignoreCase = true) ||
+            folderName.equals(LEGACY_FOLDER_CALENDAR, ignoreCase = true)
+        val defaultKind = if (isCalendarFolder) ItemKind.EVENT else ItemKind.REMINDER
+
         val kind = frontmatter["kind"]
             ?.let { runCatching { ItemKind.valueOf(it.uppercase()) }.getOrNull() }
             ?: defaultKind
@@ -165,27 +176,39 @@ object MarkdownItemCodec {
 
         val parsedDeliveryMode = frontmatter["alert_mode"]
             ?.let { runCatching { DeliveryMode.valueOf(it.uppercase()) }.getOrNull() }
-            ?: DeliveryMode.SILENT_POPUP
 
-        val alerts = frontmatter["alerts"]
-            ?.removePrefix("[")
-            ?.removeSuffix("]")
-            ?.split(",")
-            ?.mapNotNull { it.trim().toIntOrNull() }
-            ?.mapIndexed { idx, offset ->
-                AlertRule(
-                    id = "$id-alert-$idx",
-                    offsetMinutes = offset,
-                    deliveryMode = parsedDeliveryMode,
+        val alerts = if (parsedDeliveryMode == DeliveryMode.NONE) {
+            emptyList()
+        } else {
+            val mode = parsedDeliveryMode ?: DeliveryMode.SILENT_POPUP
+            val offsets = frontmatter["alerts"]
+                ?.removePrefix("[")
+                ?.removeSuffix("]")
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+            when {
+                !offsets.isNullOrEmpty() -> offsets.mapIndexed { idx, offset ->
+                    AlertRule(
+                        id = "$id-alert-$idx",
+                        offsetMinutes = offset,
+                        deliveryMode = mode,
+                    )
+                }
+                parsedDeliveryMode != null -> listOf(
+                    AlertRule(
+                        id = "$id-alert-0",
+                        offsetMinutes = 0,
+                        deliveryMode = mode,
+                    )
                 )
+                else -> emptyList()
             }
-            ?: emptyList()
+        }
 
         val updatedAtMs = frontmatter["updated_at"]
             ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
             ?: fallbackModifiedMs
 
-        // Extract subtasks (- [ ] / - [x]) and clean notes body (excluding the H1 title line)
         val subtasks = mutableListOf<Subtask>()
         val noteLines = mutableListOf<String>()
         var skippedHeading = false
@@ -262,6 +285,46 @@ object MarkdownItemCodec {
             ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
             ?: fallbackModifiedMs
         return ParsedSettings(themeMode = mode, updatedAtMs = updatedAtMs)
+    }
+
+    data class ParsedUnscheduledNotes(
+        val notes: List<UnscheduledDraftNote>,
+        val updatedAtMs: Long,
+    )
+
+    fun serializeUnscheduledNotes(
+        notes: List<UnscheduledDraftNote>,
+        updatedAtMs: Long,
+    ): String = buildString {
+        appendLine("---")
+        appendLine("updated_at: ${Instant.ofEpochMilli(updatedAtMs)}")
+        appendLine("---")
+        appendLine()
+        appendLine("# Unscheduled Diemleaf Notes")
+        if (notes.isNotEmpty()) {
+            appendLine()
+            notes.forEach { note ->
+                val cleanText = note.text.replace("\r", " ").replace("\n", " ").trim()
+                if (cleanText.isNotEmpty()) {
+                    appendLine("- [id:${note.id}|ts:${note.createdAtMs}] $cleanText")
+                }
+            }
+        }
+    }
+
+    fun parseUnscheduledNotes(markdown: String, fallbackModifiedMs: Long): ParsedUnscheduledNotes? {
+        val (frontmatter, body) = splitFrontmatter(markdown)
+        val updatedAtMs = frontmatter["updated_at"]
+            ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            ?: fallbackModifiedMs
+        val notes = body.lines().mapNotNull { line ->
+            val match = UNSCHEDULED_LINE_REGEX.matchEntire(line.trim()) ?: return@mapNotNull null
+            val id = match.groupValues[1]
+            val ts = match.groupValues[2].toLongOrNull() ?: updatedAtMs
+            val text = match.groupValues[3].trim()
+            if (text.isEmpty()) null else UnscheduledDraftNote(id = id, text = text, createdAtMs = ts)
+        }
+        return ParsedUnscheduledNotes(notes = notes, updatedAtMs = updatedAtMs)
     }
 
     private fun splitFrontmatter(raw: String): Pair<Map<String, String>, String> {

@@ -23,6 +23,7 @@ data class ParsedDraft(
     val rrule: String?,
     val priority: Priority,
     val alertOffsetsMinutes: List<Int>,
+    val hasExplicitDateOrTime: Boolean = startInstant != null || rrule != null,
     val provenance: ParseProvenance = ParseProvenance.DETERMINISTIC_LOCAL,
 )
 

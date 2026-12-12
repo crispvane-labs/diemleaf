@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -43,9 +44,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 
+private val AGENDA_STAR_YELLOW = Color(0xFFFFC107)
+
 @Composable
 fun AgendaScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
+    onOpenReminder: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AgendaViewModel = hiltViewModel(),
 ) {
@@ -118,6 +122,7 @@ fun AgendaScreen(
                     onComplete = { viewModel.onMarkCompleted(entry.itemId) },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                     onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
+                    onOpenReminder = { onOpenReminder(entry.itemId) },
                 )
             }
         }
@@ -142,6 +147,7 @@ fun AgendaScreen(
                     onComplete = { viewModel.onMarkCompleted(entry.itemId) },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                     onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
+                    onOpenReminder = { onOpenReminder(entry.itemId) },
                 )
             }
         }
@@ -158,15 +164,15 @@ private fun AgendaEntryCard(
     onComplete: () -> Unit,
     onTogglePinned: () -> Unit,
     onOpenCalendarEvent: () -> Unit = {},
+    onOpenReminder: () -> Unit = {},
 ) {
     val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isCalendarEvent) Modifier.clickable(onClick = onOpenCalendarEvent)
-                else Modifier
-            )
+            .clickable {
+                if (isCalendarEvent) onOpenCalendarEvent() else onOpenReminder()
+            }
             .semantics(mergeDescendants = true) {},
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -264,7 +270,7 @@ private fun AgendaEntryCard(
                     imageVector = if (entry.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
                     contentDescription = if (entry.isPinned) "Unpin item" else "Pin item",
                     tint = if (entry.isPinned) {
-                        MaterialTheme.colorScheme.primary
+                        AGENDA_STAR_YELLOW
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },

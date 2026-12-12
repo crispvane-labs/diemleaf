@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -47,16 +48,20 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
+import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
+import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
+
+private val UNIFIED_STAR_YELLOW = Color(0xFFFFC107)
 
 data class UnifiedListRowUi(
     val id: String,
@@ -71,38 +76,43 @@ data class UnifiedListRowUi(
 class IntegratedListViewModel @Inject constructor(
     private val scheduleItemDao: ScheduleItemDao,
     private val vaultSyncEngine: MarkdownVaultSyncEngine,
+    private val systemClockMonitor: SystemClockMonitor,
+    private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
 ) : ViewModel() {
 
-    val items: StateFlow<List<UnifiedListRowUi>> = scheduleItemDao.observeAllScheduledItems()
-        .map { rows ->
-            val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-            val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    val items: StateFlow<List<UnifiedListRowUi>> = combine(
+        scheduleItemDao.observeAllScheduledItems(),
+        systemClockMonitor.clockState,
+    ) { rows, clock ->
+        val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        val displayZone = clock.zoneId
 
-            rows.map { details ->
-                val domain = details.toDomain()
-                val start = domain.startInstant
-                val end = domain.endInstant
-                val scheduleLabel = when {
-                    start == null -> "Scheduled"
-                    domain.isAllDay -> "${start.atZone(domain.zoneId).toLocalDate().format(dateFmt)} • All day"
-                    end != null -> {
-                        val s = start.atZone(domain.zoneId).format(dateTimeFmt)
-                        val e = end.atZone(domain.zoneId).toLocalTime().format(timeFmt)
-                        "$s – $e"
-                    }
-                    else -> start.atZone(domain.zoneId).format(dateTimeFmt)
+        rows.map { details ->
+            val domain = details.toDomain()
+            val start = domain.startInstant
+            val end = domain.endInstant
+            val scheduleLabel = when {
+                start == null -> "Scheduled"
+                domain.isAllDay -> "${start.atZone(displayZone).toLocalDate().format(dateFmt)} • All day"
+                end != null -> {
+                    val s = start.atZone(displayZone).format(dateTimeFmt)
+                    val e = end.atZone(displayZone).toLocalTime().format(timeFmt)
+                    "$s – $e"
                 }
-                UnifiedListRowUi(
-                    id = domain.id,
-                    title = domain.title,
-                    kind = domain.kind,
-                    scheduleLabel = scheduleLabel,
-                    isCompleted = domain.status == ItemStatus.COMPLETED,
-                    isPinned = domain.isFlagged,
-                )
+                else -> start.atZone(displayZone).format(dateTimeFmt)
             }
+            UnifiedListRowUi(
+                id = domain.id,
+                title = domain.title,
+                kind = domain.kind,
+                scheduleLabel = scheduleLabel,
+                isCompleted = domain.status == ItemStatus.COMPLETED,
+                isPinned = domain.isFlagged,
+            )
         }
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -113,6 +123,7 @@ class IntegratedListViewModel @Inject constructor(
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
+            immediateAlarmCoordinator.rescheduleAllNow()
         }
     }
 
@@ -127,6 +138,7 @@ class IntegratedListViewModel @Inject constructor(
 @Composable
 fun IntegratedListScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
+    onOpenReminder: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: IntegratedListViewModel = hiltViewModel(),
 ) {
@@ -141,6 +153,7 @@ fun IntegratedListScreen(
         onMarkCompleted = viewModel::onMarkCompleted,
         onTogglePinned = viewModel::onTogglePinned,
         onOpenCalendarEvent = onOpenCalendarEvent,
+        onOpenReminder = onOpenReminder,
         modifier = modifier,
     )
 }
@@ -155,6 +168,7 @@ internal fun UnifiedScheduleListContent(
     onMarkCompleted: (String) -> Unit,
     onTogglePinned: (String, Boolean) -> Unit,
     onOpenCalendarEvent: (String) -> Unit = {},
+    onOpenReminder: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -205,10 +219,10 @@ internal fun UnifiedScheduleListContent(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (isCalendarEvent) Modifier.clickable { onOpenCalendarEvent(row.id) }
-                            else Modifier
-                        ),
+                        .clickable {
+                            if (isCalendarEvent) onOpenCalendarEvent(row.id)
+                            else onOpenReminder(row.id)
+                        },
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
@@ -275,7 +289,7 @@ internal fun UnifiedScheduleListContent(
                                 imageVector = if (row.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
                                 contentDescription = if (row.isPinned) "Unpin item" else "Pin item",
                                 tint = if (row.isPinned) {
-                                    MaterialTheme.colorScheme.primary
+                                    UNIFIED_STAR_YELLOW
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },

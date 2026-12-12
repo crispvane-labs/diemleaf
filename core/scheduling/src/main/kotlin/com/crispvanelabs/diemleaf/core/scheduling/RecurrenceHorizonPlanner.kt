@@ -1,6 +1,7 @@
 package com.crispvanelabs.diemleaf.core.scheduling
 
 import com.crispvanelabs.diemleaf.core.database.entity.AlarmTriggerEntity
+import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import com.crispvanelabs.diemleaf.core.model.RecurrenceException
@@ -12,7 +13,7 @@ import java.time.Instant
 /**
  * Expands active scheduled items over a rolling 14-day horizon into concrete
  * [AlarmTriggerEntity] rows, applying each item's alert offsets and filtering out
- * past or skipped occurrences.
+ * past, explicitly disabled (`DeliveryMode.NONE`), or skipped occurrences.
  */
 object RecurrenceHorizonPlanner {
 
@@ -22,7 +23,10 @@ object RecurrenceHorizonPlanner {
         itemsWithExceptions: List<Pair<ScheduleItem, List<RecurrenceException>>>,
         now: Instant,
         horizon: Duration = DEFAULT_HORIZON,
+        gracePastSeconds: Long = 0L,
+        alreadyHandledKeys: Set<Pair<String, Long>> = emptySet(),
     ): List<AlarmTriggerEntity> {
+        val earliestAllowed = now.minusSeconds(gracePastSeconds.coerceAtLeast(0L))
         val windowEnd = now.plus(horizon)
         val triggers = mutableListOf<AlarmTriggerEntity>()
 
@@ -30,33 +34,38 @@ object RecurrenceHorizonPlanner {
             if (item.status != ItemStatus.ACTIVE) continue
             if (item.startInstant == null) continue
 
-            // Expand slightly beyond windowEnd so pre-event alerts (e.g. -24h) firing inside
-            // the 14-day window are captured cleanly.
-            val expansionEnd = windowEnd.plus(Duration.ofDays(2))
-            val occurrences = RecurrenceExpander.expand(
-                item = item,
-                windowStart = now,
-                windowEnd = expansionEnd,
-                exceptions = exceptions,
-            )
-
-            // Calendar events with empty alerts explicitly chose "No alert"; reminders default to 0m.
+            // Respect explicit "No alert" across both Calendar Events and Reminders
+            if (item.alerts.any { it.deliveryMode == DeliveryMode.NONE }) continue
             if (item.kind == ItemKind.EVENT && item.alerts.isEmpty()) continue
-            val offsetsMinutes = item.alerts
+
+            val activeAlerts = item.alerts.filter { it.deliveryMode != DeliveryMode.NONE }
+            val offsetsMinutes = activeAlerts
                 .map { it.offsetMinutes }
                 .ifEmpty { listOf(0) }
                 .distinct()
+
+            val expansionEnd = windowEnd.plus(Duration.ofDays(2))
+            val occurrences = RecurrenceExpander.expand(
+                item = item,
+                windowStart = earliestAllowed,
+                windowEnd = expansionEnd,
+                exceptions = exceptions,
+            )
 
             for (occ in occurrences) {
                 if (occ.isCompleted) continue
                 for (offsetMinutes in offsetsMinutes) {
                     val fireAt = occ.startInstant.plus(Duration.ofMinutes(offsetMinutes.toLong()))
-                    if (!fireAt.isBefore(now) && !fireAt.isAfter(windowEnd)) {
+                    val fireAtMs = fireAt.toEpochMilli()
+                    if (!fireAt.isBefore(earliestAllowed) &&
+                        !fireAt.isAfter(windowEnd) &&
+                        (item.id to fireAtMs) !in alreadyHandledKeys
+                    ) {
                         triggers.add(
                             AlarmTriggerEntity(
                                 itemId = item.id,
                                 occurrenceEpochMs = occ.startInstant.toEpochMilli(),
-                                fireAtEpochMs = fireAt.toEpochMilli(),
+                                fireAtEpochMs = fireAtMs,
                                 snoozeCount = 0,
                                 state = "SCHEDULED",
                             )

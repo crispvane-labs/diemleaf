@@ -144,4 +144,19 @@ class DeterministicNaturalLanguageParserTest {
         assertEquals(Duration.ofMinutes(45), Duration.between(fullDay.startInstant, fullDay.endInstant))
         assertEquals(Duration.ofMinutes(45), Duration.between(shortDay.startInstant, shortDay.endInstant))
     }
+
+    @Test
+    fun parsesRepeatDailyForFiveOccurrencesAndStopsStrictlyAtCount() = runTest {
+        val draft = parser.parse(
+            input = "Math revision repeat daily for five occurences at 4pm for one hour",
+            now = fixedNow,
+        )
+
+        assertEquals("Math revision", draft.title)
+        assertEquals("FREQ=DAILY;COUNT=5", draft.rrule)
+        assertTrue(draft.hasExplicitDateOrTime)
+
+        val unscheduled = parser.parse("Buy graphing calculator", fixedNow)
+        assertFalse(unscheduled.hasExplicitDateOrTime)
+    }
 }

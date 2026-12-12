@@ -1,0 +1,202 @@
+package com.crispvanelabs.diemleaf.feature.quickadd
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
+import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
+import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class UnscheduledViewModel @Inject constructor(
+    private val repository: UnscheduledNotesRepository,
+    private val vaultSyncEngine: MarkdownVaultSyncEngine,
+) : ViewModel() {
+
+    val notes: StateFlow<List<UnscheduledDraftNote>> = repository.notes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun onConfirmDelete(noteId: String) {
+        viewModelScope.launch {
+            repository.removeNote(noteId)
+            vaultSyncEngine.pushUnscheduledToMarkdownAsync()
+        }
+    }
+}
+
+@Composable
+fun UnscheduledListScreen(
+    onSendToQuickAdd: (noteId: String, text: String) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: UnscheduledViewModel = hiltViewModel(),
+) {
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Unscheduled",
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = "Quick-Add notes saved without a date or time. Send any item back to Quick Add to schedule it as a Calendar Event or Reminder.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (notes.isEmpty()) {
+            item(key = "empty") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "No unscheduled notes",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Type any text in Quick Add without a date or time and tap \"Save to Unscheduled\" to keep ideas ready for later.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else {
+            items(notes, key = { it.id }) { note ->
+                var showConfirmDeleteMenu by remember { mutableStateOf(false) }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = note.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Button(
+                                onClick = { onSendToQuickAdd(note.id, note.text) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Send to Quick Add")
+                            }
+
+                            Box {
+                                OutlinedButton(
+                                    onClick = { showConfirmDeleteMenu = true },
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error,
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Delete")
+                                }
+                                DropdownMenu(
+                                    expanded = showConfirmDeleteMenu,
+                                    onDismissRequest = { showConfirmDeleteMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Confirm Deletion",
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        onClick = {
+                                            showConfirmDeleteMenu = false
+                                            viewModel.onConfirmDelete(note.id)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "bottom_spacer") {
+            Spacer(modifier = Modifier.height(72.dp))
+        }
+    }
+}

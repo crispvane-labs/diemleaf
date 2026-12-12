@@ -43,4 +43,21 @@ class EnglishNumberWordNormalizerTest {
         assertEquals(java.time.Duration.ofMinutes(90), PlainEnglishDurationParser.parse("one and a half hours"))
         assertEquals(null, PlainEnglishDurationParser.parse("60 minutes"))
     }
+
+    @Test
+    fun parsesWordNumbersOccurrencesAndMonthYearNaturalLanguageJumps() {
+        assertEquals("repeat daily for 5 occurrences", EnglishNumberWordNormalizer.normalize("repeat daily for five occurences"))
+        assertEquals(5, EnglishNumberWordNormalizer.parseNumberOrWords("five"))
+        assertEquals(2027, EnglishNumberWordNormalizer.parseNumberOrWords("twenty twenty seven"))
+        assertEquals(2027, EnglishNumberWordNormalizer.parseNumberOrWords("two thousand and twenty seven"))
+
+        val baseMonth = java.time.YearMonth.of(2026, 12)
+        assertEquals(java.time.YearMonth.of(2026, 3), MonthYearJumpParser.parseMonthJump("March", baseMonth, baseMonth))
+        assertEquals(java.time.YearMonth.of(2026, 3), MonthYearJumpParser.parseMonthJump("three", baseMonth, baseMonth))
+        assertEquals(java.time.YearMonth.of(2026, 3), MonthYearJumpParser.parseMonthJump("3", baseMonth, baseMonth))
+        assertEquals(java.time.YearMonth.of(2027, 1), MonthYearJumpParser.parseMonthJump("next month", baseMonth, baseMonth))
+        assertEquals(2028, MonthYearJumpParser.parseYearJump("twenty twenty eight", 2026, 2026))
+        assertEquals(2030, MonthYearJumpParser.parseYearJump("2030", 2026, 2026))
+        assertEquals(2027, MonthYearJumpParser.parseYearJump("next year", 2026, 2026))
+    }
 }

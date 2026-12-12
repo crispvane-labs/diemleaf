@@ -20,7 +20,10 @@ import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.interop.markdown.VaultSyncState
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmHealthStatus
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmScheduler
+import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.RecurrenceHorizonWorker
+import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
+import com.crispvanelabs.diemleaf.core.scheduling.SystemClockSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +39,7 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val alarmHealth: AlarmHealthStatus,
+    val clockSnapshot: SystemClockSnapshot,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val vaultSync: VaultSyncState = VaultSyncState(),
     val statusMessage: String? = null,
@@ -45,6 +49,8 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val alarmScheduler: AlarmScheduler,
+    private val systemClockMonitor: SystemClockMonitor,
+    private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
     private val themePreferences: ThemePreferencesRepository,
     private val vaultSyncEngine: MarkdownVaultSyncEngine,
     private val collectionDao: CollectionDao,
@@ -55,6 +61,7 @@ class SettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(
         SettingsUiState(
             alarmHealth = alarmScheduler.getHealthStatus(),
+            clockSnapshot = systemClockMonitor.clockState.value,
             vaultSync = vaultSyncEngine.syncState.value,
         )
     )
@@ -69,6 +76,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             vaultSyncEngine.syncState.collect { sync ->
                 _uiState.update { it.copy(vaultSync = sync) }
+            }
+        }
+        viewModelScope.launch {
+            systemClockMonitor.clockState.collect { snap ->
+                _uiState.update { it.copy(clockSnapshot = snap) }
             }
         }
     }
@@ -108,7 +120,16 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun refreshHealth() {
-        _uiState.update { it.copy(alarmHealth = alarmScheduler.getHealthStatus()) }
+        val freshClock = systemClockMonitor.refreshNow()
+        _uiState.update {
+            it.copy(
+                alarmHealth = alarmScheduler.getHealthStatus(),
+                clockSnapshot = freshClock,
+            )
+        }
+        viewModelScope.launch {
+            immediateAlarmCoordinator.rescheduleAllNow()
+        }
     }
 
     fun exportIcs(uri: Uri) {
@@ -169,6 +190,7 @@ class SettingsViewModel @Inject constructor(
                     )
                 }
                 vaultSyncEngine.triggerImmediateSync()
+                immediateAlarmCoordinator.rescheduleAllNow()
                 RecurrenceHorizonWorker.enqueueImmediate(appContext)
                 "Imported ${parsed.items.size} items (${parsed.skippedCount} skipped)"
             }.getOrElse { err ->

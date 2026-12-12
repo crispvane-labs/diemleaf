@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import com.crispvanelabs.diemleaf.core.database.dao.AlarmTriggerDao
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
+import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -17,7 +18,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
- * Handles inline notification actions (Complete, Snooze 15m, Snooze 1h) without
+ * Handles inline notification actions (Stop Alarm, Complete, Snooze 15m, Snooze 1h) without
  * cold-starting the UI. Exported=false per OWASP MASVS IPC protection.
  */
 class NotificationActionReceiver : BroadcastReceiver() {
@@ -59,31 +60,22 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         scheduleItemDao.markCompleted(itemId, nowMs)
                         alarmTriggerDao.updateState(triggerId, "DISMISSED")
                     }
-                    ACTION_SNOOZE_15M -> {
-                        val snoozeAt = nowMs + 15L * 60_000L
+                    ACTION_SNOOZE_15M, ACTION_SNOOZE_1H -> {
+                        val offsetMs = if (action == ACTION_SNOOZE_15M) 15L * 60_000L else 60L * 60_000L
+                        val snoozeAt = nowMs + offsetMs
                         alarmTriggerDao.updateState(triggerId, "SNOOZED")
-                        val item = scheduleItemDao.getById(itemId)
-                        if (item != null) {
+                        val details = scheduleItemDao.getById(itemId)
+                        if (details != null) {
+                            val mode = details.alerts.firstOrNull()
+                                ?.let { runCatching { DeliveryMode.valueOf(it.deliveryMode) }.getOrNull() }
+                                ?: DeliveryMode.SILENT_POPUP
                             scheduler.scheduleTrigger(
                                 triggerId = triggerId,
                                 itemId = itemId,
-                                title = item.item.title,
-                                isUrgent = item.item.isFlagged,
+                                title = details.item.title,
+                                isUrgent = details.item.isFlagged,
                                 fireAtEpochMs = snoozeAt,
-                            )
-                        }
-                    }
-                    ACTION_SNOOZE_1H -> {
-                        val snoozeAt = nowMs + 60L * 60_000L
-                        alarmTriggerDao.updateState(triggerId, "SNOOZED")
-                        val item = scheduleItemDao.getById(itemId)
-                        if (item != null) {
-                            scheduler.scheduleTrigger(
-                                triggerId = triggerId,
-                                itemId = itemId,
-                                title = item.item.title,
-                                isUrgent = item.item.isFlagged,
-                                fireAtEpochMs = snoozeAt,
+                                deliveryMode = mode,
                             )
                         }
                     }

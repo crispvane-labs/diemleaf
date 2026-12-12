@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:database"))
     implementation(project(":core:interop"))
+    implementation(project(":core:nlp"))
     implementation(project(":core:scheduling"))
     implementation(project(":core:designsystem"))
 

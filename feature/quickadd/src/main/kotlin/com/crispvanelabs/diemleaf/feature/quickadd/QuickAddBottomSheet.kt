@@ -1,35 +1,51 @@
 package com.crispvanelabs.diemleaf.feature.quickadd
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -48,14 +64,29 @@ import java.time.format.FormatStyle
 @Composable
 fun QuickAddBottomSheet(
     onDismiss: () -> Unit,
+    initialText: String = "",
+    sourceUnscheduledNoteId: String? = null,
     viewModel: QuickAddViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(initialText, sourceUnscheduledNoteId) {
+        if (initialText.isNotEmpty() || sourceUnscheduledNoteId != null) {
+            viewModel.preloadFromUnscheduled(sourceUnscheduledNoteId, initialText)
+        }
+    }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var alertMenuExpanded by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -91,7 +122,7 @@ fun QuickAddBottomSheet(
                 onValueChange = viewModel::onInputChanged,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Event or reminder") },
-                placeholder = { Text("e.g. Dentist next Thursday two thirty pm for forty five minutes") },
+                placeholder = { Text("e.g. Math study repeat daily for five occurrences at 4pm for one hour") },
                 supportingText = {
                     val draft = state.draft
                     if (draft != null && draft.normalizedInput != draft.rawInput) {
@@ -102,7 +133,7 @@ fun QuickAddBottomSheet(
                 maxLines = 4,
             )
 
-            // Kind & Pin toggle chips (WCAG 2.2 AA >= 48dp touch height)
+            // Kind & Pin toggle chips (unchanged button/chip & font sizes)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -139,6 +170,38 @@ fun QuickAddBottomSheet(
                 )
             }
 
+            // Notification / Alert selector (all 4 modes supported for Calendar Events & Reminders)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { alertMenuExpanded = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = state.alertOption.label,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+                }
+                DropdownMenu(
+                    expanded = alertMenuExpanded,
+                    onDismissRequest = { alertMenuExpanded = false },
+                ) {
+                    QuickAddAlertOption.entries.forEach { opt ->
+                        DropdownMenuItem(
+                            text = { Text(opt.label) },
+                            onClick = {
+                                viewModel.onAlertOptionSelected(opt)
+                                alertMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+
             // Live human-in-the-loop preview chips
             state.draft?.let { draft ->
                 FlowRow(
@@ -167,7 +230,7 @@ fun QuickAddBottomSheet(
                     draft.rrule?.let { rule ->
                         AssistChip(
                             onClick = {},
-                            label = { Text(rule.removePrefix("FREQ=")) },
+                            label = { Text("Repeat: ${formatRepeatChipLabel(rule)}") },
                             leadingIcon = { Icon(Icons.Outlined.Repeat, contentDescription = null) },
                         )
                     }
@@ -193,6 +256,21 @@ fun QuickAddBottomSheet(
                 }
             }
 
+            // Save typed text (>= 1 character) without date/time under 'Unscheduled'
+            if (state.canSaveToUnscheduled) {
+                OutlinedButton(
+                    onClick = { viewModel.onSaveToUnscheduled(onSaved = onDismiss) },
+                    enabled = !state.isSaving,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Outlined.BookmarkBorder, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Save to Unscheduled")
+                }
+            }
+
             Button(
                 onClick = { viewModel.onSave(onSaved = onDismiss) },
                 enabled = !state.isSaving && !state.draft?.title.isNullOrBlank(),
@@ -206,6 +284,22 @@ fun QuickAddBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+}
+
+private fun formatRepeatChipLabel(rrule: String): String {
+    val parts = rrule.split(";").associate {
+        val idx = it.indexOf('=')
+        if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else it to ""
+    }
+    val freqWord = when (parts["FREQ"]) {
+        "DAILY" -> "Daily"
+        "WEEKLY" -> "Weekly"
+        "MONTHLY" -> "Monthly"
+        "YEARLY" -> "Yearly"
+        else -> rrule
+    }
+    val countSuffix = parts["COUNT"]?.let { " ($it times)" }.orEmpty()
+    return "$freqWord$countSuffix"
 }
 
 private fun formatMinutesHuman(totalMinutes: Long): String = when {

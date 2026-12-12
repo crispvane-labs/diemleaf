@@ -15,7 +15,7 @@ import javax.inject.Singleton
  * Tier 1 universal on-device deterministic natural-language parser.
  *
  * Operates 100% offline with zero cloud calls, bounded input length (500 chars),
- * and sub-5ms execution across all Android API 26+ devices.
+ * occurrence count limits (1..365), and sub-5ms execution across all Android API 26+ devices.
  */
 @Singleton
 class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguageParser {
@@ -44,21 +44,34 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
         val (alerts, afterAlerts) = extractAlerts(working)
         working = afterAlerts
 
-        // 4. Extract recurrence phrases
-        val (rrule, rruleDefaultDay, afterRecurrence) = extractRecurrence(working)
-        working = afterRecurrence
+        // 4. Extract repeat occurrence count limit (e.g. "for five occurrences", "for 5 occurences", "for 5 times")
+        val (occurrenceCount, afterCount) = extractOccurrenceCount(working)
+        working = afterCount
 
-        // 5. Extract duration (e.g. "for 45m", "for 2 hours")
+        // 5. Extract repeat phrases ("repeat daily", "every day", "every 2 weeks", etc.)
+        val (baseRRule, rruleDefaultDay, afterRepeat) = extractRepeat(working)
+        working = afterRepeat
+
+        val rrule = when {
+            baseRRule != null && occurrenceCount != null -> "$baseRRule;COUNT=$occurrenceCount"
+            baseRRule != null -> baseRRule
+            occurrenceCount != null -> "FREQ=DAILY;COUNT=$occurrenceCount"
+            else -> null
+        }
+
+        // 6. Extract duration (e.g. "for 45m", "for 2 hours")
         val (durationMinutes, afterDuration) = extractDuration(working)
         working = afterDuration
 
-        // 6. Extract relative offset ("in 45m", "in 2 hours")
+        // 7. Extract relative offset ("in 45m", "in 2 hours")
         val relativeOffsetMatch = IN_RELATIVE_TIME_REGEX.find(working)
         var resolvedDate: LocalDate? = null
         var resolvedTime: LocalTime? = null
         var isAllDay = false
+        var explicitDateOrTimeTyped = false
 
         if (relativeOffsetMatch != null) {
+            explicitDateOrTimeTyped = true
             val amount = relativeOffsetMatch.groupValues[1].toLong()
             val unit = relativeOffsetMatch.groupValues[2].lowercase()
             val targetZdt = when {
@@ -75,27 +88,33 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
             working = working.removeRange(relativeOffsetMatch.range).trim()
         }
 
-        // 7. Extract explicit date ("today", "tomorrow", "next Thu", "2026-12-25")
+        // 8. Extract explicit date ("today", "tomorrow", "next Thu", "2026-12-25")
         if (resolvedDate == null) {
             val (parsedDate, impliedTime, afterDate) = extractDate(working, now.toLocalDate())
             if (parsedDate != null) {
+                explicitDateOrTimeTyped = true
                 resolvedDate = parsedDate
                 if (impliedTime != null) resolvedTime = impliedTime
                 working = afterDate
             }
         }
 
-        // 8. Extract explicit clock time ("2:30pm", "14:30", "9am", "noon")
+        // 9. Extract explicit clock time ("2:30pm", "14:30", "9am", "noon")
         val (parsedTime, afterTime) = extractTime(working)
         if (parsedTime != null) {
+            explicitDateOrTimeTyped = true
             resolvedTime = parsedTime
             working = afterTime
         }
 
-        // If recurrence specifies a weekday and no explicit date was given, anchor to next matching weekday
+        // If repeat specifies a weekday and no explicit date was given, anchor to next matching weekday
         if (resolvedDate == null && rruleDefaultDay != null) {
             resolvedDate = now.toLocalDate().with(TemporalAdjusters.nextOrSame(rruleDefaultDay))
+        } else if (resolvedDate == null && rrule != null) {
+            // If repeat rule (e.g. "repeat daily for five occurrences") was typed without a date, start today
+            resolvedDate = now.toLocalDate()
         }
+
         // If time was provided without a date, default to today (or tomorrow if already passed)
         if (resolvedDate == null && resolvedTime != null) {
             val todayCandidate = ZonedDateTime.of(now.toLocalDate(), resolvedTime, now.zone)
@@ -106,7 +125,6 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
             }
         }
 
-        // Compute instants
         val startInstant = when {
             resolvedDate != null && resolvedTime != null ->
                 ZonedDateTime.of(resolvedDate, resolvedTime, now.zone).toInstant()
@@ -143,6 +161,7 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
             rrule = rrule,
             priority = priority,
             alertOffsetsMinutes = alerts,
+            hasExplicitDateOrTime = explicitDateOrTimeTyped || rrule != null,
             provenance = ParseProvenance.DETERMINISTIC_LOCAL,
         )
     }
@@ -177,29 +196,50 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
         return offsets.distinct().sorted() to current.trim()
     }
 
-    private fun extractRecurrence(text: String): Triple<String?, DayOfWeek?, String> {
-        RECURRENCE_WEEKDAYS_REGEX.find(text)?.let {
+    private fun extractOccurrenceCount(text: String): Pair<Int?, String> {
+        OCCURRENCE_COUNT_REGEX.find(text)?.let { match ->
+            val rawCount = match.groupValues[1].toIntOrNull() ?: return null to text
+            val clamped = rawCount.coerceIn(1, MAX_OCCURRENCES_LIMIT)
+            return clamped to text.removeRange(match.range).trim()
+        }
+        return null to text
+    }
+
+    private fun extractRepeat(text: String): Triple<String?, DayOfWeek?, String> {
+        REPEAT_INTERVAL_REGEX.find(text)?.let { match ->
+            val interval = match.groupValues[1].toIntOrNull()?.coerceIn(1, MAX_INTERVAL_LIMIT) ?: 1
+            val unit = match.groupValues[2].lowercase()
+            val freq = when {
+                unit.startsWith("d") -> "DAILY"
+                unit.startsWith("w") -> "WEEKLY"
+                unit.startsWith("m") -> "MONTHLY"
+                else -> "YEARLY"
+            }
+            val rrule = if (interval > 1) "FREQ=$freq;INTERVAL=$interval" else "FREQ=$freq"
+            return Triple(rrule, null, text.removeRange(match.range).trim())
+        }
+        REPEAT_WEEKDAYS_REGEX.find(text)?.let {
             return Triple("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", DayOfWeek.MONDAY, text.removeRange(it.range).trim())
         }
-        RECURRENCE_WEEKEND_REGEX.find(text)?.let {
+        REPEAT_WEEKEND_REGEX.find(text)?.let {
             return Triple("FREQ=WEEKLY;BYDAY=SA,SU", DayOfWeek.SATURDAY, text.removeRange(it.range).trim())
         }
-        RECURRENCE_EVERY_DAY_OF_WEEK_REGEX.find(text)?.let { match ->
+        REPEAT_EVERY_DAY_OF_WEEK_REGEX.find(text)?.let { match ->
             val dow = parseDayOfWeek(match.groupValues[1])
             if (dow != null) {
                 return Triple("FREQ=WEEKLY;BYDAY=${dow.toRRuleCode()}", dow, text.removeRange(match.range).trim())
             }
         }
-        RECURRENCE_DAILY_REGEX.find(text)?.let {
+        REPEAT_DAILY_REGEX.find(text)?.let {
             return Triple("FREQ=DAILY", null, text.removeRange(it.range).trim())
         }
-        RECURRENCE_WEEKLY_REGEX.find(text)?.let {
+        REPEAT_WEEKLY_REGEX.find(text)?.let {
             return Triple("FREQ=WEEKLY", null, text.removeRange(it.range).trim())
         }
-        RECURRENCE_MONTHLY_REGEX.find(text)?.let {
+        REPEAT_MONTHLY_REGEX.find(text)?.let {
             return Triple("FREQ=MONTHLY", null, text.removeRange(it.range).trim())
         }
-        RECURRENCE_YEARLY_REGEX.find(text)?.let {
+        REPEAT_YEARLY_REGEX.find(text)?.let {
             return Triple("FREQ=YEARLY", null, text.removeRange(it.range).trim())
         }
         return Triple(null, null, text)
@@ -281,7 +321,7 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
         .replace(Regex("""\s+"""), " ")
         .trim()
         .trim(',', ';', '-', ':')
-        .replace(Regex("""\s+(at|on|by)$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+(at|on|by|for)$""", RegexOption.IGNORE_CASE), "")
         .trim()
 
     private fun parseDayOfWeek(token: String): DayOfWeek? = when (token.lowercase().take(3)) {
@@ -307,6 +347,8 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
 
     companion object {
         const val MAX_INPUT_LENGTH = 500
+        const val MAX_OCCURRENCES_LIMIT = 365
+        const val MAX_INTERVAL_LIMIT = 99
 
         private val REMINDER_PREFIX_REGEX =
             Regex("""^(?:remind\s+me\s+to|remind\s+me|todo:?)\s+""", RegexOption.IGNORE_CASE)
@@ -320,22 +362,30 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
             """(?:,?\s*(?:and\s+)?(?:remind\s+me|alert(?:\s+me)?)\s+)?(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\s+before""",
             RegexOption.IGNORE_CASE,
         )
-        private val RECURRENCE_WEEKDAYS_REGEX =
-            Regex("""\b(?:every\s+weekday|weekdays)\b""", RegexOption.IGNORE_CASE)
-        private val RECURRENCE_WEEKEND_REGEX =
-            Regex("""\bevery\s+weekend\b""", RegexOption.IGNORE_CASE)
-        private val RECURRENCE_EVERY_DAY_OF_WEEK_REGEX = Regex(
-            """\bevery\s+(monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat|sunday|sun)\b""",
+        private val OCCURRENCE_COUNT_REGEX = Regex(
+            """(?:,?\s*(?:for|ends?\s+after|after)\s+)?\b(\d{1,4})\s*(?:occurrences?|occurences?|times?)\b""",
             RegexOption.IGNORE_CASE,
         )
-        private val RECURRENCE_DAILY_REGEX =
-            Regex("""\b(?:every\s+day|daily)\b""", RegexOption.IGNORE_CASE)
-        private val RECURRENCE_WEEKLY_REGEX =
-            Regex("""\b(?:every\s+week|weekly)\b""", RegexOption.IGNORE_CASE)
-        private val RECURRENCE_MONTHLY_REGEX =
-            Regex("""\b(?:every\s+month|monthly)\b""", RegexOption.IGNORE_CASE)
-        private val RECURRENCE_YEARLY_REGEX =
-            Regex("""\b(?:every\s+year|yearly|annually)\b""", RegexOption.IGNORE_CASE)
+        private val REPEAT_INTERVAL_REGEX = Regex(
+            """\b(?:repeats?\s+)?every\s+(\d{1,2})\s*(days?|weeks?|wks?|months?|years?)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val REPEAT_WEEKDAYS_REGEX =
+            Regex("""\b(?:repeats?\s+)?(?:every\s+weekday|weekdays)\b""", RegexOption.IGNORE_CASE)
+        private val REPEAT_WEEKEND_REGEX =
+            Regex("""\b(?:repeats?\s+)?every\s+weekend\b""", RegexOption.IGNORE_CASE)
+        private val REPEAT_EVERY_DAY_OF_WEEK_REGEX = Regex(
+            """\b(?:repeats?\s+)?every\s+(monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat|sunday|sun)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val REPEAT_DAILY_REGEX =
+            Regex("""\b(?:repeats?\s+)?(?:every\s+day|everyday|daily)\b""", RegexOption.IGNORE_CASE)
+        private val REPEAT_WEEKLY_REGEX =
+            Regex("""\b(?:repeats?\s+)?(?:every\s+week|weekly)\b""", RegexOption.IGNORE_CASE)
+        private val REPEAT_MONTHLY_REGEX =
+            Regex("""\b(?:repeats?\s+)?(?:every\s+month|monthly)\b""", RegexOption.IGNORE_CASE)
+        private val REPEAT_YEARLY_REGEX =
+            Regex("""\b(?:repeats?\s+)?(?:every\s+year|yearly|annually)\b""", RegexOption.IGNORE_CASE)
         private val DURATION_REGEX = Regex(
             """\bfor\s+(\d+(?:\.\d+)?)\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b""",
             RegexOption.IGNORE_CASE,

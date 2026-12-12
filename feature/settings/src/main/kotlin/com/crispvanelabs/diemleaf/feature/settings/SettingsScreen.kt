@@ -97,7 +97,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Structure: Calendar/ (${state.vaultSync.calendarFileCount} files) • Reminders/ (${state.vaultSync.reminderFileCount} files) • Settings/settings.md\nBi-directional live sync active (${state.vaultSync.lastPollMicros} µs check) — select any local folder or Google Drive, OneDrive, Dropbox, or iCloud Drive folder.",
+                        text = "Single-instance folders: Calendar_Diemleaf/ (${state.vaultSync.calendarFileCount} files) • Reminders_Diemleaf/ (${state.vaultSync.reminderFileCount} files) • Settings_Diemleaf/settings.md\nBi-directional live sync active (${state.vaultSync.lastPollMicros} µs check) — checks and reuses existing local or Google Drive, OneDrive, Dropbox, or iCloud Drive folders without duplicating.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -188,7 +188,7 @@ fun SettingsScreen(
             }
         }
 
-        item(key = "privacy_card") {
+        item(key = "timezone_dst_card") {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -200,12 +200,17 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Zero-PII Local-First Privacy",
+                        text = "Region, Time Zone & Daylight Saving Sync",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.semantics { heading() },
                     )
+                    val dstLabel = if (state.clockSnapshot.isDaylightSavingsActive) {
+                        "Daylight Saving Time active (auto-adjusted)"
+                    } else {
+                        "Standard Time active (auto-adjusts on DST change)"
+                    }
                     Text(
-                        text = "Diemleaf operates 100% offline with zero INTERNET permission. Your events, reminders, and natural-language queries never leave your device, and no analytics or ad SDKs are included.",
+                        text = "Device Clock Zone: ${state.clockSnapshot.zoneId.id} (${state.clockSnapshot.utcOffsetLabel})\nStatus: $dstLabel\nAutomatically synced with your phone's system clock and IANA timezone database.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -231,7 +236,7 @@ fun SettingsScreen(
                     )
                     val notifStatus = if (state.alarmHealth.notificationsEnabled) "Enabled" else "Disabled"
                     val alarmMode = if (state.alarmHealth.schedulingMode == AlarmSchedulingMode.EXACT_ALARM) {
-                        "Exact alarms active"
+                        "Exact alarms active (max 5 min alarm & physical volume button control)"
                     } else {
                         "Inexact fallback mode"
                     }
@@ -247,7 +252,19 @@ fun SettingsScreen(
                         ) {
                             Text("Refresh")
                         }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !state.alarmHealth.exactAlarmsPermitted) {
+                        if (!state.alarmHealth.notificationsEnabled) {
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    }
+                                    context.startActivity(intent)
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Enable Notifications")
+                            }
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !state.alarmHealth.exactAlarmsPermitted) {
                             Button(
                                 onClick = {
                                     val intent = Intent(
@@ -262,6 +279,31 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        item(key = "privacy_card") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Zero-PII Local-First Privacy",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = "Diemleaf operates 100% offline with zero INTERNET permission. Your events, reminders, and natural-language queries never leave your device, and no analytics or ad SDKs are included.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

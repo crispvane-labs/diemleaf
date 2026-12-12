@@ -80,6 +80,7 @@ class AndroidAlarmScheduler @Inject constructor(
         val health = getHealthStatus()
         val useAlarmClock = isUrgent ||
             deliveryMode == DeliveryMode.AUDIBLE_ALARM ||
+            deliveryMode == DeliveryMode.AUDIBLE_VIBRATE_ALARM ||
             deliveryMode == DeliveryMode.HIGH_PRIORITY_ALERT
 
         return if (health.exactAlarmsPermitted) {
@@ -114,7 +115,9 @@ class AndroidAlarmScheduler @Inject constructor(
     }
 
     override fun cancelTrigger(triggerId: Long) {
-        val intent = Intent(context, AlarmFiredReceiver::class.java)
+        val intent = Intent(context, AlarmFiredReceiver::class.java).apply {
+            action = AlarmFiredReceiver.ACTION_ALARM_FIRED
+        }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             triggerId.toInt(),

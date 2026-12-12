@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,15 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -33,13 +36,20 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -49,20 +59,46 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+private val PINNED_STAR_YELLOW = Color(0xFFFFC107)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
+    onOpenReminder: (String) -> Unit = {},
+    todayJumpSignal: Int = 0,
+    showTagsDialog: Boolean = false,
+    onDismissTagsDialog: () -> Unit = {},
+    onActiveTagFilterChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val today = LocalDate.now()
-    val monthTitle = state.displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+
+    LaunchedEffect(todayJumpSignal) {
+        if (todayJumpSignal > 0) {
+            viewModel.onJumpToday()
+        }
+    }
+
+    LaunchedEffect(state.selectedTag) {
+        onActiveTagFilterChanged(state.selectedTag != null)
+    }
+
+    var showMonthJumpDialog by remember { mutableStateOf(false) }
+    var monthJumpText by remember { mutableStateOf("") }
+    var monthJumpError by remember { mutableStateOf<String?>(null) }
+
+    var showYearJumpDialog by remember { mutableStateOf(false) }
+    var yearJumpText by remember { mutableStateOf("") }
+    var yearJumpError by remember { mutableStateOf<String?>(null) }
+
+    val monthButtonLabel = state.displayedMonth.format(DateTimeFormatter.ofPattern("MMMM"))
+    val yearButtonLabel = state.displayedMonth.year.toString()
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -70,65 +106,63 @@ fun CalendarScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "month_header") {
+            // Separate 'Month' and 'Year' buttons (blue 'Today' word deleted from body and moved to top-left corner)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = viewModel::onPreviousMonth,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                            contentDescription = "Previous month",
-                        )
-                    }
-                    Text(
-                        text = monthTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    IconButton(
-                        onClick = viewModel::onNextMonth,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = "Next month",
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = viewModel::onJumpToday,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                IconButton(
+                    onClick = viewModel::onPreviousMonth,
+                    modifier = Modifier.size(48.dp),
                 ) {
-                    Text("Today")
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        contentDescription = "Previous month",
+                    )
                 }
-            }
-        }
 
-        // Calendar Tags Filter Bar
-        if (state.availableTags.isNotEmpty()) {
-            item(key = "tags_filter") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item(key = "all_tags") {
-                        FilterChip(
-                            selected = state.selectedTag == null,
-                            onClick = { viewModel.onSelectTag(null) },
-                            modifier = Modifier.heightIn(min = 40.dp),
-                            label = { Text("All tags") },
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            monthJumpText = ""
+                            monthJumpError = null
+                            showMonthJumpDialog = true
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = monthButtonLabel,
+                            style = MaterialTheme.typography.titleMedium,
                         )
                     }
-                    items(state.availableTags, key = { it }) { tag ->
-                        FilterChip(
-                            selected = state.selectedTag == tag,
-                            onClick = { viewModel.onSelectTag(tag) },
-                            modifier = Modifier.heightIn(min = 40.dp),
-                            label = { Text("#$tag") },
+
+                    OutlinedButton(
+                        onClick = {
+                            yearJumpText = ""
+                            yearJumpError = null
+                            showYearJumpDialog = true
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = yearButtonLabel,
+                            style = MaterialTheme.typography.titleMedium,
                         )
                     }
+                }
+
+                IconButton(
+                    onClick = viewModel::onNextMonth,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "Next month",
+                    )
                 }
             }
         }
@@ -162,7 +196,7 @@ fun CalendarScreen(
                             if (dayNum in 1..daysInMonth) {
                                 val cellDate = state.displayedMonth.atDay(dayNum)
                                 val isSelected = cellDate == state.selectedDate
-                                val isToday = cellDate == today
+                                val isToday = cellDate == state.today
                                 val hasItems = cellDate in state.datesWithItems
 
                                 Box(
@@ -222,8 +256,9 @@ fun CalendarScreen(
         }
 
         item(key = "selected_day_header") {
+            val activeTagSuffix = state.selectedTag?.let { " • Filtered by #$it" }.orEmpty()
             Text(
-                text = state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                text = "${state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}$activeTagSuffix",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -235,7 +270,11 @@ fun CalendarScreen(
         if (state.selectedDayEntries.isEmpty()) {
             item(key = "day_empty") {
                 Text(
-                    text = "No events or reminders scheduled for this day.",
+                    text = if (state.selectedTag != null) {
+                        "No events matching #${state.selectedTag} on this day."
+                    } else {
+                        "No events or reminders scheduled for this day."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -250,13 +289,13 @@ fun CalendarScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
+                        .clickable {
                             if (isCalendarEvent) {
-                                Modifier.clickable { onOpenCalendarEvent(entry.itemId) }
+                                onOpenCalendarEvent(entry.itemId)
                             } else {
-                                Modifier
+                                onOpenReminder(entry.itemId)
                             }
-                        )
+                        }
                         .semantics(mergeDescendants = true) {},
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -303,22 +342,21 @@ fun CalendarScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (entry.tags.isNotEmpty()) {
-                                Text(
-                                    text = entry.tags.joinToString("  ") { "#$it" },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
                         }
-                        if (isCalendarEvent) {
+                        if (entry.isPinned) {
                             Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit calendar event",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 6.dp),
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = "Pinned",
+                                tint = PINNED_STAR_YELLOW,
+                                modifier = Modifier.padding(horizontal = 4.dp),
                             )
                         }
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Edit item",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
                     }
                 }
             }
@@ -327,5 +365,148 @@ fun CalendarScreen(
         item(key = "bottom_spacer") {
             Spacer(modifier = Modifier.height(72.dp))
         }
+    }
+
+    // Jump to Month dialog (accepts plain-text English natural language and/or numbers)
+    if (showMonthJumpDialog) {
+        AlertDialog(
+            onDismissRequest = { showMonthJumpDialog = false },
+            title = { Text("Jump to Month") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = monthJumpText,
+                        onValueChange = {
+                            monthJumpText = it
+                            monthJumpError = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Month (words or number)") },
+                        placeholder = { Text("e.g. March, three, 3, next month") },
+                        singleLine = true,
+                    )
+                    monthJumpError?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (viewModel.onJumpToMonthInput(monthJumpText)) {
+                            showMonthJumpDialog = false
+                        } else {
+                            monthJumpError = "Enter a month name (e.g. March), English word (three), or number (1–12)."
+                        }
+                    },
+                ) {
+                    Text("Jump")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMonthJumpDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    // Jump to Year dialog (accepts plain-text English natural language and/or numbers)
+    if (showYearJumpDialog) {
+        AlertDialog(
+            onDismissRequest = { showYearJumpDialog = false },
+            title = { Text("Jump to Year") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = yearJumpText,
+                        onValueChange = {
+                            yearJumpText = it
+                            yearJumpError = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Year (words or number)") },
+                        placeholder = { Text("e.g. 2027, twenty twenty seven, next year") },
+                        singleLine = true,
+                    )
+                    yearJumpError?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (viewModel.onJumpToYearInput(yearJumpText)) {
+                            showYearJumpDialog = false
+                        } else {
+                            yearJumpError = "Enter a valid year between 1970 and 2100 in words or digits."
+                        }
+                    },
+                ) {
+                    Text("Jump")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showYearJumpDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    // Top-Row 'Tags' button dialog (replaces inline tags in Calendar tab body)
+    if (showTagsDialog) {
+        AlertDialog(
+            onDismissRequest = onDismissTagsDialog,
+            title = { Text("Calendar Tags") },
+            text = {
+                if (state.availableTags.isEmpty()) {
+                    Text(
+                        text = "No tags created yet. Open any Calendar event to add #tags for organization.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterChip(
+                            selected = state.selectedTag == null,
+                            onClick = {
+                                viewModel.onSelectTag(null)
+                                onDismissTagsDialog()
+                            },
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            label = { Text("All tags") },
+                        )
+                        state.availableTags.forEach { tag ->
+                            FilterChip(
+                                selected = state.selectedTag == tag,
+                                onClick = {
+                                    viewModel.onSelectTag(tag)
+                                    onDismissTagsDialog()
+                                },
+                                modifier = Modifier.heightIn(min = 44.dp),
+                                label = { Text("#$tag") },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissTagsDialog) {
+                    Text("Done")
+                }
+            },
+        )
     }
 }

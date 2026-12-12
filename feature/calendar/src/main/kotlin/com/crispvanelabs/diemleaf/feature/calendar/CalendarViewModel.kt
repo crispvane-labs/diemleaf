@@ -7,6 +7,9 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
+import com.crispvanelabs.diemleaf.core.nlp.MonthYearJumpParser
+import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
+import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +23,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -31,13 +33,14 @@ data class CalendarDayEntryUi(
     val title: String,
     val kind: ItemKind,
     val timeLabel: String,
-    val tags: List<String>,
     val isCompleted: Boolean,
+    val isPinned: Boolean,
 )
 
 data class CalendarUiState(
     val displayedMonth: YearMonth = YearMonth.now(),
     val selectedDate: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.now(),
     val availableTags: List<String> = emptyList(),
     val selectedTag: String? = null,
     val datesWithItems: Set<LocalDate> = emptySet(),
@@ -49,26 +52,33 @@ data class CalendarUiState(
 class CalendarViewModel @Inject constructor(
     private val scheduleItemDao: ScheduleItemDao,
     private val vaultSyncEngine: MarkdownVaultSyncEngine,
+    private val systemClockMonitor: SystemClockMonitor,
+    private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
 ) : ViewModel() {
 
-    private val zoneId: ZoneId = ZoneId.systemDefault()
-    private val displayedMonth = MutableStateFlow(YearMonth.now(zoneId))
-    private val selectedDate = MutableStateFlow(LocalDate.now(zoneId))
+    private val initialClock = systemClockMonitor.clockState.value
+    private val displayedMonth = MutableStateFlow(YearMonth.from(initialClock.today))
+    private val selectedDate = MutableStateFlow(initialClock.today)
     private val selectedTag = MutableStateFlow<String?>(null)
 
-    private val monthItemsFlow = displayedMonth.flatMapLatest { month ->
-        val start = ZonedDateTime.of(month.atDay(1), LocalTime.MIN, zoneId).toInstant()
-        val end = ZonedDateTime.of(month.atEndOfMonth(), LocalTime.MAX, zoneId).toInstant()
-        scheduleItemDao.observeItemsForWindow(start.toEpochMilli(), end.toEpochMilli())
-    }
+    private val monthItemsFlow = combine(
+        displayedMonth,
+        systemClockMonitor.clockState,
+    ) { month, clock -> month to clock.zoneId }
+        .flatMapLatest { (month, zoneId) ->
+            val start = ZonedDateTime.of(month.atDay(1), LocalTime.MIN, zoneId).toInstant()
+            val end = ZonedDateTime.of(month.atEndOfMonth(), LocalTime.MAX, zoneId).toInstant()
+            scheduleItemDao.observeItemsForWindow(start.toEpochMilli(), end.toEpochMilli())
+        }
 
     val uiState: StateFlow<CalendarUiState> = combine(
         displayedMonth,
         selectedDate,
         selectedTag,
-        scheduleItemDao.observeAllTagNames(),
-        monthItemsFlow,
-    ) { month, selected, activeTag, knownTags, items ->
+        systemClockMonitor.clockState,
+        combine(scheduleItemDao.observeAllTagNames(), monthItemsFlow) { tags, items -> tags to items },
+    ) { month, selected, activeTag, clock, (knownTags, items) ->
+        val zoneId = clock.zoneId
         val monthStart = ZonedDateTime.of(month.atDay(1), LocalTime.MIN, zoneId).toInstant()
         val monthEnd = ZonedDateTime.of(month.atEndOfMonth(), LocalTime.MAX, zoneId).toInstant()
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
@@ -107,8 +117,8 @@ class CalendarViewModel @Inject constructor(
                             title = occ.title,
                             kind = occ.kind,
                             timeLabel = timeLabel,
-                            tags = domain.tags,
                             isCompleted = occ.isCompleted,
+                            isPinned = domain.isFlagged,
                         )
                     )
                 }
@@ -118,6 +128,7 @@ class CalendarViewModel @Inject constructor(
         CalendarUiState(
             displayedMonth = month,
             selectedDate = selected,
+            today = clock.today,
             availableTags = knownTags,
             selectedTag = activeTag,
             datesWithItems = activeDates,
@@ -127,8 +138,9 @@ class CalendarViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CalendarUiState(
-            displayedMonth = YearMonth.now(zoneId),
-            selectedDate = LocalDate.now(zoneId),
+            displayedMonth = YearMonth.from(initialClock.today),
+            selectedDate = initialClock.today,
+            today = initialClock.today,
         ),
     )
 
@@ -144,6 +156,33 @@ class CalendarViewModel @Inject constructor(
         selectedDate.value = next.atDay(1)
     }
 
+    fun onJumpToMonthInput(rawInput: String): Boolean {
+        val todayYm = YearMonth.from(systemClockMonitor.refreshNow().today)
+        val parsedYm = MonthYearJumpParser.parseMonthJump(
+            rawInput = rawInput,
+            currentDisplayed = displayedMonth.value,
+            todayMonth = todayYm,
+        ) ?: return false
+        val clampedDay = selectedDate.value.dayOfMonth.coerceAtMost(parsedYm.lengthOfMonth())
+        displayedMonth.value = parsedYm
+        selectedDate.value = parsedYm.atDay(clampedDay)
+        return true
+    }
+
+    fun onJumpToYearInput(rawInput: String): Boolean {
+        val todayYear = systemClockMonitor.refreshNow().today.year
+        val parsedYear = MonthYearJumpParser.parseYearJump(
+            rawInput = rawInput,
+            currentDisplayedYear = displayedMonth.value.year,
+            todayYear = todayYear,
+        ) ?: return false
+        val targetYm = YearMonth.of(parsedYear, displayedMonth.value.month)
+        val clampedDay = selectedDate.value.dayOfMonth.coerceAtMost(targetYm.lengthOfMonth())
+        displayedMonth.value = targetYm
+        selectedDate.value = targetYm.atDay(clampedDay)
+        return true
+    }
+
     fun onSelectDate(date: LocalDate) {
         selectedDate.value = date
         val targetMonth = YearMonth.from(date)
@@ -153,11 +192,11 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun onSelectTag(tag: String?) {
-        selectedTag.value = if (selectedTag.value == tag) null else tag
+        selectedTag.value = if (tag == null || selectedTag.value == tag) null else tag
     }
 
     fun onJumpToday() {
-        val today = LocalDate.now(zoneId)
+        val today = systemClockMonitor.refreshNow().today
         displayedMonth.value = YearMonth.from(today)
         selectedDate.value = today
     }
@@ -166,6 +205,7 @@ class CalendarViewModel @Inject constructor(
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
+            immediateAlarmCoordinator.rescheduleAllNow()
         }
     }
 }

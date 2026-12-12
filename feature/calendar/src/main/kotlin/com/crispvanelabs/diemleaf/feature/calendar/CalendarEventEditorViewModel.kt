@@ -13,11 +13,12 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
-import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.RecurrenceFrequency
 import com.crispvanelabs.diemleaf.core.model.RecurrenceRule
 import com.crispvanelabs.diemleaf.core.model.ScheduleItem
+import com.crispvanelabs.diemleaf.core.nlp.EnglishNumberWordNormalizer
 import com.crispvanelabs.diemleaf.core.nlp.PlainEnglishDurationParser
+import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.RecurrenceHorizonWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,13 +38,13 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.inject.Inject
 
-enum class RecurrencePreset(val label: String) {
-    NONE("Does not recur"),
-    DAILY("Recur everyday"),
-    WEEKLY("Recur every week"),
-    MONTHLY("Recur every month"),
-    YEARLY("Recur every year"),
-    CUSTOM("Custom recurrence"),
+enum class RepeatPreset(val label: String) {
+    NONE("Does not repeat"),
+    DAILY("Repeat everyday"),
+    WEEKLY("Repeat every week"),
+    MONTHLY("Repeat every month"),
+    YEARLY("Repeat every year"),
+    CUSTOM("Custom repeat"),
 }
 
 enum class CustomUnit(val singular: String, val plural: String, val freq: RecurrenceFrequency) {
@@ -53,7 +54,7 @@ enum class CustomUnit(val singular: String, val plural: String, val freq: Recurr
     YEAR("year", "years", RecurrenceFrequency.YEARLY),
 }
 
-enum class RecurrenceEndMode {
+enum class RepeatEndMode {
     NEVER,
     ON_DATE,
     AFTER_OCCURRENCES,
@@ -106,15 +107,29 @@ enum class RelativeDayUnit(val label: String, val days: Set<DayOfWeek>) {
     }
 }
 
-enum class EventAlertOption(val label: String) {
-    NO_ALERT("No alert"),
-    SILENT_POPUP("Alert at time of event with pop up notification (non-audible alarm)"),
-    AUDIBLE_ALARM("Alert at time of event with pop up notification (auto trigger audible alarm at the same time)"),
+enum class EventAlertOption(val label: String, val deliveryMode: DeliveryMode) {
+    NO_ALERT(
+        "No alert",
+        DeliveryMode.NONE,
+    ),
+    SILENT_POPUP(
+        "Alert at time of event with pop up notification (non-audible alarm)",
+        DeliveryMode.SILENT_POPUP,
+    ),
+    AUDIBLE_ALARM(
+        "Alert at time of event with pop up notification (auto trigger audible alarm at the same time)",
+        DeliveryMode.AUDIBLE_ALARM,
+    ),
+    AUDIBLE_VIBRATE_ALARM(
+        "Notification pop up with audible alarm and phone vibration",
+        DeliveryMode.AUDIBLE_VIBRATE_ALARM,
+    ),
 }
 
 data class CalendarEventEditorUiState(
     val isLoaded: Boolean = false,
     val itemId: String = "",
+    val isPinned: Boolean = false,
     val title: String = "",
     val startDate: LocalDate = LocalDate.now(),
     val startTime: LocalTime = LocalTime.of(9, 0),
@@ -123,8 +138,8 @@ data class CalendarEventEditorUiState(
     val endDate: LocalDate = LocalDate.now(),
     val endTime: LocalTime = LocalTime.of(10, 0),
     val zoneId: ZoneId = ZoneId.systemDefault(),
-    // Recurrence
-    val recurrencePreset: RecurrencePreset = RecurrencePreset.NONE,
+    // Repeat
+    val repeatPreset: RepeatPreset = RepeatPreset.NONE,
     val customIntervalText: String = "1",
     val customUnit: CustomUnit = CustomUnit.WEEK,
     val customWeekDays: Set<DayOfWeek> = setOf(DayOfWeek.MONDAY),
@@ -134,22 +149,29 @@ data class CalendarEventEditorUiState(
     val yearlyUseOrdinal: Boolean = false,
     val ordinalPosition: OrdinalPosition = OrdinalPosition.FIRST,
     val relativeDayUnit: RelativeDayUnit = RelativeDayUnit.DAY,
-    val endMode: RecurrenceEndMode = RecurrenceEndMode.NEVER,
+    val endMode: RepeatEndMode = RepeatEndMode.NEVER,
     val endUntilDate: LocalDate = LocalDate.now().plusMonths(3),
-    val endOccurrencesText: String = "10",
+    val endOccurrencesText: String = "5",
     // Alert & Tags
-    val alertOption: EventAlertOption = EventAlertOption.NO_ALERT,
+    val alertOption: EventAlertOption = EventAlertOption.SILENT_POPUP,
     val tags: List<String> = emptyList(),
     val newTagInput: String = "",
     val isBusy: Boolean = false,
     val errorMessage: String? = null,
-)
+) {
+    val parsedOccurrencesCount: Int?
+        get() = EnglishNumberWordNormalizer.parseNumberOrWords(endOccurrencesText)
+
+    val parsedIntervalCount: Int?
+        get() = EnglishNumberWordNormalizer.parseNumberOrWords(customIntervalText)
+}
 
 @HiltViewModel
 class CalendarEventEditorViewModel @Inject constructor(
     private val collectionDao: CollectionDao,
     private val scheduleItemDao: ScheduleItemDao,
     private val vaultSyncEngine: MarkdownVaultSyncEngine,
+    private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -174,7 +196,10 @@ class CalendarEventEditorViewModel @Inject constructor(
             val endZdt = (domain.endInstant ?: startZdt.plusHours(1).toInstant()).atZone(zone)
 
             val alertOpt = when {
-                domain.alerts.isEmpty() -> EventAlertOption.NO_ALERT
+                domain.alerts.isEmpty() || domain.alerts.any { it.deliveryMode == DeliveryMode.NONE } ->
+                    EventAlertOption.NO_ALERT
+                domain.alerts.any { it.deliveryMode == DeliveryMode.AUDIBLE_VIBRATE_ALARM } ->
+                    EventAlertOption.AUDIBLE_VIBRATE_ALARM
                 domain.alerts.any {
                     it.deliveryMode == DeliveryMode.AUDIBLE_ALARM ||
                         it.deliveryMode == DeliveryMode.HIGH_PRIORITY_ALERT
@@ -183,13 +208,21 @@ class CalendarEventEditorViewModel @Inject constructor(
             }
 
             val parsedRule = domain.rrule?.let { runCatching { RecurrenceRule.parse(it) }.getOrNull() }
+            val hasCustomModifiers = parsedRule != null && (
+                parsedRule.interval > 1 ||
+                    parsedRule.byDay.isNotEmpty() ||
+                    parsedRule.byMonthDays.isNotEmpty() ||
+                    parsedRule.byMonths.isNotEmpty() ||
+                    parsedRule.bySetPos != null
+                )
             val preset = when {
-                parsedRule == null -> RecurrencePreset.NONE
-                parsedRule == RecurrenceRule(RecurrenceFrequency.DAILY) -> RecurrencePreset.DAILY
-                parsedRule == RecurrenceRule(RecurrenceFrequency.WEEKLY) -> RecurrencePreset.WEEKLY
-                parsedRule == RecurrenceRule(RecurrenceFrequency.MONTHLY) -> RecurrencePreset.MONTHLY
-                parsedRule == RecurrenceRule(RecurrenceFrequency.YEARLY) -> RecurrencePreset.YEARLY
-                else -> RecurrencePreset.CUSTOM
+                parsedRule == null -> RepeatPreset.NONE
+                hasCustomModifiers -> RepeatPreset.CUSTOM
+                parsedRule.frequency == RecurrenceFrequency.DAILY -> RepeatPreset.DAILY
+                parsedRule.frequency == RecurrenceFrequency.WEEKLY -> RepeatPreset.WEEKLY
+                parsedRule.frequency == RecurrenceFrequency.MONTHLY -> RepeatPreset.MONTHLY
+                parsedRule.frequency == RecurrenceFrequency.YEARLY -> RepeatPreset.YEARLY
+                else -> RepeatPreset.CUSTOM
             }
 
             val unit = when (parsedRule?.frequency) {
@@ -201,9 +234,9 @@ class CalendarEventEditorViewModel @Inject constructor(
             }
 
             val endMode = when {
-                parsedRule?.until != null -> RecurrenceEndMode.ON_DATE
-                parsedRule?.count != null -> RecurrenceEndMode.AFTER_OCCURRENCES
-                else -> RecurrenceEndMode.NEVER
+                parsedRule?.until != null -> RepeatEndMode.ON_DATE
+                parsedRule?.count != null -> RepeatEndMode.AFTER_OCCURRENCES
+                else -> RepeatEndMode.NEVER
             }
 
             val hasOrdinal = parsedRule?.bySetPos != null && parsedRule.byDay.isNotEmpty()
@@ -211,15 +244,16 @@ class CalendarEventEditorViewModel @Inject constructor(
             _uiState.value = CalendarEventEditorUiState(
                 isLoaded = true,
                 itemId = domain.id,
+                isPinned = domain.isFlagged,
                 title = domain.title,
                 startDate = startZdt.toLocalDate(),
                 startTime = startZdt.toLocalTime().withSecond(0).withNano(0),
-                durationPlainEnglish = "", // Empty textbox by default as requested
+                durationPlainEnglish = "", // Empty textbox by default
                 durationRecognizedMinutes = null,
                 endDate = endZdt.toLocalDate(),
                 endTime = endZdt.toLocalTime().withSecond(0).withNano(0),
                 zoneId = zone,
-                recurrencePreset = preset,
+                repeatPreset = preset,
                 customIntervalText = (parsedRule?.interval ?: 1).toString(),
                 customUnit = unit,
                 customWeekDays = parsedRule?.byDay?.takeIf { it.isNotEmpty() && !hasOrdinal }
@@ -243,10 +277,22 @@ class CalendarEventEditorViewModel @Inject constructor(
                 endMode = endMode,
                 endUntilDate = parsedRule?.until?.atZone(zone)?.toLocalDate()
                     ?: startZdt.toLocalDate().plusMonths(3),
-                endOccurrencesText = (parsedRule?.count ?: 10).toString(),
+                endOccurrencesText = (parsedRule?.count ?: 5).toString(),
                 alertOption = alertOpt,
                 tags = domain.tags,
             )
+        }
+    }
+
+    fun onTogglePinned() {
+        val nextPinned = !_uiState.value.isPinned
+        _uiState.update { it.copy(isPinned = nextPinned) }
+        val itemId = _uiState.value.itemId
+        if (itemId.isNotBlank()) {
+            viewModelScope.launch {
+                scheduleItemDao.setPinned(itemId, nextPinned, Instant.now().toEpochMilli())
+                vaultSyncEngine.pushItemToMarkdownAsync(itemId)
+            }
         }
     }
 
@@ -300,13 +346,16 @@ class CalendarEventEditorViewModel @Inject constructor(
         _uiState.update { it.copy(zoneId = zone) }
     }
 
-    fun onRecurrencePresetSelected(preset: RecurrencePreset) {
-        _uiState.update { it.copy(recurrencePreset = preset) }
+    fun onSyncToDeviceZone() {
+        _uiState.update { it.copy(zoneId = ZoneId.systemDefault()) }
+    }
+
+    fun onRepeatPresetSelected(preset: RepeatPreset) {
+        _uiState.update { it.copy(repeatPreset = preset, errorMessage = null) }
     }
 
     fun onCustomIntervalChanged(raw: String) {
-        val digits = raw.filter { it.isDigit() }.take(3)
-        _uiState.update { it.copy(customIntervalText = digits) }
+        _uiState.update { it.copy(customIntervalText = raw.take(32), errorMessage = null) }
     }
 
     fun onCustomUnitSelected(unit: CustomUnit) {
@@ -362,17 +411,22 @@ class CalendarEventEditorViewModel @Inject constructor(
         _uiState.update { it.copy(relativeDayUnit = unit) }
     }
 
-    fun onEndModeSelected(mode: RecurrenceEndMode) {
-        _uiState.update { it.copy(endMode = mode) }
+    fun onEndModeSelected(mode: RepeatEndMode) {
+        _uiState.update { it.copy(endMode = mode, errorMessage = null) }
     }
 
     fun onEndUntilDateSelected(date: LocalDate) {
-        _uiState.update { it.copy(endUntilDate = date, endMode = RecurrenceEndMode.ON_DATE) }
+        _uiState.update { it.copy(endUntilDate = date, endMode = RepeatEndMode.ON_DATE, errorMessage = null) }
     }
 
     fun onEndOccurrencesChanged(raw: String) {
-        val digits = raw.filter { it.isDigit() }.take(4)
-        _uiState.update { it.copy(endOccurrencesText = digits, endMode = RecurrenceEndMode.AFTER_OCCURRENCES) }
+        _uiState.update {
+            it.copy(
+                endOccurrencesText = raw.take(36),
+                endMode = RepeatEndMode.AFTER_OCCURRENCES,
+                errorMessage = null,
+            )
+        }
     }
 
     fun onAlertOptionSelected(option: EventAlertOption) {
@@ -418,21 +472,44 @@ class CalendarEventEditorViewModel @Inject constructor(
             return
         }
 
+        // Validate Repeat interval & occurrence count limitations strictly before saving
+        if (state.repeatPreset != RepeatPreset.NONE && state.endMode == RepeatEndMode.AFTER_OCCURRENCES) {
+            val parsedCount = state.parsedOccurrencesCount
+            if (parsedCount == null || parsedCount !in 1..RecurrenceRule.MAX_USER_OCCURRENCE_COUNT) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Enter a valid occurrence count between 1 and ${RecurrenceRule.MAX_USER_OCCURRENCE_COUNT} (e.g. 5 or five)."
+                    )
+                }
+                return
+            }
+        }
+        if (state.repeatPreset == RepeatPreset.CUSTOM) {
+            val parsedInterval = state.parsedIntervalCount
+            if (parsedInterval == null || parsedInterval !in 1..RecurrenceRule.MAX_USER_INTERVAL) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Enter a repeat interval between 1 and ${RecurrenceRule.MAX_USER_INTERVAL} (e.g. 2 or two)."
+                    )
+                }
+                return
+            }
+        }
+
         val rruleString = buildRRuleString(state)
         val alerts = when (state.alertOption) {
-            EventAlertOption.NO_ALERT -> emptyList()
-            EventAlertOption.SILENT_POPUP -> listOf(
+            EventAlertOption.NO_ALERT -> listOf(
                 AlertRule(
-                    id = "${base.id}-alert-0",
+                    id = "${base.id}-alert-none",
                     offsetMinutes = 0,
-                    deliveryMode = DeliveryMode.SILENT_POPUP,
+                    deliveryMode = DeliveryMode.NONE,
                 )
             )
-            EventAlertOption.AUDIBLE_ALARM -> listOf(
+            else -> listOf(
                 AlertRule(
                     id = "${base.id}-alert-0",
                     offsetMinutes = 0,
-                    deliveryMode = DeliveryMode.AUDIBLE_ALARM,
+                    deliveryMode = state.alertOption.deliveryMode,
                 )
             )
         }
@@ -453,6 +530,7 @@ class CalendarEventEditorViewModel @Inject constructor(
                     zoneId = state.zoneId,
                     isAllDay = false,
                     rrule = rruleString,
+                    isFlagged = state.isPinned,
                     tags = state.tags,
                     alerts = alerts,
                 )
@@ -466,6 +544,7 @@ class CalendarEventEditorViewModel @Inject constructor(
                     tags = updatedDomain.tags,
                 )
                 vaultSyncEngine.pushItemToMarkdownAsync(updatedDomain.id)
+                immediateAlarmCoordinator.rescheduleAllNow()
                 RecurrenceHorizonWorker.enqueueImmediate(appContext)
                 onCompleted()
             } finally {
@@ -474,7 +553,7 @@ class CalendarEventEditorViewModel @Inject constructor(
         }
     }
 
-    fun onDelete(onCompleted: () -> Unit) {
+    fun onConfirmDelete(onCompleted: () -> Unit) {
         val itemId = _uiState.value.itemId
         if (itemId.isBlank() || _uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true) }
@@ -515,26 +594,45 @@ class CalendarEventEditorViewModel @Inject constructor(
     }
 
     private fun buildRRuleString(state: CalendarEventEditorUiState): String? {
-        return when (state.recurrencePreset) {
-            RecurrencePreset.NONE -> null
-            RecurrencePreset.DAILY -> "FREQ=DAILY"
-            RecurrencePreset.WEEKLY -> "FREQ=WEEKLY"
-            RecurrencePreset.MONTHLY -> "FREQ=MONTHLY"
-            RecurrencePreset.YEARLY -> "FREQ=YEARLY"
-            RecurrencePreset.CUSTOM -> {
-                val interval = state.customIntervalText.toIntOrNull()?.coerceAtLeast(1) ?: 1
-                val count = if (state.endMode == RecurrenceEndMode.AFTER_OCCURRENCES) {
-                    state.endOccurrencesText.toIntOrNull()?.coerceAtLeast(1) ?: 1
-                } else {
-                    null
-                }
-                val until = if (state.endMode == RecurrenceEndMode.ON_DATE) {
-                    ZonedDateTime.of(state.endUntilDate, LocalTime.of(23, 59, 59), state.zoneId).toInstant()
-                } else {
-                    null
-                }
+        if (state.repeatPreset == RepeatPreset.NONE) return null
 
-                val rule = when (state.customUnit) {
+        val count = if (state.endMode == RepeatEndMode.AFTER_OCCURRENCES) {
+            (state.parsedOccurrencesCount ?: 1).coerceIn(1, RecurrenceRule.MAX_USER_OCCURRENCE_COUNT)
+        } else {
+            null
+        }
+        val until = if (state.endMode == RepeatEndMode.ON_DATE) {
+            ZonedDateTime.of(state.endUntilDate, LocalTime.of(23, 59, 59), state.zoneId).toInstant()
+        } else {
+            null
+        }
+
+        val rule = when (state.repeatPreset) {
+            RepeatPreset.NONE -> return null
+            RepeatPreset.DAILY -> RecurrenceRule(
+                frequency = RecurrenceFrequency.DAILY,
+                count = count,
+                until = until,
+            )
+            RepeatPreset.WEEKLY -> RecurrenceRule(
+                frequency = RecurrenceFrequency.WEEKLY,
+                count = count,
+                until = until,
+            )
+            RepeatPreset.MONTHLY -> RecurrenceRule(
+                frequency = RecurrenceFrequency.MONTHLY,
+                count = count,
+                until = until,
+            )
+            RepeatPreset.YEARLY -> RecurrenceRule(
+                frequency = RecurrenceFrequency.YEARLY,
+                count = count,
+                until = until,
+            )
+            RepeatPreset.CUSTOM -> {
+                val interval = (state.parsedIntervalCount ?: 1)
+                    .coerceIn(1, RecurrenceRule.MAX_USER_INTERVAL)
+                when (state.customUnit) {
                     CustomUnit.DAY -> RecurrenceRule(
                         frequency = RecurrenceFrequency.DAILY,
                         interval = interval,
@@ -590,8 +688,8 @@ class CalendarEventEditorViewModel @Inject constructor(
                         }
                     }
                 }
-                rule.toRRuleString()
             }
         }
+        return rule.toRRuleString()
     }
 }

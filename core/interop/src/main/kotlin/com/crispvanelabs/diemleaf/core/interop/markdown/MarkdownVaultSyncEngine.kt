@@ -15,7 +15,9 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
+import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
 import com.crispvanelabs.diemleaf.core.datastore.VaultPreferencesRepository
+import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.RecurrenceHorizonWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -53,8 +55,8 @@ data class VaultSyncState(
  * Bi-directional live sync engine bridging Room's fast local query index with the user's
  * Markdown folder (Local folder, Google Drive, OneDrive, Dropbox, or iCloud Drive via SAF).
  *
- * Uses kernel FileObserver (local) / ContentObserver (SAF) + rapid microsecond fingerprint
- * checks so external edits appear live without battery-heavy full-file re-reads.
+ * Strictly checks for existing `Calendar_Diemleaf`, `Reminders_Diemleaf`, and `Settings_Diemleaf`
+ * folders first, reuses existing folders if present, creates only if missing, and prevents duplicates.
  */
 @Singleton
 class MarkdownVaultSyncEngine @Inject constructor(
@@ -62,7 +64,9 @@ class MarkdownVaultSyncEngine @Inject constructor(
     private val collectionDao: CollectionDao,
     private val scheduleItemDao: ScheduleItemDao,
     private val themePreferences: ThemePreferencesRepository,
+    private val unscheduledNotesRepository: UnscheduledNotesRepository,
     private val vaultPreferences: VaultPreferencesRepository,
+    private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
 ) {
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -77,31 +81,42 @@ class MarkdownVaultSyncEngine @Inject constructor(
 
     fun defaultLocalVaultDir(): File {
         val base = appContext.getExternalFilesDir(null) ?: appContext.filesDir
-        return File(base, "DiemleafVault")
+        // Reuse existing DiemleafVault folder case-insensitively if present; create only if missing
+        val existing = base.listFiles()?.firstOrNull {
+            it.isDirectory && it.name.equals("DiemleafVault", ignoreCase = true)
+        }
+        return existing ?: File(base, "DiemleafVault").apply { mkdirs() }
     }
 
     private suspend fun resolveStorage(): MarkdownVaultStorage {
         val cfg = vaultPreferences.config.first()
         val uriStr = cfg.treeUriString
-        return if (!uriStr.isNullOrBlank()) {
-            SafTreeVaultStorage(
+        if (!uriStr.isNullOrBlank()) {
+            val safStorage = SafTreeVaultStorage(
                 context = appContext,
                 safTreeUri = Uri.parse(uriStr),
                 displayPath = cfg.displayLabel,
             )
-        } else {
-            LocalFileVaultStorage(defaultLocalVaultDir())
+            if (safStorage.isAccessible()) {
+                return safStorage
+            }
+            // Selected cloud/Google Drive folder was deleted or access was revoked -> fall back cleanly
+            vaultPreferences.resetToDefaultLocalVault()
         }
+        return LocalFileVaultStorage(defaultLocalVaultDir())
     }
 
     fun startLiveSync() {
         if (pollJob?.isActive == true) return
         pollJob = engineScope.launch {
             _syncState.update { it.copy(isLiveSyncRunning = true) }
+            syncMutex.withLock {
+                val storage = resolveStorage()
+                storage.ensureFolders()
+            }
             reattachWatchers()
-            syncNowInternal(forceFull = true)
+            syncNowInternal()
 
-            // High-frequency lightweight metadata fingerprint check
             while (isActive) {
                 delay(250L)
                 val startNs = System.nanoTime()
@@ -109,7 +124,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
                 val elapsedMicros = (System.nanoTime() - startNs) / 1_000L
                 _syncState.update { it.copy(lastPollMicros = elapsedMicros) }
                 if (changed) {
-                    syncNowInternal(forceFull = false)
+                    syncNowInternal()
                 }
             }
         }
@@ -124,7 +139,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
 
     fun triggerImmediateSync() {
         engineScope.launch {
-            syncNowInternal(forceFull = true)
+            syncNowInternal()
         }
     }
 
@@ -141,7 +156,6 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     val shortId = domain.id.replace("-", "").take(8)
                     val content = MarkdownItemCodec.serializeItem(domain, details.item.updatedAtMs)
                     storage.writeText(folder, fileName, content)
-                    // Enforce strict single-file-per-item across Calendar/ and Reminders/
                     storage.removeDuplicatesForItem(shortId, folder, fileName)
                     refreshFingerprint(storage)
                 }
@@ -157,7 +171,9 @@ class MarkdownVaultSyncEngine @Inject constructor(
                 if (shortId.isNotBlank()) {
                     storage.deleteAllForItem(shortId)
                 }
+                immediateAlarmCoordinator.cancelAllForItem(itemId)
                 scheduleItemDao.deleteById(itemId)
+                immediateAlarmCoordinator.rescheduleAllNow()
                 RecurrenceHorizonWorker.enqueueImmediate(appContext)
                 refreshFingerprint(storage)
             }
@@ -184,18 +200,44 @@ class MarkdownVaultSyncEngine @Inject constructor(
         }
     }
 
+    fun pushUnscheduledToMarkdownAsync() {
+        engineScope.launch {
+            syncMutex.withLock {
+                runCatching {
+                    val snap = unscheduledNotesRepository.snapshot.first()
+                    val storage = resolveStorage()
+                    storage.ensureFolders()
+                    val ts = if (snap.updatedAtMs > 0L) snap.updatedAtMs else Instant.now().toEpochMilli()
+                    val md = MarkdownItemCodec.serializeUnscheduledNotes(snap.notes, ts)
+                    storage.writeText(
+                        MarkdownItemCodec.FOLDER_SETTINGS,
+                        MarkdownItemCodec.UNSCHEDULED_FILENAME,
+                        md,
+                    )
+                    refreshFingerprint(storage)
+                }
+            }
+        }
+    }
+
     suspend fun switchToCustomFolder(treeUri: Uri, displayLabel: String) {
         vaultPreferences.setCustomVaultUri(treeUri.toString(), displayLabel)
         lastFingerprint = emptyMap()
+        syncMutex.withLock {
+            resolveStorage().ensureFolders()
+        }
         reattachWatchers()
-        syncNowInternal(forceFull = true)
+        syncNowInternal()
     }
 
     suspend fun resetToDefaultLocalFolder() {
         vaultPreferences.resetToDefaultLocalVault()
         lastFingerprint = emptyMap()
+        syncMutex.withLock {
+            resolveStorage().ensureFolders()
+        }
         reattachWatchers()
-        syncNowInternal(forceFull = true)
+        syncNowInternal()
     }
 
     private suspend fun hasMetadataChanged(): Boolean = runCatching {
@@ -233,7 +275,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
         }
     }
 
-    private suspend fun syncNowInternal(forceFull: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun syncNowInternal() = withContext(Dispatchers.IO) {
         syncMutex.withLock {
             runCatching {
                 val storage = resolveStorage()
@@ -247,7 +289,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     )
                 )
 
-                // 2. Bi-directional Settings/settings.md sync
+                // 2. Bi-directional Settings_Diemleaf/settings.md sync
                 val localTheme = themePreferences.themeMode.first()
                 val cfg = vaultPreferences.config.first()
                 val settingsText = storage.readText(
@@ -276,7 +318,41 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     }
                 }
 
-                // 3. Read all Room items & all Markdown files in Calendar/ and Reminders/
+                // 2b. Bi-directional Settings_Diemleaf/unscheduled.md sync
+                val localUnsched = unscheduledNotesRepository.snapshot.first()
+                val unschedText = storage.readText(
+                    MarkdownItemCodec.FOLDER_SETTINGS,
+                    MarkdownItemCodec.UNSCHEDULED_FILENAME,
+                )
+                if (unschedText == null) {
+                    if (localUnsched.notes.isNotEmpty()) {
+                        val ts = if (localUnsched.updatedAtMs > 0L) localUnsched.updatedAtMs else Instant.now().toEpochMilli()
+                        storage.writeText(
+                            MarkdownItemCodec.FOLDER_SETTINGS,
+                            MarkdownItemCodec.UNSCHEDULED_FILENAME,
+                            MarkdownItemCodec.serializeUnscheduledNotes(localUnsched.notes, ts),
+                        )
+                    }
+                } else {
+                    val parsedUnsched = MarkdownItemCodec.parseUnscheduledNotes(unschedText, 0L)
+                    if (parsedUnsched != null && parsedUnsched.updatedAtMs > localUnsched.updatedAtMs) {
+                        unscheduledNotesRepository.replaceAllFromSync(
+                            parsedUnsched.notes,
+                            parsedUnsched.updatedAtMs,
+                        )
+                    } else if (localUnsched.updatedAtMs > (parsedUnsched?.updatedAtMs ?: 0L)) {
+                        storage.writeText(
+                            MarkdownItemCodec.FOLDER_SETTINGS,
+                            MarkdownItemCodec.UNSCHEDULED_FILENAME,
+                            MarkdownItemCodec.serializeUnscheduledNotes(
+                                localUnsched.notes,
+                                localUnsched.updatedAtMs,
+                            ),
+                        )
+                    }
+                }
+
+                // 3. Read all Room items & all Markdown files in Calendar_Diemleaf/ and Reminders_Diemleaf/
                 val roomItems = scheduleItemDao.getAllNonCancelledSnapshot()
                     .associateBy { it.item.id }
 
@@ -339,6 +415,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
                 }
 
                 if (alarmsNeedRefresh) {
+                    immediateAlarmCoordinator.rescheduleAllNow()
                     RecurrenceHorizonWorker.enqueueImmediate(appContext)
                 }
 
@@ -355,8 +432,6 @@ class MarkdownVaultSyncEngine @Inject constructor(
     private suspend fun reattachWatchers() {
         detachWatchers()
         val storage = resolveStorage()
-        storage.ensureFolders()
-
         val localDir = storage.localRootDir
         if (localDir != null) {
             val mask = FileObserver.CLOSE_WRITE or
@@ -368,7 +443,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
                 File(localDir, MarkdownItemCodec.FOLDER_CALENDAR),
                 File(localDir, MarkdownItemCodec.FOLDER_REMINDERS),
                 File(localDir, MarkdownItemCodec.FOLDER_SETTINGS),
-            )
+            ).filter { it.exists() && it.isDirectory }
             fileObservers = dirs.map { dir ->
                 @Suppress("DEPRECATION")
                 object : FileObserver(dir.absolutePath, mask) {

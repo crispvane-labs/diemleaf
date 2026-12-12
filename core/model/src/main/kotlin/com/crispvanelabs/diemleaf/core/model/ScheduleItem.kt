@@ -23,12 +23,16 @@ enum class Priority(val level: Int) {
 }
 
 enum class DeliveryMode {
+    /** Option 1: Explicitly no alert / no notification */
+    NONE,
     /** Standard / legacy notification */
     NOTIFICATION,
-    /** Option 2: Pop-up heads-up notification at event time (strictly non-audible) */
+    /** Option 2: Pop-up heads-up notification at time (strictly non-audible) */
     SILENT_POPUP,
-    /** Option 3: Pop-up heads-up notification + auto-triggered audible alarm sound */
+    /** Option 3: Pop-up heads-up notification + auto-triggered audible alarm sound (max 5m) */
     AUDIBLE_ALARM,
+    /** Option 4: Pop-up heads-up notification + audible alarm sound + phone vibration (max 5m) */
+    AUDIBLE_VIBRATE_ALARM,
     /** Legacy alias mapped to AUDIBLE_ALARM */
     HIGH_PRIORITY_ALERT,
 }

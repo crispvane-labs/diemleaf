@@ -157,4 +157,35 @@ class RecurrenceExpanderTest {
             yearlyOccs.map { it.startInstant.atZone(utc).toLocalDate() },
         )
     }
+
+    @Test
+    fun repeatDailyCountFiveStopsStrictlyAtFiveOccurrencesAndNeverRepeatsIntoLaterMonths() {
+        val sydney = ZoneId.of("Australia/Sydney")
+        val start = ZonedDateTime.of(LocalDate.of(2026, 12, 12), LocalTime.of(16, 0), sydney).toInstant()
+        val item = ScheduleItem(
+            id = "daily-5",
+            collectionId = "personal",
+            kind = ItemKind.EVENT,
+            title = "Math revision",
+            startInstant = start,
+            endInstant = start.plusSeconds(3600),
+            zoneId = sydney,
+            rrule = "FREQ=DAILY;COUNT=5",
+        )
+
+        val decStart = ZonedDateTime.of(LocalDate.of(2026, 12, 1), LocalTime.MIN, sydney).toInstant()
+        val decEnd = ZonedDateTime.of(LocalDate.of(2026, 12, 31), LocalTime.MAX, sydney).toInstant()
+        val decOccs = RecurrenceExpander.expand(item, decStart, decEnd)
+        assertEquals(5, decOccs.size)
+        assertEquals(
+            listOf(12, 13, 14, 15, 16),
+            decOccs.map { it.startInstant.atZone(sydney).dayOfMonth },
+        )
+
+        // Next month window must yield ZERO occurrences
+        val janStart = ZonedDateTime.of(LocalDate.of(2027, 1, 1), LocalTime.MIN, sydney).toInstant()
+        val janEnd = ZonedDateTime.of(LocalDate.of(2027, 1, 31), LocalTime.MAX, sydney).toInstant()
+        val janOccs = RecurrenceExpander.expand(item, janStart, janEnd)
+        assertTrue(janOccs.isEmpty())
+    }
 }
