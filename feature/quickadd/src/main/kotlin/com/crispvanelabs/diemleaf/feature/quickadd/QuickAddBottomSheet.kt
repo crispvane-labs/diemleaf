@@ -21,16 +21,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,15 +102,15 @@ fun QuickAddBottomSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
-                // Top-right corner 'Back to homescreen' button
+                // Concise top-right 'Back' button
                 OutlinedButton(
                     onClick = onBackToHomescreen,
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Icon(Icons.Outlined.Home, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Back to homescreen")
+                    Text("Back")
                 }
             }
 
@@ -130,13 +127,15 @@ fun QuickAddBottomSheet(
                     val draft = state.draft
                     if (draft != null && draft.normalizedInput != draft.rawInput) {
                         Text("Recognized: ${draft.normalizedInput}")
+                    } else if (state.input.isNotBlank() && draft?.hasExplicitDateOrTime != true) {
+                        Text("No date or time entered — tapping Save to Diemleaf will save to Unscheduled")
                     }
                 },
                 minLines = 2,
                 maxLines = 4,
             )
 
-            // Kind & Pin toggle chips (unchanged button/chip & font sizes)
+            // Kind & Pin toggle chips
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -144,6 +143,8 @@ fun QuickAddBottomSheet(
                 FilterChip(
                     selected = state.selectedKind == ItemKind.REMINDER,
                     onClick = { viewModel.onKindSelected(ItemKind.REMINDER) },
+                    colors = DiemleafButtonStyles.tagFilterChipColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(if (state.selectedKind == ItemKind.REMINDER) 2.dp else 1.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
                     label = { Text("Reminder") },
                     leadingIcon = {
@@ -153,6 +154,8 @@ fun QuickAddBottomSheet(
                 FilterChip(
                     selected = state.selectedKind == ItemKind.EVENT,
                     onClick = { viewModel.onKindSelected(ItemKind.EVENT) },
+                    colors = DiemleafButtonStyles.tagFilterChipColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(if (state.selectedKind == ItemKind.EVENT) 2.dp else 1.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
                     label = { Text("Calendar Event") },
                     leadingIcon = {
@@ -162,6 +165,8 @@ fun QuickAddBottomSheet(
                 FilterChip(
                     selected = state.isPinned,
                     onClick = viewModel::onTogglePinned,
+                    colors = DiemleafButtonStyles.tagFilterChipColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(if (state.isPinned) 2.dp else 1.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
                     label = { Text("Pin") },
                     leadingIcon = {
@@ -173,10 +178,12 @@ fun QuickAddBottomSheet(
                 )
             }
 
-            // Notification / Alert selector (all 4 modes supported for Calendar Events & Reminders)
+            // Notification / Alert selector
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
                     onClick = { alertMenuExpanded = true },
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),
@@ -225,6 +232,7 @@ fun QuickAddBottomSheet(
 
                         AssistChip(
                             onClick = {},
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text("$formatted$durationSuffix") },
                             leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
                         )
@@ -233,6 +241,7 @@ fun QuickAddBottomSheet(
                     draft.rrule?.let { rule ->
                         AssistChip(
                             onClick = {},
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text("Repeat: ${formatRepeatChipLabel(rule)}") },
                             leadingIcon = { Icon(Icons.Outlined.Repeat, contentDescription = null) },
                         )
@@ -241,6 +250,7 @@ fun QuickAddBottomSheet(
                     if (draft.priority != Priority.NONE) {
                         AssistChip(
                             onClick = {},
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text("Priority: ${draft.priority.name}") },
                             leadingIcon = { Icon(Icons.Outlined.Flag, contentDescription = null) },
                         )
@@ -252,6 +262,7 @@ fun QuickAddBottomSheet(
                         }
                         AssistChip(
                             onClick = {},
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text(label) },
                             leadingIcon = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
                         )
@@ -259,25 +270,11 @@ fun QuickAddBottomSheet(
                 }
             }
 
-            // Save typed text (>= 1 character) without date/time under 'Unscheduled' (Unscheduled_Diemleaf/)
-            if (state.canSaveToUnscheduled) {
-                OutlinedButton(
-                    onClick = { viewModel.onSaveToUnscheduled(onSaved = onDismiss) },
-                    enabled = !state.isSaving,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Outlined.BookmarkBorder, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Save to Unscheduled")
-                }
-            }
-
-            Button(
+            OutlinedButton(
                 onClick = { viewModel.onSave(onSaved = onDismiss) },
-                enabled = !state.isSaving && !state.draft?.title.isNullOrBlank(),
-                colors = DiemleafButtonStyles.primaryFilledColors(),
+                enabled = !state.isSaving && state.input.trim().isNotEmpty(),
+                colors = DiemleafButtonStyles.outlinedActionColors(),
+                border = DiemleafButtonStyles.crispOutlineBorder(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),

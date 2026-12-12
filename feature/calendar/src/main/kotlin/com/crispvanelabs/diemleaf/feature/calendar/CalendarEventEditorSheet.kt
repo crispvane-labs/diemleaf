@@ -399,6 +399,8 @@ fun CalendarEventEditorSheet(
                 )
                 OutlinedButton(
                     onClick = viewModel::onAddTagFromInput,
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text("Add")
@@ -416,8 +418,15 @@ fun CalendarEventEditorSheet(
                         InputChip(
                             selected = isSelected,
                             onClick = { viewModel.onToggleTag(tag) },
+                            colors = DiemleafButtonStyles.tagInputChipColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(if (isSelected) 2.dp else 1.dp),
                             modifier = Modifier.heightIn(min = 40.dp),
-                            label = { Text("#$tag") },
+                            label = {
+                                Text(
+                                    text = "#$tag",
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
                         )
                     }
                 }
@@ -433,7 +442,7 @@ fun CalendarEventEditorSheet(
 
             HorizontalDivider()
 
-            // 9. Two-step fail-safe Delete button ("Delete" -> pop-up menu with "Confirm Deletion") + Save button
+            // 9. Two-step fail-safe Delete button ("Delete" -> pop-up menu with "Confirm Deletion") + Save button (identical crisp outline)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -442,9 +451,8 @@ fun CalendarEventEditorSheet(
                     OutlinedButton(
                         onClick = { showConfirmDeleteMenu = true },
                         enabled = !state.isBusy,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
+                        colors = DiemleafButtonStyles.outlinedDeleteColors(),
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp),
@@ -473,10 +481,11 @@ fun CalendarEventEditorSheet(
                     }
                 }
 
-                Button(
+                OutlinedButton(
                     onClick = { viewModel.onSave(onCompleted = onDismiss) },
                     enabled = !state.isBusy,
-                    colors = DiemleafButtonStyles.primaryFilledColors(),
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),

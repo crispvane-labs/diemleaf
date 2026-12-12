@@ -646,6 +646,8 @@ fun ReminderEditorSheet(
                 )
                 OutlinedButton(
                     onClick = viewModel::onAddTagFromInput,
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text("Add")
@@ -658,11 +660,19 @@ fun ReminderEditorSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     combinedTagPool.forEach { tag ->
+                        val isSelected = tag in state.tags
                         InputChip(
-                            selected = tag in state.tags,
+                            selected = isSelected,
                             onClick = { viewModel.onToggleTag(tag) },
+                            colors = DiemleafButtonStyles.tagInputChipColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(if (isSelected) 2.dp else 1.dp),
                             modifier = Modifier.heightIn(min = 40.dp),
-                            label = { Text("#$tag") },
+                            label = {
+                                Text(
+                                    text = "#$tag",
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
                         )
                     }
                 }
@@ -678,7 +688,7 @@ fun ReminderEditorSheet(
 
             HorizontalDivider()
 
-            // Near-instant Two-step fail-safe Delete button ("Delete" -> "Confirm Deletion") + Save
+            // Near-instant Two-step fail-safe Delete button ("Delete" -> "Confirm Deletion") + Save (identical crisp outline)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -687,9 +697,8 @@ fun ReminderEditorSheet(
                     OutlinedButton(
                         onClick = { showConfirmDeleteMenu = true },
                         enabled = !state.isBusy,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
+                        colors = DiemleafButtonStyles.outlinedDeleteColors(),
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp),
@@ -718,10 +727,11 @@ fun ReminderEditorSheet(
                     }
                 }
 
-                Button(
+                OutlinedButton(
                     onClick = { viewModel.onSave(onCompleted = onDismiss) },
                     enabled = !state.isBusy,
-                    colors = DiemleafButtonStyles.primaryFilledColors(),
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),

@@ -1,5 +1,6 @@
 package com.crispvanelabs.diemleaf.feature.reminders
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Card
@@ -26,6 +28,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
 
@@ -85,11 +89,42 @@ fun RemindersScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(ReminderFilter.entries, key = { it.name }) { filter ->
+                    val isSelected = filter == state.activeFilter
                     FilterChip(
-                        selected = filter == state.activeFilter,
+                        selected = isSelected,
                         onClick = { viewModel.onSelectFilter(filter) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = DiemleafButtonStyles.MacOsBlack,
+                            labelColor = Color.White,
+                            iconColor = Color.White,
+                            selectedContainerColor = DiemleafButtonStyles.MacOsBlack,
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White,
+                        ),
+                        border = BorderStroke(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = Color.White,
+                        ),
+                        leadingIcon = if (isSelected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         modifier = Modifier.heightIn(min = 48.dp),
-                        label = { Text(filter.label) },
+                        label = {
+                            Text(
+                                text = filter.label,
+                                color = Color.White,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        },
                     )
                 }
             }

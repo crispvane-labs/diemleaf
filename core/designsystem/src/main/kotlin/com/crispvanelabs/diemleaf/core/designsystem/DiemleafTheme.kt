@@ -1,90 +1,172 @@
 package com.crispvanelabs.diemleaf.core.designsystem
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * macOS-inspired Light & Dark colour schemes with pure Black (#000000) typography in Light Mode
- * and pure White (#FFFFFF) typography in Dark Mode (zero blue text font colour anywhere).
+ * and pure White (#FFFFFF) typography in Dark Mode.
  */
 private val MacOsLightColorScheme = lightColorScheme(
-    primary = Color(0xFF000000),              // Pure Black for OutlinedButton/TextButton/Focused labels
+    primary = Color(0xFF000000),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDCDCE2),     // Elevated macOS Light button/pill container
-    onPrimaryContainer = Color(0xFF000000),   // Pure Black text on primaryContainer
+    primaryContainer = Color(0xFFFFFFFF),
+    onPrimaryContainer = Color(0xFF000000),
     secondary = Color(0xFF000000),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE0E0E6),   // macOS Light Pill Selection
-    onSecondaryContainer = Color(0xFF000000), // Pure Black text
+    secondaryContainer = Color(0xFFE5E5EA),
+    onSecondaryContainer = Color(0xFF000000),
     tertiary = Color(0xFF000000),
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFE5E5EA),
     onTertiaryContainer = Color(0xFF000000),
-    background = Color(0xFFF5F5F7),           // macOS Light Window Background
-    onBackground = Color(0xFF000000),         // Pure Black text
+    background = Color(0xFFF5F5F7),
+    onBackground = Color(0xFF000000),
     surface = Color(0xFFF5F5F7),
-    onSurface = Color(0xFF000000),            // Pure Black text
+    onSurface = Color(0xFF000000),
     surfaceVariant = Color(0xFFEBEBF0),
-    onSurfaceVariant = Color(0xFF000000),     // Pure Black text
+    onSurfaceVariant = Color(0xFF000000),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFFFFF),  // Elevated macOS Light Card
-    surfaceContainer = Color(0xFFECECEF),     // macOS Light Chrome / Toolbar
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFECECEF),
     surfaceContainerHigh = Color(0xFFE2E2E8),
     surfaceContainerHighest = Color(0xFFD8D8DF),
-    outline = Color(0xFF5A5A60),
+    outline = Color(0xFF000000),
     outlineVariant = Color(0xFFC7C7CC),
-    error = Color(0xFFD70015),                // macOS Accessible Red
+    error = Color(0xFFD70015),
     onError = Color(0xFFFFFFFF),
 )
 
 private val MacOsDarkColorScheme = darkColorScheme(
-    primary = Color(0xFFFFFFFF),              // Pure White for OutlinedButton/TextButton/Focused labels
+    primary = Color(0xFFFFFFFF),
     onPrimary = Color(0xFF1C1C1E),
-    primaryContainer = Color(0xFF3A3A40),     // Elevated macOS Dark button/pill container
-    onPrimaryContainer = Color(0xFFFFFFFF),   // Pure White text on primaryContainer
+    primaryContainer = Color(0xFF3A3A40),
+    onPrimaryContainer = Color(0xFFFFFFFF),
     secondary = Color(0xFFFFFFFF),
     onSecondary = Color(0xFF1C1C1E),
-    secondaryContainer = Color(0xFF424248),   // macOS Dark Pill Selection
-    onSecondaryContainer = Color(0xFFFFFFFF), // Pure White text
+    secondaryContainer = Color(0xFF424248),
+    onSecondaryContainer = Color(0xFFFFFFFF),
     tertiary = Color(0xFFFFFFFF),
     onTertiary = Color(0xFF1C1C1E),
     tertiaryContainer = Color(0xFF3A3A3E),
     onTertiaryContainer = Color(0xFFFFFFFF),
-    background = Color(0xFF1C1C1E),           // macOS Dark Window Charcoal
-    onBackground = Color(0xFFFFFFFF),         // Pure White text
+    background = Color(0xFF1C1C1E),
+    onBackground = Color(0xFFFFFFFF),
     surface = Color(0xFF1C1C1E),
-    onSurface = Color(0xFFFFFFFF),            // Pure White text
+    onSurface = Color(0xFFFFFFFF),
     surfaceVariant = Color(0xFF2C2C2E),
-    onSurfaceVariant = Color(0xFFFFFFFF),     // Pure White text
+    onSurfaceVariant = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFF141416),
-    surfaceContainerLow = Color(0xFF2C2C2E),  // Elevated macOS Dark Card
-    surfaceContainer = Color(0xFF242426),     // macOS Dark Chrome / Toolbar
+    surfaceContainerLow = Color(0xFF2C2C2E),
+    surfaceContainer = Color(0xFF242426),
     surfaceContainerHigh = Color(0xFF36363A),
     surfaceContainerHighest = Color(0xFF44444A),
-    outline = Color(0xFF8E8E93),
+    outline = Color(0xFFFFFFFF),
     outlineVariant = Color(0xFF48484A),
-    error = Color(0xFFFF453A),                // macOS Dark System Red
+    error = Color(0xFFFF453A),
     onError = Color(0xFFFFFFFF),
 )
 
 object DiemleafButtonStyles {
+    val MacOsBlueLight = Color(0xFF007AFF)
+    val MacOsBlueDark = Color(0xFF0A84FF)
+    val MacOsBlack = Color(0xFF1C1C1E)
+
+    @Composable
+    fun isLightTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() > 0.5f
+
     /**
-     * Filled button colours ensuring pure Black (#000000) text on elevated light containers in Light Mode
-     * and pure White (#FFFFFF) text on elevated dark containers in Dark Mode.
+     * Crisp 1dp outline border: pure Black (#000000) in Light Mode, pure White (#FFFFFF) in Dark Mode.
+     * Shared across Save, Delete, Send to Quick Add, Time Travel, Cancel, Back, and Tags.
      */
     @Composable
-    fun primaryFilledColors(): ButtonColors = ButtonDefaults.buttonColors(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-    )
+    fun crispOutlineBorder(width: Dp = 1.dp): BorderStroke {
+        val strokeColor = if (isLightTheme()) Color.Black else Color.White
+        return BorderStroke(width, strokeColor)
+    }
+
+    /**
+     * Outlined / primary action button style (Save, Send to Quick Add, Time Travel, Cancel, Back):
+     * - Light Mode: White (#FFFFFF) background + Black (#000000) text (paired with Black outline)
+     * - Dark Mode: Dark surface background + White (#FFFFFF) text (paired with White outline)
+     */
+    @Composable
+    fun outlinedActionColors(): ButtonColors {
+        val light = isLightTheme()
+        return ButtonDefaults.outlinedButtonColors(
+            containerColor = if (light) Color.White else Color.Transparent,
+            contentColor = if (light) Color.Black else Color.White,
+            disabledContainerColor = if (light) Color(0xFFF2F2F7) else Color.Transparent,
+            disabledContentColor = (if (light) Color.Black else Color.White).copy(alpha = 0.4f),
+        )
+    }
+
+    /**
+     * Delete button style matching Save / Send to Quick Add background & outline:
+     * - Light Mode: White (#FFFFFF) background (paired with Black outline) + error red text
+     * - Dark Mode: Transparent dark background (paired with White outline) + error red text
+     */
+    @Composable
+    fun outlinedDeleteColors(): ButtonColors {
+        val light = isLightTheme()
+        return ButtonDefaults.outlinedButtonColors(
+            containerColor = if (light) Color.White else Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.error,
+        )
+    }
+
+    /**
+     * Tag chip colours (FilterChip & InputChip across Calendar, Integrated, Reminders):
+     * - Light Mode: White (#FFFFFF) background + Black (#000000) text
+     * - Dark Mode: Dark surface background + White (#FFFFFF) text
+     */
+    @Composable
+    fun tagFilterChipColors(): SelectableChipColors {
+        val light = isLightTheme()
+        val bg = if (light) Color.White else MaterialTheme.colorScheme.surfaceContainerLow
+        val fg = if (light) Color.Black else Color.White
+        return FilterChipDefaults.filterChipColors(
+            containerColor = bg,
+            labelColor = fg,
+            iconColor = fg,
+            selectedContainerColor = bg,
+            selectedLabelColor = fg,
+            selectedLeadingIconColor = fg,
+        )
+    }
+
+    @Composable
+    fun tagInputChipColors(): SelectableChipColors {
+        val light = isLightTheme()
+        val bg = if (light) Color.White else MaterialTheme.colorScheme.surfaceContainerLow
+        val fg = if (light) Color.Black else Color.White
+        return InputChipDefaults.inputChipColors(
+            containerColor = bg,
+            labelColor = fg,
+            leadingIconColor = fg,
+            trailingIconColor = fg,
+            selectedContainerColor = bg,
+            selectedLabelColor = fg,
+            selectedLeadingIconColor = fg,
+            selectedTrailingIconColor = fg,
+        )
+    }
+
+    @Composable
+    fun primaryFilledColors(): ButtonColors = outlinedActionColors()
 }
 
 @Composable

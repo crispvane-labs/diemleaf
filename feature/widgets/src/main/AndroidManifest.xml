@@ -2,10 +2,88 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <receiver
+            android:name=".DiemleafQuickAddWidgetReceiver"
+            android:exported="true"
+            android:icon="@drawable/ic_diemleaf_widget_icon"
+            android:label="@string/widget_quick_add_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diemleaf_quick_add_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".DiemleafCalendarWidgetReceiver"
+            android:exported="true"
+            android:icon="@drawable/ic_diemleaf_widget_icon"
+            android:label="@string/widget_calendar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diemleaf_calendar_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".DiemleafRemindersWidgetReceiver"
+            android:exported="true"
+            android:icon="@drawable/ic_diemleaf_widget_icon"
+            android:label="@string/widget_reminders_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diemleaf_reminders_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".DiemleafIntegratedWidgetReceiver"
+            android:exported="true"
+            android:icon="@drawable/ic_diemleaf_widget_icon"
+            android:label="@string/widget_integrated_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diemleaf_integrated_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".DiemleafUnscheduledWidgetReceiver"
+            android:exported="true"
+            android:icon="@drawable/ic_diemleaf_widget_icon"
+            android:label="@string/widget_unscheduled_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diemleaf_unscheduled_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".DiemleafPinnedWidgetReceiver"
+            android:exported="true"
+            android:icon="@drawable/ic_diemleaf_widget_icon"
+            android:label="@string/widget_pinned_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diemleaf_pinned_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".DiemleafTodayWidgetReceiver"
             android:exported="true"
             android:icon="@drawable/ic_diemleaf_widget_icon"
-            android:label="@string/widget_today_description">
+            android:label="@string/widget_today_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -403,7 +403,7 @@ fun CalendarScreen(
                 }
             },
             confirmButton = {
-                Button(
+                OutlinedButton(
                     onClick = {
                         if (viewModel.onJumpToMonthInput(monthJumpText)) {
                             showMonthJumpDialog = false
@@ -411,7 +411,8 @@ fun CalendarScreen(
                             monthJumpError = "Enter a month name (e.g. March), English word (three), or number (1–12)."
                         }
                     },
-                    colors = DiemleafButtonStyles.primaryFilledColors(),
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
@@ -421,6 +422,8 @@ fun CalendarScreen(
             dismissButton = {
                 OutlinedButton(
                     onClick = { showMonthJumpDialog = false },
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
@@ -461,7 +464,7 @@ fun CalendarScreen(
                 }
             },
             confirmButton = {
-                Button(
+                OutlinedButton(
                     onClick = {
                         if (viewModel.onJumpToYearInput(yearJumpText)) {
                             showYearJumpDialog = false
@@ -469,7 +472,8 @@ fun CalendarScreen(
                             yearJumpError = "Enter a valid year between 1970 and 2200 in words or digits."
                         }
                     },
-                    colors = DiemleafButtonStyles.primaryFilledColors(),
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
@@ -479,6 +483,8 @@ fun CalendarScreen(
             dismissButton = {
                 OutlinedButton(
                     onClick = { showYearJumpDialog = false },
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {

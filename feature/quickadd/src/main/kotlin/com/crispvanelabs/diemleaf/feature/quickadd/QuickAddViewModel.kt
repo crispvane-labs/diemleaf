@@ -48,13 +48,7 @@ data class QuickAddUiState(
     val isPinned: Boolean = false,
     val alertOption: QuickAddAlertOption = QuickAddAlertOption.SILENT_POPUP,
     val isSaving: Boolean = false,
-) {
-    /**
-     * True whenever the user has typed 1 character or more and did not type a date or time.
-     */
-    val canSaveToUnscheduled: Boolean
-        get() = input.isNotEmpty() && (draft?.hasExplicitDateOrTime != true)
-}
+)
 
 @HiltViewModel
 class QuickAddViewModel @Inject constructor(
@@ -111,38 +105,36 @@ class QuickAddViewModel @Inject constructor(
         _uiState.update { it.copy(alertOption = option) }
     }
 
-    fun onSaveToUnscheduled(onSaved: () -> Unit) {
-        val state = _uiState.value
-        if (state.isSaving || !state.canSaveToUnscheduled) return
-        val rawText = state.input.trim().ifEmpty { state.input }
-        if (rawText.isEmpty()) return
-
-        _uiState.update { it.copy(isSaving = true) }
-        viewModelScope.launch {
-            try {
-                state.sourceUnscheduledNoteId?.let { oldId ->
-                    vaultSyncEngine.deleteUnscheduledNoteFast(oldId)
-                }
-                val created = unscheduledNotesRepository.addNote(rawText)
-                if (created != null) {
-                    vaultSyncEngine.pushUnscheduledNoteAsync(created)
-                }
-                _uiState.value = QuickAddUiState()
-                onSaved()
-            } finally {
-                _uiState.update { it.copy(isSaving = false) }
-            }
-        }
-    }
-
+    /**
+     * Unified 'Save to Diemleaf' handler:
+     * - If the user did NOT enter any date or time (`!draft.hasExplicitDateOrTime`),
+     *   sends the entered text directly to the 'Unscheduled' tab (`Unscheduled_Diemleaf/`).
+     * - If the user entered a date or time, saves as a scheduled Calendar Event or Reminder.
+     */
     fun onSave(onSaved: () -> Unit) {
         val state = _uiState.value
-        val draft = state.draft ?: return
-        if (state.isSaving || draft.title.isBlank()) return
+        val trimmedInput = state.input.trim()
+        if (state.isSaving || trimmedInput.isEmpty()) return
 
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
+                val draft = state.draft?.takeIf { it.rawInput == trimmedInput }
+                    ?: parser.parse(trimmedInput, ZonedDateTime.now())
+
+                if (!draft.hasExplicitDateOrTime) {
+                    state.sourceUnscheduledNoteId?.let { oldId ->
+                        vaultSyncEngine.deleteUnscheduledNoteFast(oldId)
+                    }
+                    val created = unscheduledNotesRepository.addNote(trimmedInput)
+                    if (created != null) {
+                        vaultSyncEngine.pushUnscheduledNoteAsync(created)
+                    }
+                    _uiState.value = QuickAddUiState()
+                    onSaved()
+                    return@launch
+                }
+
                 collectionDao.insertDefaultsIfAbsent(DEFAULT_COLLECTIONS)
                 val nowMs = Instant.now().toEpochMilli()
                 val itemId = UUID.randomUUID().toString()
@@ -152,7 +144,6 @@ class QuickAddViewModel @Inject constructor(
                     DEFAULT_INBOX_ID
                 }
 
-                // If user explicitly chose Calendar Event without typing a date/time, default to current hour
                 val effectiveStart = draft.startInstant ?: if (state.selectedKind == ItemKind.EVENT) {
                     Instant.now()
                 } else {
@@ -198,7 +189,6 @@ class QuickAddViewModel @Inject constructor(
                     alerts = item.toAlertEntities(),
                 )
 
-                // If this item came from Unscheduled, remove the source unscheduled draft & file cleanly
                 state.sourceUnscheduledNoteId?.let { sourceId ->
                     vaultSyncEngine.deleteUnscheduledNoteFast(sourceId)
                 }

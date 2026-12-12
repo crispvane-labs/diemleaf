@@ -115,7 +115,7 @@ fun UnscheduledListScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "Type any text in Quick Add without a date or time and tap \"Save to Unscheduled\" to keep ideas ready for later.",
+                            text = "Type any text in Quick Add without a date or time and tap \"Save to Diemleaf\" to keep ideas ready for later.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -148,9 +148,10 @@ fun UnscheduledListScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Button(
+                            OutlinedButton(
                                 onClick = { onSendToQuickAdd(note.id, note.text) },
-                                colors = DiemleafButtonStyles.primaryFilledColors(),
+                                colors = DiemleafButtonStyles.outlinedActionColors(),
+                                border = DiemleafButtonStyles.crispOutlineBorder(),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp),
@@ -163,9 +164,8 @@ fun UnscheduledListScreen(
                             Box {
                                 OutlinedButton(
                                     onClick = { showConfirmDeleteMenu = true },
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error,
-                                    ),
+                                    colors = DiemleafButtonStyles.outlinedDeleteColors(),
+                                    border = DiemleafButtonStyles.crispOutlineBorder(),
                                     modifier = Modifier.heightIn(min = 48.dp),
                                 ) {
                                     Icon(Icons.Outlined.DeleteOutline, contentDescription = null)

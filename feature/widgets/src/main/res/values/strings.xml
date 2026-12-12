@@ -1,3 +1,22 @@
 <resources>
-    <string name="widget_today_description">Unified Today events and reminders from Diemleaf</string>
+    <string name="widget_today_label">Today View</string>
+    <string name="widget_today_description">Today\'s scheduled events and reminders in Diemleaf</string>
+
+    <string name="widget_quick_add_label">Quick Add</string>
+    <string name="widget_quick_add_description">One-tap Quick Add for events, reminders, and unscheduled notes</string>
+
+    <string name="widget_calendar_label">Calendar View</string>
+    <string name="widget_calendar_description">Upcoming Calendar events in Diemleaf</string>
+
+    <string name="widget_reminders_label">Reminders View</string>
+    <string name="widget_reminders_description">Active Reminders list in Diemleaf</string>
+
+    <string name="widget_integrated_label">Integrated View</string>
+    <string name="widget_integrated_description">Unified scheduled Calendar events and Reminders</string>
+
+    <string name="widget_unscheduled_label">Unscheduled View</string>
+    <string name="widget_unscheduled_description">Saved Unscheduled Quick-Add notes ready to schedule</string>
+
+    <string name="widget_pinned_label">Pinned View</string>
+    <string name="widget_pinned_description">Starred and pinned Calendar events and Reminders</string>
 </resources>

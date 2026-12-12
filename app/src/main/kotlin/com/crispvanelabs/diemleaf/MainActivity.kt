@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,20 +45,22 @@ import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -78,6 +82,7 @@ import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmFiredReceiver
@@ -94,10 +99,14 @@ import com.crispvanelabs.diemleaf.feature.quickadd.UnscheduledListScreen
 import com.crispvanelabs.diemleaf.feature.reminders.ReminderEditorSheet
 import com.crispvanelabs.diemleaf.feature.reminders.RemindersScreen
 import com.crispvanelabs.diemleaf.feature.settings.SettingsScreen
+import com.crispvanelabs.diemleaf.feature.widgets.DiemleafWidgetDestinations
+import com.crispvanelabs.diemleaf.feature.widgets.DiemleafWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -111,6 +120,11 @@ class MainShellViewModel @Inject constructor(
     val availableTags: StateFlow<List<String>> = scheduleItemDao.observeAllTagNames()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
+
+data class PendingWidgetNavigation(
+    val destination: String,
+    val token: Long,
+)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -127,12 +141,15 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var immediateAlarmCoordinator: ImmediateAlarmCoordinator
 
+    private val pendingWidgetNav = MutableStateFlow<PendingWidgetNavigation?>(null)
+
     override fun onStart() {
         super.onStart()
         systemClockMonitor.refreshNow()
         vaultSyncEngine.startLiveSync()
         lifecycleScope.launch {
             immediateAlarmCoordinator.rescheduleAllNow()
+            DiemleafWidgetUpdater.refreshAll(applicationContext)
         }
     }
 
@@ -142,14 +159,30 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        lifecycleScope.launch {
+            DiemleafWidgetUpdater.refreshAll(applicationContext)
+        }
         vaultSyncEngine.stopLiveSync()
         super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         if (intent.getBooleanExtra(AlarmFiredReceiver.EXTRA_STOP_ACTIVE_ALARM, false)) {
             AudibleAlarmPlayer.stop()
+        }
+        extractWidgetNavigation(intent)
+    }
+
+    private fun extractWidgetNavigation(intent: Intent?) {
+        val dest = intent?.getStringExtra(DiemleafWidgetDestinations.EXTRA_WIDGET_DESTINATION)
+        if (!dest.isNullOrBlank()) {
+            pendingWidgetNav.value = PendingWidgetNavigation(
+                destination = dest,
+                token = System.nanoTime(),
+            )
+            intent.removeExtra(DiemleafWidgetDestinations.EXTRA_WIDGET_DESTINATION)
         }
     }
 
@@ -180,12 +213,16 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(AlarmFiredReceiver.EXTRA_STOP_ACTIVE_ALARM, false) == true) {
             AudibleAlarmPlayer.stop()
         }
+        if (savedInstanceState == null) {
+            extractWidgetNavigation(intent)
+        }
         enableEdgeToEdge()
         setContent {
             val themeMode by themePreferences.themeMode.collectAsStateWithLifecycle(
                 initialValue = ThemeMode.SYSTEM,
             )
             val isAlarmPlaying by AudibleAlarmPlayer.isPlayingFlow.collectAsStateWithLifecycle()
+            val widgetNav by pendingWidgetNav.asStateFlow().collectAsStateWithLifecycle()
 
             LaunchedEffect(isAlarmPlaying) {
                 volumeControlStream = if (isAlarmPlaying) {
@@ -215,7 +252,10 @@ class MainActivity : ComponentActivity() {
 
             DiemleafTheme(darkTheme = isDark) {
                 DiemleafAppShell(
+                    isDark = isDark,
                     isAlarmPlaying = isAlarmPlaying,
+                    pendingWidgetNavigation = widgetNav,
+                    onConsumeWidgetNavigation = { pendingWidgetNav.value = null },
                     onRescheduleAlarms = {
                         lifecycleScope.launch { immediateAlarmCoordinator.rescheduleAllNow() }
                     },
@@ -245,11 +285,15 @@ private enum class TopOverlayView {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DiemleafAppShell(
+    isDark: Boolean,
     isAlarmPlaying: Boolean,
+    pendingWidgetNavigation: PendingWidgetNavigation?,
+    onConsumeWidgetNavigation: () -> Unit,
     onRescheduleAlarms: () -> Unit,
     shellViewModel: MainShellViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val availableTags by shellViewModel.availableTags.collectAsStateWithLifecycle()
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -282,177 +326,226 @@ private fun DiemleafAppShell(
     var showTagsDialog by rememberSaveable { mutableStateOf(false) }
     var selectedTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            PrimaryTab.entries.forEach { tab ->
-                val isSelected = activeOverlay == TopOverlayView.NONE && tab == activeTab
-                item(
-                    icon = {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = stringResource(tab.labelRes),
-                        )
+    LaunchedEffect(pendingWidgetNavigation?.token) {
+        val nav = pendingWidgetNavigation ?: return@LaunchedEffect
+        when (nav.destination) {
+            DiemleafWidgetDestinations.QUICK_ADD -> {
+                quickAddInitialText = ""
+                quickAddSourceNoteId = null
+                showQuickAdd = true
+            }
+            DiemleafWidgetDestinations.CALENDAR -> {
+                activeTab = PrimaryTab.CALENDAR
+                activeOverlay = TopOverlayView.NONE
+                showQuickAdd = false
+            }
+            DiemleafWidgetDestinations.REMINDERS -> {
+                activeTab = PrimaryTab.REMINDERS
+                activeOverlay = TopOverlayView.NONE
+                showQuickAdd = false
+            }
+            DiemleafWidgetDestinations.INTEGRATED -> {
+                activeTab = PrimaryTab.INTEGRATED
+                activeOverlay = TopOverlayView.NONE
+                showQuickAdd = false
+            }
+            DiemleafWidgetDestinations.UNSCHEDULED -> {
+                activeOverlay = TopOverlayView.UNSCHEDULED
+                showQuickAdd = false
+            }
+            DiemleafWidgetDestinations.PINNED -> {
+                activeOverlay = TopOverlayView.PINNED
+                showQuickAdd = false
+            }
+            DiemleafWidgetDestinations.TODAY -> {
+                activeOverlay = TopOverlayView.TODAY
+                showQuickAdd = false
+            }
+        }
+        onConsumeWidgetNavigation()
+    }
+
+    val quickAddBlue = if (isDark) {
+        DiemleafButtonStyles.MacOsBlueDark
+    } else {
+        DiemleafButtonStyles.MacOsBlueLight
+    }
+
+    Scaffold(
+        topBar = {
+            Column {
+                // Row 1 (Top Row): Today • Pinned ★ • Tags • Unscheduled • Settings (evenly spaced)
+                DiemleafTopRow(
+                    isTodaySelected = activeOverlay == TopOverlayView.TODAY,
+                    isPinnedSelected = activeOverlay == TopOverlayView.PINNED,
+                    isTagsActive = showTagsDialog || selectedTagFilter != null,
+                    isUnscheduledSelected = activeOverlay == TopOverlayView.UNSCHEDULED,
+                    isSettingsSelected = activeOverlay == TopOverlayView.SETTINGS,
+                    onTodayClick = {
+                        if (activeTab == PrimaryTab.CALENDAR && activeOverlay == TopOverlayView.NONE) {
+                            calendarTodayJumpSignal++
+                        } else if (activeTab == PrimaryTab.CALENDAR) {
+                            activeOverlay = TopOverlayView.NONE
+                            calendarTodayJumpSignal++
+                        } else {
+                            activeOverlay = if (activeOverlay == TopOverlayView.TODAY) {
+                                TopOverlayView.NONE
+                            } else {
+                                TopOverlayView.TODAY
+                            }
+                        }
                     },
-                    label = { Text(stringResource(tab.labelRes)) },
-                    selected = isSelected,
-                    onClick = {
+                    onPinnedClick = {
+                        activeOverlay = if (activeOverlay == TopOverlayView.PINNED) {
+                            TopOverlayView.NONE
+                        } else {
+                            TopOverlayView.PINNED
+                        }
+                    },
+                    onTagsClick = {
+                        activeOverlay = TopOverlayView.NONE
+                        showTagsDialog = true
+                    },
+                    onUnscheduledClick = {
+                        activeOverlay = if (activeOverlay == TopOverlayView.UNSCHEDULED) {
+                            TopOverlayView.NONE
+                        } else {
+                            TopOverlayView.UNSCHEDULED
+                        }
+                    },
+                    onSettingsClick = {
+                        activeOverlay = if (activeOverlay == TopOverlayView.SETTINGS) {
+                            TopOverlayView.NONE
+                        } else {
+                            TopOverlayView.SETTINGS
+                        }
+                    },
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Row 2 (Second Row below Top Row): Calendar • Reminders • Integrated (evenly spaced)
+                DiemleafSecondTabRow(
+                    activeTab = activeTab,
+                    isTabRowFocused = activeOverlay == TopOverlayView.NONE,
+                    onSelectTab = { tab ->
                         activeTab = tab
                         activeOverlay = TopOverlayView.NONE
                     },
                 )
-            }
-        }
-    ) {
-        Scaffold(
-            topBar = {
-                Column {
-                    DiemleafTopRow(
-                        isTodaySelected = activeOverlay == TopOverlayView.TODAY,
-                        isPinnedSelected = activeOverlay == TopOverlayView.PINNED,
-                        isTagsActive = showTagsDialog || selectedTagFilter != null,
-                        isUnscheduledSelected = activeOverlay == TopOverlayView.UNSCHEDULED,
-                        isSettingsSelected = activeOverlay == TopOverlayView.SETTINGS,
-                        onTodayClick = {
-                            if (activeTab == PrimaryTab.CALENDAR && activeOverlay == TopOverlayView.NONE) {
-                                calendarTodayJumpSignal++
-                            } else if (activeTab == PrimaryTab.CALENDAR) {
-                                activeOverlay = TopOverlayView.NONE
-                                calendarTodayJumpSignal++
-                            } else {
-                                activeOverlay = if (activeOverlay == TopOverlayView.TODAY) {
-                                    TopOverlayView.NONE
-                                } else {
-                                    TopOverlayView.TODAY
-                                }
-                            }
-                        },
-                        onPinnedClick = {
-                            activeOverlay = if (activeOverlay == TopOverlayView.PINNED) {
-                                TopOverlayView.NONE
-                            } else {
-                                TopOverlayView.PINNED
-                            }
-                        },
-                        onTagsClick = {
-                            activeOverlay = TopOverlayView.NONE
-                            showTagsDialog = true
-                        },
-                        onUnscheduledClick = {
-                            activeOverlay = if (activeOverlay == TopOverlayView.UNSCHEDULED) {
-                                TopOverlayView.NONE
-                            } else {
-                                TopOverlayView.UNSCHEDULED
-                            }
-                        },
-                        onSettingsClick = {
-                            activeOverlay = if (activeOverlay == TopOverlayView.SETTINGS) {
-                                TopOverlayView.NONE
-                            } else {
-                                TopOverlayView.SETTINGS
-                            }
-                        },
-                    )
 
-                    if (isAlarmPlaying) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.fillMaxWidth(),
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                if (isAlarmPlaying) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.NotificationsActive,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    )
-                                    Text(
-                                        text = "Alarm ringing (volume buttons adjust sound)",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                    )
-                                }
-                                Button(
-                                    onClick = { AudibleAlarmPlayer.stop() },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError,
-                                    ),
-                                ) {
-                                    Text("Stop Alarm")
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Text(
+                                    text = "Alarm ringing (volume buttons adjust sound)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            }
+                            Button(
+                                onClick = { AudibleAlarmPlayer.stop() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError,
+                                ),
+                            ) {
+                                Text("Stop Alarm")
                             }
                         }
                     }
                 }
-            },
-            floatingActionButton = {
-                if (activeOverlay != TopOverlayView.SETTINGS) {
-                    FloatingActionButton(
-                        onClick = {
-                            quickAddInitialText = ""
-                            quickAddSourceNoteId = null
-                            showQuickAdd = true
-                        },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
+            }
+        },
+        floatingActionButtonPosition = FabPosition.Center,
+        floatingActionButton = {
+            if (activeOverlay != TopOverlayView.SETTINGS) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        quickAddInitialText = ""
+                        quickAddSourceNoteId = null
+                        showQuickAdd = true
+                    },
+                    containerColor = quickAddBlue,
+                    contentColor = Color.White,
+                    modifier = Modifier.navigationBarsPadding(),
+                    icon = {
                         Icon(
                             imageVector = Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.action_quick_add),
+                            contentDescription = null,
+                            tint = Color.White,
                         )
-                    }
-                }
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.action_quick_add),
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                )
             }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                when (activeOverlay) {
-                    TopOverlayView.PINNED -> PinnedListScreen(
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            when (activeOverlay) {
+                TopOverlayView.PINNED -> PinnedListScreen(
+                    onOpenCalendarEvent = { editingCalendarEventId = it },
+                    onOpenReminder = { editingReminderId = it },
+                )
+                TopOverlayView.TODAY -> AgendaScreen(
+                    onOpenCalendarEvent = { editingCalendarEventId = it },
+                    onOpenReminder = { editingReminderId = it },
+                )
+                TopOverlayView.UNSCHEDULED -> UnscheduledListScreen(
+                    onSendToQuickAdd = { noteId, text ->
+                        quickAddSourceNoteId = noteId
+                        quickAddInitialText = text
+                        showQuickAdd = true
+                    },
+                )
+                TopOverlayView.SETTINGS -> SettingsScreen()
+                TopOverlayView.NONE -> when (activeTab) {
+                    PrimaryTab.CALENDAR -> CalendarScreen(
                         onOpenCalendarEvent = { editingCalendarEventId = it },
                         onOpenReminder = { editingReminderId = it },
+                        todayJumpSignal = calendarTodayJumpSignal,
+                        selectedTagFilter = selectedTagFilter,
                     )
-                    TopOverlayView.TODAY -> AgendaScreen(
+                    PrimaryTab.REMINDERS -> RemindersScreen(
+                        onOpenReminder = { editingReminderId = it },
+                        onOpenCalendarEvent = { editingCalendarEventId = it },
+                        selectedTagFilter = selectedTagFilter,
+                    )
+                    PrimaryTab.INTEGRATED -> IntegratedListScreen(
                         onOpenCalendarEvent = { editingCalendarEventId = it },
                         onOpenReminder = { editingReminderId = it },
+                        selectedTagFilter = selectedTagFilter,
                     )
-                    TopOverlayView.UNSCHEDULED -> UnscheduledListScreen(
-                        onSendToQuickAdd = { noteId, text ->
-                            quickAddSourceNoteId = noteId
-                            quickAddInitialText = text
-                            showQuickAdd = true
-                        },
-                    )
-                    TopOverlayView.SETTINGS -> SettingsScreen()
-                    TopOverlayView.NONE -> when (activeTab) {
-                        PrimaryTab.CALENDAR -> CalendarScreen(
-                            onOpenCalendarEvent = { editingCalendarEventId = it },
-                            onOpenReminder = { editingReminderId = it },
-                            todayJumpSignal = calendarTodayJumpSignal,
-                            selectedTagFilter = selectedTagFilter,
-                        )
-                        PrimaryTab.REMINDERS -> RemindersScreen(
-                            onOpenReminder = { editingReminderId = it },
-                            onOpenCalendarEvent = { editingCalendarEventId = it },
-                            selectedTagFilter = selectedTagFilter,
-                        )
-                        PrimaryTab.INTEGRATED -> IntegratedListScreen(
-                            onOpenCalendarEvent = { editingCalendarEventId = it },
-                            onOpenReminder = { editingReminderId = it },
-                            selectedTagFilter = selectedTagFilter,
-                        )
-                    }
                 }
             }
         }
@@ -474,24 +567,40 @@ private fun DiemleafAppShell(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        val allSelected = selectedTagFilter == null
                         FilterChip(
-                            selected = selectedTagFilter == null,
+                            selected = allSelected,
                             onClick = {
                                 selectedTagFilter = null
                                 showTagsDialog = false
                             },
+                            colors = DiemleafButtonStyles.tagFilterChipColors(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(if (allSelected) 2.dp else 1.dp),
                             modifier = Modifier.heightIn(min = 44.dp),
-                            label = { Text("All tags") },
+                            label = {
+                                Text(
+                                    text = "All tags",
+                                    fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
                         )
                         availableTags.forEach { tag ->
+                            val isSelected = selectedTagFilter == tag
                             FilterChip(
-                                selected = selectedTagFilter == tag,
+                                selected = isSelected,
                                 onClick = {
-                                    selectedTagFilter = if (selectedTagFilter == tag) null else tag
+                                    selectedTagFilter = if (isSelected) null else tag
                                     showTagsDialog = false
                                 },
+                                colors = DiemleafButtonStyles.tagFilterChipColors(),
+                                border = DiemleafButtonStyles.crispOutlineBorder(if (isSelected) 2.dp else 1.dp),
                                 modifier = Modifier.heightIn(min = 44.dp),
-                                label = { Text("#$tag") },
+                                label = {
+                                    Text(
+                                        text = "#$tag",
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
                             )
                         }
                     }
@@ -500,6 +609,8 @@ private fun DiemleafAppShell(
             confirmButton = {
                 OutlinedButton(
                     onClick = { showTagsDialog = false },
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
@@ -518,11 +629,13 @@ private fun DiemleafAppShell(
                 quickAddInitialText = ""
                 quickAddSourceNoteId = null
                 activeOverlay = TopOverlayView.NONE
+                coroutineScope.launch { DiemleafWidgetUpdater.refreshAll(context) }
             },
             onDismiss = {
                 showQuickAdd = false
                 quickAddInitialText = ""
                 quickAddSourceNoteId = null
+                coroutineScope.launch { DiemleafWidgetUpdater.refreshAll(context) }
             },
         )
     }
@@ -530,21 +643,27 @@ private fun DiemleafAppShell(
     editingCalendarEventId?.let { eventId ->
         CalendarEventEditorSheet(
             eventId = eventId,
-            onDismiss = { editingCalendarEventId = null },
+            onDismiss = {
+                editingCalendarEventId = null
+                coroutineScope.launch { DiemleafWidgetUpdater.refreshAll(context) }
+            },
         )
     }
 
     editingReminderId?.let { reminderId ->
         ReminderEditorSheet(
             reminderId = reminderId,
-            onDismiss = { editingReminderId = null },
+            onDismiss = {
+                editingReminderId = null
+                coroutineScope.launch { DiemleafWidgetUpdater.refreshAll(context) }
+            },
         )
     }
 }
 
 /**
- * Top action row (80dp content height) — evenly spaced across all 3 tabs (Calendar, Reminders, Integrated):
- * [Today] (leftmost corner) • [Pinned ★] • [Tags] (next to Pinned) • [Unscheduled] • [Settings]
+ * Row 1 — Top action row (80dp content height), evenly spaced:
+ * [Today] • [Pinned ★] • [Tags] • [Unscheduled] • [Settings]
  */
 @Composable
 private fun DiemleafTopRow(
@@ -613,6 +732,43 @@ private fun DiemleafTopRow(
     }
 }
 
+/**
+ * Row 2 — Second row directly below Top Row (72dp content height), evenly spaced:
+ * [Calendar] • [Reminders] • [Integrated]
+ */
+@Composable
+private fun DiemleafSecondTabRow(
+    activeTab: PrimaryTab,
+    isTabRowFocused: Boolean,
+    onSelectTab: (PrimaryTab) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PrimaryTab.entries.forEach { tab ->
+                val isSelected = isTabRowFocused && tab == activeTab
+                TopRowActionButton(
+                    label = stringResource(tab.labelRes),
+                    icon = tab.icon,
+                    selected = isSelected,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelectTab(tab) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun TopRowActionButton(
     label: String,
@@ -654,6 +810,7 @@ private fun TopRowActionButton(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
