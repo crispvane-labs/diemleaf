@@ -5,23 +5,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AssistChip
@@ -54,38 +48,52 @@ import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 private val FILTER_STAR_YELLOW = Color(0xFFFFC107)
 
 /**
- * Shared [Filter] • [Search] • [Sort] action bar rendered inside each of the
- * Calendar, Reminders, and Integrated tabs (and active Filter sub-views):
- * - Filter button nests: Today, Pinned, Tags, Unscheduled (+ Clear Filter)
- * - Search button toggles the offline Tockslip + Sheafmark Boolean & Master Search panel
- * - Sort button opens Alphabetical (A->Z / Z->A) and Recency (Oldest->Newest / Newest->Oldest)
+ * Strictly exclusive toolbar selection state:
+ * At most ONE button ([FILTER], [SEARCH], [SORT], or [SETTINGS]) can ever be selected,
+ * ticked (`✓ `), and color-inverted at any one time.
+ */
+enum class ActiveToolbarButton {
+    NONE,
+    FILTER,
+    SEARCH,
+    SORT,
+    SETTINGS,
+}
+
+/**
+ * Shared 4-button action bar rendered inside each of the Calendar, Reminders, and Integrated tabs:
+ * [Filter] • [Search] • [Sort] • [Settings] (Settings positioned directly to the right of Sort,
+ * using identical formatting and strict single-button selection/inversion).
  */
 @Composable
 fun DiemleafTabToolbar(
+    activeButton: ActiveToolbarButton,
     isTodayActive: Boolean,
     isPinnedActive: Boolean,
     activeTagFilter: String?,
     isUnscheduledActive: Boolean,
-    isSearchExpanded: Boolean,
+    isTagsPaneActive: Boolean,
     searchQuery: String,
     sortOption: DiemleafSortOption,
-    defaultSortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
+    onSelectActiveButton: (ActiveToolbarButton) -> Unit,
     onTodayClick: () -> Unit,
     onPinnedClick: () -> Unit,
     onTagsClick: () -> Unit,
     onUnscheduledClick: () -> Unit,
     onClearFilter: () -> Unit,
-    onToggleSearchExpanded: () -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onSortOptionSelected: (DiemleafSortOption) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
-    val anyFilterActive = isTodayActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive
-    val searchActive = isSearchExpanded || searchQuery.isNotBlank()
-    val sortActive = sortMenuExpanded || sortOption != defaultSortOption
+    val anySubFilterActive = isTodayActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive || isTagsPaneActive
+    val isFilterSelected = activeButton == ActiveToolbarButton.FILTER
+    val isSearchSelected = activeButton == ActiveToolbarButton.SEARCH
+    val isSortSelected = activeButton == ActiveToolbarButton.SORT
+    val isSettingsSelected = activeButton == ActiveToolbarButton.SETTINGS
 
     val parsedSearch = remember(searchQuery) {
         if (searchQuery.isBlank()) null else DiemleafMasterSearchEngine.parse(searchQuery)
@@ -98,43 +106,34 @@ fun DiemleafTabToolbar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 1. Filter button (nests Today, Pinned, Tags, Unscheduled)
+                // 1. Filter button
                 Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(
-                        onClick = { filterMenuExpanded = true },
-                        colors = DiemleafButtonStyles.outlinedActionColors(),
-                        border = DiemleafButtonStyles.crispOutlineBorder(if (anyFilterActive) 2.dp else 1.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 44.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterList,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (anyFilterActive) "✓ Filter" else "Filter",
-                            fontWeight = if (anyFilterActive) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    ToolbarSelectableButton(
+                        label = "Filter",
+                        selected = isFilterSelected,
+                        onClick = {
+                            sortMenuExpanded = false
+                            onSelectActiveButton(ActiveToolbarButton.FILTER)
+                            filterMenuExpanded = true
+                        },
+                    )
 
                     DropdownMenu(
                         expanded = filterMenuExpanded,
-                        onDismissRequest = { filterMenuExpanded = false },
+                        onDismissRequest = {
+                            filterMenuExpanded = false
+                            if (!anySubFilterActive && activeButton == ActiveToolbarButton.FILTER) {
+                                onSelectActiveButton(ActiveToolbarButton.NONE)
+                            }
+                        },
                     ) {
                         DropdownMenuItem(
                             leadingIcon = { Icon(Icons.Outlined.Today, contentDescription = null) },
@@ -171,10 +170,15 @@ fun DiemleafTabToolbar(
                         DropdownMenuItem(
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
                             text = {
-                                val tagLabel = if (activeTagFilter != null) "✓ Tags (#$activeTagFilter)" else "Tags"
+                                val isTagsSelected = isTagsPaneActive || activeTagFilter != null
+                                val tagLabel = when {
+                                    activeTagFilter != null -> "✓ Tags (#$activeTagFilter)"
+                                    isTagsPaneActive -> "✓ Tags"
+                                    else -> "Tags"
+                                }
                                 Text(
                                     text = tagLabel,
-                                    fontWeight = if (activeTagFilter != null) FontWeight.Bold else FontWeight.Normal,
+                                    fontWeight = if (isTagsSelected) FontWeight.Bold else FontWeight.Normal,
                                 )
                             },
                             onClick = {
@@ -195,7 +199,7 @@ fun DiemleafTabToolbar(
                                 onUnscheduledClick()
                             },
                         )
-                        if (anyFilterActive) {
+                        if (anySubFilterActive) {
                             HorizontalDivider()
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
@@ -209,60 +213,40 @@ fun DiemleafTabToolbar(
                     }
                 }
 
-                // 2. Search button (Tockslip + Sheafmark Boolean & Master Search)
-                OutlinedButton(
-                    onClick = onToggleSearchExpanded,
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(if (searchActive) 2.dp else 1.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (searchActive) "✓ Search" else "Search",
-                        fontWeight = if (searchActive) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                // 2. Search button
+                ToolbarSelectableButton(
+                    label = "Search",
+                    selected = isSearchSelected,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        filterMenuExpanded = false
+                        sortMenuExpanded = false
+                        val next = if (isSearchSelected) {
+                            ActiveToolbarButton.NONE
+                        } else {
+                            ActiveToolbarButton.SEARCH
+                        }
+                        onSelectActiveButton(next)
+                    },
+                )
 
-                // 3. Sort button (Alphabetical A->Z / Z->A & Recency Oldest->Newest / Newest->Oldest)
+                // 3. Sort button
                 Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(
-                        onClick = { sortMenuExpanded = true },
-                        colors = DiemleafButtonStyles.outlinedActionColors(),
-                        border = DiemleafButtonStyles.crispOutlineBorder(if (sortActive) 2.dp else 1.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 44.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Sort,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (sortActive) "✓ Sort" else "Sort",
-                            fontWeight = if (sortActive) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    ToolbarSelectableButton(
+                        label = "Sort",
+                        selected = isSortSelected,
+                        onClick = {
+                            filterMenuExpanded = false
+                            onSelectActiveButton(ActiveToolbarButton.SORT)
+                            sortMenuExpanded = true
+                        },
+                    )
 
                     DropdownMenu(
                         expanded = sortMenuExpanded,
-                        onDismissRequest = { sortMenuExpanded = false },
+                        onDismissRequest = {
+                            sortMenuExpanded = false
+                        },
                     ) {
                         DiemleafSortOption.entries.forEach { option ->
                             val isOptSelected = option == sortOption
@@ -281,9 +265,21 @@ fun DiemleafTabToolbar(
                         }
                     }
                 }
+
+                // 4. Settings button (repositioned directly to the right of Sort, identical formatting)
+                ToolbarSelectableButton(
+                    label = "Settings",
+                    selected = isSettingsSelected,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        filterMenuExpanded = false
+                        sortMenuExpanded = false
+                        onSettingsClick()
+                    },
+                )
             }
 
-            if (isSearchExpanded || searchQuery.isNotBlank()) {
+            if (isSearchSelected && !isSettingsSelected && !isTagsPaneActive) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { raw -> onSearchQueryChanged(DiemleafPlainText.sanitize(raw)) },
@@ -335,5 +331,33 @@ fun DiemleafTabToolbar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ToolbarSelectableButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val displayLabel = if (selected) "✓ $label" else label
+    OutlinedButton(
+        onClick = onClick,
+        colors = DiemleafButtonStyles.selectableOutlinedButtonColors(selected),
+        border = DiemleafButtonStyles.selectableOutlineBorder(selected),
+        shape = RoundedCornerShape(10.dp),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp),
+    ) {
+        Text(
+            text = displayLabel,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

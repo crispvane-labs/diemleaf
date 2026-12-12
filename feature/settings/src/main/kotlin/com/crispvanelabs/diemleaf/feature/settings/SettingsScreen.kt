@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,7 +98,7 @@ private enum class SettingsMenuSection(
     ),
     SEARCH_REFERENCE(
         title = "Search Operator & Command Reference",
-        searchKeywords = "search operator command reference boolean and or not around prefix wildcard has:tag is:untagged tag intitle filename after before is:pinned tockslip sheafmark",
+        searchKeywords = "search operator command reference core boolean wildcard proximity tags triage scoped fields date schedule filters and or not around prefix has:tag is:untagged tag intitle filename after before is:pinned tockslip sheafmark",
     ),
     LEGAL_LICENSES(
         title = "Legal & Licenses",
@@ -119,6 +120,7 @@ private enum class SettingsMenuSection(
 
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -129,6 +131,14 @@ fun SettingsScreen(
     var searchSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsQuery by rememberSaveable { mutableStateOf("") }
     var expandedSectionName by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Nested sub-button states inside 'How To' (sections 1..6) and 'Search Operator & Command Reference' (5 categories)
+    var expandedHowToHeading by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedSearchRefCategory by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val searchReferenceCategories = remember {
+        DiemleafSearchHelpCatalog.operators.map { it.category }.distinct()
+    }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -164,15 +174,30 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "header") {
-            Text(
-                text = "Settings",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Settings",
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                OutlinedButton(
+                    onClick = onBack,
+                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Text("Back")
+                }
+            }
         }
 
         // 1. First button nested under 'Settings': 'Search Settings'
@@ -224,7 +249,7 @@ fun SettingsScreen(
             }
         }
 
-        // 2..13. Ordered nested buttons (How To -> Core 6 Settings -> Bottom 5 Reference/Legal/Privacy/About/Report)
+        // 2..13. Ordered nested buttons
         visibleSections.forEach { section ->
             item(key = "section_${section.name}") {
                 val isExpanded = expandedSectionName == section.name ||
@@ -245,24 +270,38 @@ fun SettingsScreen(
                             ),
                         ) {
                             Column(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 when (section) {
+                                    // Sections 1 to 6 converted into individual nested buttons under 'How To'
                                     SettingsMenuSection.HOW_TO -> {
                                         DiemleafSearchHelpCatalog.howToGuideSections.forEach { (headingText, bodyText) ->
-                                            Text(
-                                                text = headingText,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                            Text(
-                                                text = bodyText,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                            HorizontalDivider()
+                                            val subExpanded = expandedHowToHeading == headingText
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                NestedSettingsMenuButton(
+                                                    title = headingText,
+                                                    isSelected = subExpanded,
+                                                    onClick = {
+                                                        expandedHowToHeading = if (subExpanded) null else headingText
+                                                    },
+                                                )
+                                                if (subExpanded) {
+                                                    Card(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        colors = CardDefaults.cardColors(
+                                                            containerColor = MaterialTheme.colorScheme.surface,
+                                                        ),
+                                                    ) {
+                                                        Text(
+                                                            text = bodyText,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            modifier = Modifier.padding(14.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
 
@@ -455,35 +494,65 @@ fun SettingsScreen(
                                         }
                                     }
 
+                                    // Each category ('Core Boolean', 'Wildcard & Proximity', 'Tags & Triage',
+                                    // 'Scoped Fields', 'Date & Schedule Filters') converted into nested buttons
                                     SettingsMenuSection.SEARCH_REFERENCE -> {
                                         Text(
                                             text = "Unified Tockslip (Android & macOS) + Sheafmark (macOS) + Diemleaf Master Search Reference. Evaluated strictly in volatile RAM (zero disk history). Write operators with no space after ':' or '-'. Precedence: ( ) -> - / NOT -> AROUND(N) -> AND -> OR / |.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        HorizontalDivider()
-                                        DiemleafSearchHelpCatalog.operators.forEach { op ->
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = "[${op.category}]  ${op.syntax}",
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontWeight = FontWeight.Bold,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurface,
+                                        searchReferenceCategories.forEach { category ->
+                                            val catExpanded = expandedSearchRefCategory == category
+                                            val catOperators = DiemleafSearchHelpCatalog.operators.filter { it.category == category }
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                NestedSettingsMenuButton(
+                                                    title = category,
+                                                    isSelected = catExpanded,
+                                                    onClick = {
+                                                        expandedSearchRefCategory = if (catExpanded) null else category
+                                                    },
                                                 )
-                                                Text(
-                                                    text = op.behavior,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                )
-                                                Text(
-                                                    text = "Example: ${op.example}",
-                                                    fontFamily = FontFamily.Monospace,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
+                                                if (catExpanded) {
+                                                    Card(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        colors = CardDefaults.cardColors(
+                                                            containerColor = MaterialTheme.colorScheme.surface,
+                                                        ),
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier.padding(14.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                        ) {
+                                                            catOperators.forEachIndexed { idx, op ->
+                                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                    Text(
+                                                                        text = op.syntax,
+                                                                        fontFamily = FontFamily.Monospace,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        style = MaterialTheme.typography.bodySmall,
+                                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                                    )
+                                                                    Text(
+                                                                        text = op.behavior,
+                                                                        style = MaterialTheme.typography.bodySmall,
+                                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                                    )
+                                                                    Text(
+                                                                        text = "Example: ${op.example}",
+                                                                        fontFamily = FontFamily.Monospace,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    )
+                                                                }
+                                                                if (idx < catOperators.lastIndex) {
+                                                                    HorizontalDivider()
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
-                                            HorizontalDivider()
                                         }
                                     }
 
@@ -525,7 +594,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc11)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc12)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -564,8 +633,8 @@ private fun NestedSettingsMenuButton(
     val displayTitle = if (isSelected) "✓ $title" else title
     OutlinedButton(
         onClick = onClick,
-        colors = DiemleafButtonStyles.outlinedActionColors(),
-        border = DiemleafButtonStyles.crispOutlineBorder(if (isSelected) 2.dp else 1.dp),
+        colors = DiemleafButtonStyles.selectableOutlinedButtonColors(isSelected),
+        border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
         shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = Modifier

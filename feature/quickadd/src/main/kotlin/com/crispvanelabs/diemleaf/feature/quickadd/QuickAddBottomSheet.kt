@@ -144,7 +144,7 @@ fun QuickAddBottomSheet(
                     selected = reminderSelected,
                     onClick = { viewModel.onKindSelected(ItemKind.REMINDER) },
                     colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(if (reminderSelected) 2.dp else 1.dp),
+                    border = DiemleafButtonStyles.selectableOutlineBorder(reminderSelected),
                     modifier = Modifier.heightIn(min = 48.dp),
                     label = { Text(if (reminderSelected) "✓ Reminder" else "Reminder") },
                     leadingIcon = {
@@ -156,7 +156,7 @@ fun QuickAddBottomSheet(
                     selected = eventSelected,
                     onClick = { viewModel.onKindSelected(ItemKind.EVENT) },
                     colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(if (eventSelected) 2.dp else 1.dp),
+                    border = DiemleafButtonStyles.selectableOutlineBorder(eventSelected),
                     modifier = Modifier.heightIn(min = 48.dp),
                     label = { Text(if (eventSelected) "✓ Calendar Event" else "Calendar Event") },
                     leadingIcon = {
@@ -167,7 +167,7 @@ fun QuickAddBottomSheet(
                     selected = state.isPinned,
                     onClick = viewModel::onTogglePinned,
                     colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(if (state.isPinned) 2.dp else 1.dp),
+                    border = DiemleafButtonStyles.selectableOutlineBorder(state.isPinned),
                     modifier = Modifier.heightIn(min = 48.dp),
                     label = { Text(if (state.isPinned) "✓ Pin" else "Pin") },
                     leadingIcon = {

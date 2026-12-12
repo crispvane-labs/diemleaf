@@ -95,43 +95,22 @@ fun RemindersScreen(
         }
 
         item(key = "filters") {
-            val isLightMode = DiemleafButtonStyles.isLightTheme()
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(ReminderFilter.entries, key = { it.name }) { filter ->
                     val isSelected = filter == state.activeFilter
-                    // Tapping/selecting inverts the button colour:
-                    // - Light Mode selected: White background, Black text, Black outline (+ "✓ " tick)
-                    //   Light Mode unselected: macOS Black background, White text, White outline
-                    // - Dark Mode selected: Black background, White text, White outline (+ "✓ " tick)
-                    //   Dark Mode unselected: White background, Black text, Black outline
-                    val useWhiteBg = if (isSelected) isLightMode else !isLightMode
-                    val bgColor = if (useWhiteBg) Color.White else DiemleafButtonStyles.MacOsBlack
-                    val fgColor = if (useWhiteBg) Color.Black else Color.White
-                    val borderColor = if (useWhiteBg) Color.Black else Color.White
                     val displayLabel = if (isSelected) "✓ ${filter.label}" else filter.label
 
                     FilterChip(
                         selected = isSelected,
                         onClick = { viewModel.onSelectFilter(filter) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = bgColor,
-                            labelColor = fgColor,
-                            iconColor = fgColor,
-                            selectedContainerColor = bgColor,
-                            selectedLabelColor = fgColor,
-                            selectedLeadingIconColor = fgColor,
-                        ),
-                        border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = borderColor,
-                        ),
+                        colors = DiemleafButtonStyles.tagFilterChipColors(),
+                        border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
                         modifier = Modifier.heightIn(min = 48.dp),
                         label = {
                             Text(
                                 text = displayLabel,
-                                color = fgColor,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             )
                         },

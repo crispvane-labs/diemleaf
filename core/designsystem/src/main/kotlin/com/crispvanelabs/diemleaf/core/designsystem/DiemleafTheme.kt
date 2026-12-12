@@ -133,40 +133,93 @@ object DiemleafButtonStyles {
     }
 
     /**
-     * Tag chip colours (FilterChip & InputChip across Calendar, Integrated, Reminders):
-     * - Light Mode: White (#FFFFFF) background + Black (#000000) text
-     * - Dark Mode: Dark surface background + White (#FFFFFF) text
+     * Selectable FilterChip & InputChip colours across the app:
+     * - Light Mode: Unselected = White bg + Black text; Selected = Black bg + White text
+     * - Dark Mode: Unselected = Dark bg + White text; Selected = White bg + Black text
      */
     @Composable
     fun tagFilterChipColors(): SelectableChipColors {
         val light = isLightTheme()
-        val bg = if (light) Color.White else MaterialTheme.colorScheme.surfaceContainerLow
-        val fg = if (light) Color.Black else Color.White
+        val unselectedBg = if (light) Color.White else MacOsBlack
+        val unselectedFg = if (light) Color.Black else Color.White
+        val selectedBg = if (light) Color.Black else Color.White
+        val selectedFg = if (light) Color.White else Color.Black
         return FilterChipDefaults.filterChipColors(
-            containerColor = bg,
-            labelColor = fg,
-            iconColor = fg,
-            selectedContainerColor = bg,
-            selectedLabelColor = fg,
-            selectedLeadingIconColor = fg,
+            containerColor = unselectedBg,
+            labelColor = unselectedFg,
+            iconColor = unselectedFg,
+            selectedContainerColor = selectedBg,
+            selectedLabelColor = selectedFg,
+            selectedLeadingIconColor = selectedFg,
         )
     }
 
     @Composable
     fun tagInputChipColors(): SelectableChipColors {
         val light = isLightTheme()
-        val bg = if (light) Color.White else MaterialTheme.colorScheme.surfaceContainerLow
-        val fg = if (light) Color.Black else Color.White
+        val unselectedBg = if (light) Color.White else MacOsBlack
+        val unselectedFg = if (light) Color.Black else Color.White
+        val selectedBg = if (light) Color.Black else Color.White
+        val selectedFg = if (light) Color.White else Color.Black
         return InputChipDefaults.inputChipColors(
-            containerColor = bg,
-            labelColor = fg,
-            leadingIconColor = fg,
-            trailingIconColor = fg,
-            selectedContainerColor = bg,
-            selectedLabelColor = fg,
-            selectedLeadingIconColor = fg,
-            selectedTrailingIconColor = fg,
+            containerColor = unselectedBg,
+            labelColor = unselectedFg,
+            leadingIconColor = unselectedFg,
+            trailingIconColor = unselectedFg,
+            selectedContainerColor = selectedBg,
+            selectedLabelColor = selectedFg,
+            selectedLeadingIconColor = selectedFg,
+            selectedTrailingIconColor = selectedFg,
         )
+    }
+
+    /**
+     * Inverted selectable button colors across Light and Dark modes:
+     * - Light Mode + selected: Black (#000000) background, White (#FFFFFF) text/icon
+     * - Light Mode + unselected: White (#FFFFFF) background, Black (#000000) text/icon
+     * - Dark Mode + selected: White (#FFFFFF) background, Black (#000000) text/icon
+     * - Dark Mode + unselected: Transparent/dark surface background, White (#FFFFFF) text/icon
+     */
+    @Composable
+    fun selectableOutlinedButtonColors(selected: Boolean): ButtonColors {
+        val light = isLightTheme()
+        return when {
+            light && selected -> ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.Black,
+                contentColor = Color.White,
+            )
+            light && !selected -> ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.White,
+                contentColor = Color.Black,
+            )
+            !light && selected -> ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.White,
+                contentColor = Color.Black,
+            )
+            else -> ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = Color.White,
+            )
+        }
+    }
+
+    /**
+     * Inverted selectable button border across Light and Dark modes:
+     * - Light Mode + selected: White (#FFFFFF) outline (on Black background)
+     * - Light Mode + unselected: Black (#000000) outline (on White background)
+     * - Dark Mode + selected: Black (#000000) outline (on White background)
+     * - Dark Mode + unselected: White (#FFFFFF) outline (on Dark background)
+     */
+    @Composable
+    fun selectableOutlineBorder(selected: Boolean): BorderStroke {
+        val light = isLightTheme()
+        val strokeColor = when {
+            light && selected -> Color.White
+            light && !selected -> Color.Black
+            !light && selected -> Color.Black
+            else -> Color.White
+        }
+        return BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = strokeColor)
     }
 
     @Composable

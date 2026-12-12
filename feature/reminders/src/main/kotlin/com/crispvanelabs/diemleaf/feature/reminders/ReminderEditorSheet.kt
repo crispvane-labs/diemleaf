@@ -661,7 +661,7 @@ fun ReminderEditorSheet(
                             selected = isSelected,
                             onClick = { viewModel.onToggleTag(tag) },
                             colors = DiemleafButtonStyles.tagInputChipColors(),
-                            border = DiemleafButtonStyles.crispOutlineBorder(if (isSelected) 2.dp else 1.dp),
+                            border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
                             modifier = Modifier.heightIn(min = 40.dp),
                             label = {
                                 Text(
@@ -741,29 +741,14 @@ fun ReminderEditorSheet(
     }
 
     if (showDatePicker) {
-        val initialMs = state.dueDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val dpState = rememberDatePickerState(initialSelectedDateMillis = initialMs)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        dpState.selectedDateMillis?.let { ms ->
-                            val picked = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                            viewModel.onDueDateSelected(picked)
-                        }
-                        showDatePicker = false
-                    },
-                ) {
-                    Text("OK")
-                }
+        com.crispvanelabs.diemleaf.core.designsystem.DiemleafDatePickerDialog(
+            initialDate = state.dueDate,
+            onDateSelected = { picked ->
+                viewModel.onDueDateSelected(picked)
+                showDatePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            },
-        ) {
-            DatePicker(state = dpState)
-        }
+            onDismiss = { showDatePicker = false },
+        )
     }
 
     if (showTimePicker) {

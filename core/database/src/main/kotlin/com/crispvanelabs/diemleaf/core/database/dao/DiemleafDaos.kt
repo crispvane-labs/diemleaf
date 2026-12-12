@@ -1,5 +1,6 @@
 package com.crispvanelabs.diemleaf.core.database.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
@@ -37,6 +38,12 @@ data class ScheduleItemWithDetails(
         ),
     )
     val tags: List<TagEntity> = emptyList(),
+)
+
+data class TagSummaryRow(
+    val name: String,
+    @ColumnInfo(name = "item_count") val itemCount: Int,
+    @ColumnInfo(name = "latest_updated_at_ms") val latestUpdatedAtMs: Long,
 )
 
 @Dao
@@ -156,6 +163,20 @@ interface ScheduleItemDao {
 
     @Query("SELECT DISTINCT name FROM tags ORDER BY name ASC")
     fun observeAllTagNames(): Flow<List<String>>
+
+    @Query(
+        """
+        SELECT t.name AS name,
+               COUNT(CASE WHEN s.status != 'CANCELLED' THEN s.id END) AS item_count,
+               COALESCE(MAX(CASE WHEN s.status != 'CANCELLED' THEN s.updated_at_ms END), 0) AS latest_updated_at_ms
+        FROM tags t
+        LEFT JOIN schedule_item_tags ref ON t.id = ref.tag_id
+        LEFT JOIN schedule_items s ON ref.item_id = s.id
+        GROUP BY t.name
+        ORDER BY t.name ASC
+        """
+    )
+    fun observeAllTagSummaries(): Flow<List<TagSummaryRow>>
 
     @Upsert
     suspend fun upsertTags(tags: List<TagEntity>)

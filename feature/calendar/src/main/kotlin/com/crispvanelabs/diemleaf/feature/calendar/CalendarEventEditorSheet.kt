@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafDatePickerDialog
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.model.RecurrenceRule
@@ -414,7 +415,7 @@ fun CalendarEventEditorSheet(
                             selected = isSelected,
                             onClick = { viewModel.onToggleTag(tag) },
                             colors = DiemleafButtonStyles.tagInputChipColors(),
-                            border = DiemleafButtonStyles.crispOutlineBorder(if (isSelected) 2.dp else 1.dp),
+                            border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
                             modifier = Modifier.heightIn(min = 40.dp),
                             label = {
                                 Text(
@@ -500,7 +501,7 @@ fun CalendarEventEditorSheet(
             ActiveDateTarget.UNTIL_DATE -> state.endUntilDate
             ActiveDateTarget.NONE -> LocalDate.now()
         }
-        CalendarMonthWidgetDialog(
+        DiemleafDatePickerDialog(
             initialDate = initialDate,
             onDateSelected = { picked ->
                 when (activeDateTarget) {
@@ -658,7 +659,7 @@ private fun RepeatConfigurationCard(
                             selected = eachSelected,
                             onClick = { onMonthlySubModeSelected(MonthlySubMode.EACH_DAY_NUMBERS) },
                             colors = DiemleafButtonStyles.tagFilterChipColors(),
-                            border = DiemleafButtonStyles.crispOutlineBorder(if (eachSelected) 2.dp else 1.dp),
+                            border = DiemleafButtonStyles.selectableOutlineBorder(eachSelected),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp),
@@ -669,7 +670,7 @@ private fun RepeatConfigurationCard(
                             selected = ordinalSelected,
                             onClick = { onMonthlySubModeSelected(MonthlySubMode.ON_THE_ORDINAL) },
                             colors = DiemleafButtonStyles.tagFilterChipColors(),
-                            border = DiemleafButtonStyles.crispOutlineBorder(if (ordinalSelected) 2.dp else 1.dp),
+                            border = DiemleafButtonStyles.selectableOutlineBorder(ordinalSelected),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp),
@@ -974,111 +975,6 @@ private fun <T> SimpleDropdownSelector(
             }
         }
     }
-}
-
-@Composable
-private fun CalendarMonthWidgetDialog(
-    initialDate: LocalDate,
-    onDateSelected: (LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var displayedMonth by remember(initialDate) { mutableStateOf(YearMonth.from(initialDate)) }
-    val today = LocalDate.now()
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { displayedMonth = displayedMonth.minusMonths(1) }) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                        contentDescription = "Previous month",
-                    )
-                }
-                Text(
-                    text = displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                IconButton(onClick = { displayedMonth = displayedMonth.plusMonths(1) }) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = "Next month",
-                    )
-                }
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    DayOfWeek.entries.forEach { dow ->
-                        Text(
-                            text = dow.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                val firstDay = displayedMonth.atDay(1)
-                val leadingEmpty = firstDay.dayOfWeek.value - 1
-                val daysInMonth = displayedMonth.lengthOfMonth()
-                val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
-
-                for (week in 0 until (totalCells / 7)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        for (col in 0 until 7) {
-                            val dayNum = week * 7 + col - leadingEmpty + 1
-                            if (dayNum in 1..daysInMonth) {
-                                val date = displayedMonth.atDay(dayNum)
-                                val isSelected = date == initialDate
-                                val isToday = date == today
-                                val shape = RoundedCornerShape(8.dp)
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
-                                        .clip(shape)
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                                        )
-                                        .then(
-                                            when {
-                                                isSelected -> Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape)
-                                                isToday -> Modifier.border(1.dp, MaterialTheme.colorScheme.onSurface, shape)
-                                                else -> Modifier
-                                            }
-                                        )
-                                        .clickable { onDateSelected(date) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = dayNum.toString(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.weight(1f).height(40.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        },
-    )
 }
 
 @Composable
