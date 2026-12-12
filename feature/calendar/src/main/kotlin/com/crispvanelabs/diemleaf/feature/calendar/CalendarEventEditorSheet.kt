@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafDatePickerDialog
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
@@ -362,17 +363,12 @@ fun CalendarEventEditorSheet(
                 )
             }
 
-            // 7. Alert Dropdown Menu (all 4 options including audible alarm + phone vibration, max 5m)
-            Text(
-                text = "Alert:",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            SimpleDropdownSelector(
-                selectedLabel = state.alertOption.label,
-                options = EventAlertOption.entries,
-                optionLabel = { it.label },
-                onSelect = viewModel::onAlertOptionSelected,
+            // 7. Alerts (4 ordered high-contrast buttons: No alert, Notify with no alarm, Notify with alarm, Notify with alarm & vibration)
+            DiemleafAlertSelector(
+                selectedMode = state.alertOption.deliveryMode,
+                onSelectMode = { mode ->
+                    viewModel.onAlertOptionSelected(EventAlertOption.fromDeliveryMode(mode))
+                },
             )
 
             // 8. Tags System

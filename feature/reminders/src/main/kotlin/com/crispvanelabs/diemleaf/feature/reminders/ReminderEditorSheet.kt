@@ -73,6 +73,7 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toAlertEntities
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
@@ -108,9 +109,18 @@ private val REMINDER_STAR_YELLOW = Color(0xFFFFC107)
 
 enum class ReminderAlertOption(val label: String, val deliveryMode: DeliveryMode) {
     NO_ALERT("No alert", DeliveryMode.NONE),
-    SILENT_POPUP("Alert at due time with pop up notification (non-audible alarm)", DeliveryMode.SILENT_POPUP),
-    AUDIBLE_ALARM("Alert at due time with pop up notification (auto trigger audible alarm)", DeliveryMode.AUDIBLE_ALARM),
-    AUDIBLE_VIBRATE_ALARM("Notification pop up with audible alarm and phone vibration", DeliveryMode.AUDIBLE_VIBRATE_ALARM),
+    SILENT_POPUP("Notify with no alarm", DeliveryMode.SILENT_POPUP),
+    AUDIBLE_ALARM("Notify with alarm", DeliveryMode.AUDIBLE_ALARM),
+    AUDIBLE_VIBRATE_ALARM("Notify with alarm & vibration", DeliveryMode.AUDIBLE_VIBRATE_ALARM);
+
+    companion object {
+        fun fromDeliveryMode(mode: DeliveryMode): ReminderAlertOption = when (mode) {
+            DeliveryMode.NONE -> NO_ALERT
+            DeliveryMode.SILENT_POPUP, DeliveryMode.NOTIFICATION -> SILENT_POPUP
+            DeliveryMode.AUDIBLE_ALARM, DeliveryMode.HIGH_PRIORITY_ALERT -> AUDIBLE_ALARM
+            DeliveryMode.AUDIBLE_VIBRATE_ALARM -> AUDIBLE_VIBRATE_ALARM
+        }
+    }
 }
 
 enum class ReminderRepeatOption(val label: String, val freq: RecurrenceFrequency?) {
@@ -588,38 +598,13 @@ fun ReminderEditorSheet(
                 }
             }
 
-            // Alert dropdown (all 4 options including audible alarm + phone vibration, max 5m)
-            Text(
-                text = "Alert:",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+            // Alerts (4 ordered high-contrast buttons: No alert, Notify with no alarm, Notify with alarm, Notify with alarm & vibration)
+            DiemleafAlertSelector(
+                selectedMode = state.alertOption.deliveryMode,
+                onSelectMode = { mode ->
+                    viewModel.onAlertSelected(ReminderAlertOption.fromDeliveryMode(mode))
+                },
             )
-            Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { alertMenuExpanded = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    ) {
-                    Text(state.alertOption.label, modifier = Modifier.weight(1f))
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
-                }
-                DropdownMenu(
-                    expanded = alertMenuExpanded,
-                    onDismissRequest = { alertMenuExpanded = false },
-                ) {
-                    ReminderAlertOption.entries.forEach { opt ->
-                        val isOptSelected = opt == state.alertOption
-                        DropdownMenuItem(
-                            text = { Text(if (isOptSelected) "✓ ${opt.label}" else opt.label) },
-                            onClick = {
-                                viewModel.onAlertSelected(opt)
-                                alertMenuExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
 
             // Tags System for Reminders & Integrated filtering
             Text(

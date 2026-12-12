@@ -35,9 +35,18 @@ import javax.inject.Inject
 
 enum class QuickAddAlertOption(val label: String, val mode: DeliveryMode) {
     NO_ALERT("No alert", DeliveryMode.NONE),
-    SILENT_POPUP("Alert at time with pop up notification (non-audible alarm)", DeliveryMode.SILENT_POPUP),
-    AUDIBLE_ALARM("Alert at time with pop up notification (auto trigger audible alarm)", DeliveryMode.AUDIBLE_ALARM),
-    AUDIBLE_VIBRATE("Notification pop up with audible alarm and phone vibration", DeliveryMode.AUDIBLE_VIBRATE_ALARM),
+    SILENT_POPUP("Notify with no alarm", DeliveryMode.SILENT_POPUP),
+    AUDIBLE_ALARM("Notify with alarm", DeliveryMode.AUDIBLE_ALARM),
+    AUDIBLE_VIBRATE("Notify with alarm & vibration", DeliveryMode.AUDIBLE_VIBRATE_ALARM);
+
+    companion object {
+        fun fromDeliveryMode(mode: DeliveryMode): QuickAddAlertOption = when (mode) {
+            DeliveryMode.NONE -> NO_ALERT
+            DeliveryMode.SILENT_POPUP, DeliveryMode.NOTIFICATION -> SILENT_POPUP
+            DeliveryMode.AUDIBLE_ALARM, DeliveryMode.HIGH_PRIORITY_ALERT -> AUDIBLE_ALARM
+            DeliveryMode.AUDIBLE_VIBRATE_ALARM -> AUDIBLE_VIBRATE
+        }
+    }
 }
 
 data class QuickAddUiState(

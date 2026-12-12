@@ -113,17 +113,26 @@ enum class EventAlertOption(val label: String, val deliveryMode: DeliveryMode) {
         DeliveryMode.NONE,
     ),
     SILENT_POPUP(
-        "Alert at time of event with pop up notification (non-audible alarm)",
+        "Notify with no alarm",
         DeliveryMode.SILENT_POPUP,
     ),
     AUDIBLE_ALARM(
-        "Alert at time of event with pop up notification (auto trigger audible alarm at the same time)",
+        "Notify with alarm",
         DeliveryMode.AUDIBLE_ALARM,
     ),
     AUDIBLE_VIBRATE_ALARM(
-        "Notification pop up with audible alarm and phone vibration",
+        "Notify with alarm & vibration",
         DeliveryMode.AUDIBLE_VIBRATE_ALARM,
-    ),
+    );
+
+    companion object {
+        fun fromDeliveryMode(mode: DeliveryMode): EventAlertOption = when (mode) {
+            DeliveryMode.NONE -> NO_ALERT
+            DeliveryMode.SILENT_POPUP, DeliveryMode.NOTIFICATION -> SILENT_POPUP
+            DeliveryMode.AUDIBLE_ALARM, DeliveryMode.HIGH_PRIORITY_ALERT -> AUDIBLE_ALARM
+            DeliveryMode.AUDIBLE_VIBRATE_ALARM -> AUDIBLE_VIBRATE_ALARM
+        }
+    }
 }
 
 data class CalendarEventEditorUiState(

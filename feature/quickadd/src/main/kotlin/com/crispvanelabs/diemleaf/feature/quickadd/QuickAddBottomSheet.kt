@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
 import com.crispvanelabs.diemleaf.core.model.ItemKind
@@ -179,40 +180,13 @@ fun QuickAddBottomSheet(
                 )
             }
 
-            // Notification / Alert selector
-            Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { alertMenuExpanded = true },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = state.alertOption.label,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
-                }
-                DropdownMenu(
-                    expanded = alertMenuExpanded,
-                    onDismissRequest = { alertMenuExpanded = false },
-                ) {
-                    QuickAddAlertOption.entries.forEach { opt ->
-                        val isOptSelected = opt == state.alertOption
-                        DropdownMenuItem(
-                            text = { Text(if (isOptSelected) "✓ ${opt.label}" else opt.label) },
-                            onClick = {
-                                viewModel.onAlertOptionSelected(opt)
-                                alertMenuExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
+            // Alerts (4 ordered high-contrast buttons: No alert, Notify with no alarm, Notify with alarm, Notify with alarm & vibration)
+            DiemleafAlertSelector(
+                selectedMode = state.alertOption.mode,
+                onSelectMode = { mode ->
+                    viewModel.onAlertOptionSelected(QuickAddAlertOption.fromDeliveryMode(mode))
+                },
+            )
 
             // Live human-in-the-loop preview chips
             state.draft?.let { draft ->
