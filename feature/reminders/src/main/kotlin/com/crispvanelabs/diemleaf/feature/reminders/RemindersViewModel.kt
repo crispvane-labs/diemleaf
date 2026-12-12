@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
 import com.crispvanelabs.diemleaf.core.scheduling.RecurrenceHorizonWorker
@@ -48,6 +49,7 @@ data class RemindersUiState(
 @HiltViewModel
 class RemindersViewModel @Inject constructor(
     private val scheduleItemDao: ScheduleItemDao,
+    private val vaultSyncEngine: MarkdownVaultSyncEngine,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -103,6 +105,7 @@ class RemindersViewModel @Inject constructor(
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+            vaultSyncEngine.pushItemToMarkdownAsync(itemId)
         }
     }
 
@@ -129,6 +132,8 @@ class RemindersViewModel @Inject constructor(
                 zoneId = zone.id,
                 updatedAtMs = nowMs,
             )
+            // Moves single .md file from Reminders/ to Calendar/ with zero duplicates
+            vaultSyncEngine.pushItemToMarkdownAsync(itemId)
             RecurrenceHorizonWorker.enqueueImmediate(appContext)
         }
     }

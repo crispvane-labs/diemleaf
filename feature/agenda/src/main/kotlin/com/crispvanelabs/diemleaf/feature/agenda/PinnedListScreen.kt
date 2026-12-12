@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +25,7 @@ import javax.inject.Inject
 @HiltViewModel
 class PinnedListViewModel @Inject constructor(
     private val scheduleItemDao: ScheduleItemDao,
+    private val vaultSyncEngine: MarkdownVaultSyncEngine,
 ) : ViewModel() {
 
     val items: StateFlow<List<UnifiedListRowUi>> = scheduleItemDao.observePinnedItems()
@@ -65,12 +67,14 @@ class PinnedListViewModel @Inject constructor(
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+            vaultSyncEngine.pushItemToMarkdownAsync(itemId)
         }
     }
 
     fun onTogglePinned(itemId: String, currentlyPinned: Boolean) {
         viewModelScope.launch {
             scheduleItemDao.setPinned(itemId, !currentlyPinned, Instant.now().toEpochMilli())
+            vaultSyncEngine.pushItemToMarkdownAsync(itemId)
         }
     }
 }

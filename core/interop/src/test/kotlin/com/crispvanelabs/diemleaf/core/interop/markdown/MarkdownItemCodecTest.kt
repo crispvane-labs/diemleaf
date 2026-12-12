@@ -1,0 +1,85 @@
+package com.crispvanelabs.diemleaf.core.interop.markdown
+
+import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
+import com.crispvanelabs.diemleaf.core.model.AlertRule
+import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.Priority
+import com.crispvanelabs.diemleaf.core.model.ScheduleItem
+import com.crispvanelabs.diemleaf.core.model.Subtask
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+class MarkdownItemCodecTest {
+
+    @Test
+    fun roundTripsCalendarEventAndSubtasksViaMarkdown() {
+        val zone = ZoneId.of("Australia/Sydney")
+        val item = ScheduleItem(
+            id = "a1b2c3d4-0000-0000-0000-000000000001",
+            collectionId = "personal",
+            kind = ItemKind.EVENT,
+            title = "Dentist: Checkup",
+            notes = "Bring insurance card.",
+            locationText = "Suite 4",
+            startInstant = Instant.parse("2026-12-17T03:30:00Z"),
+            endInstant = Instant.parse("2026-12-17T04:15:00Z"),
+            zoneId = zone,
+            rrule = "FREQ=YEARLY",
+            priority = Priority.HIGH,
+            isFlagged = true,
+            alerts = listOf(AlertRule("a1", -120)),
+            subtasks = listOf(
+                Subtask("s0", "Pack card", isCompleted = true, sortOrder = 0),
+                Subtask("s1", "Confirm time", isCompleted = false, sortOrder = 1),
+            ),
+        )
+
+        val updatedMs = Instant.parse("2026-12-12T01:35:00Z").toEpochMilli()
+        val md = MarkdownItemCodec.serializeItem(item, updatedMs)
+        val parsed = MarkdownItemCodec.parseItem(
+            markdown = md,
+            folderName = MarkdownItemCodec.FOLDER_CALENDAR,
+            fallbackFileName = MarkdownItemCodec.fileNameFor(item),
+            fallbackModifiedMs = updatedMs,
+        )
+
+        assertNotNull(parsed)
+        val restored = parsed!!.item
+        assertEquals(item.id, restored.id)
+        assertEquals(item.title, restored.title)
+        assertEquals(item.kind, restored.kind)
+        assertEquals(item.notes, restored.notes)
+        assertEquals(item.locationText, restored.locationText)
+        assertEquals(item.startInstant, restored.startInstant)
+        assertEquals(item.endInstant, restored.endInstant)
+        assertEquals(item.zoneId, restored.zoneId)
+        assertEquals(item.rrule, restored.rrule)
+        assertEquals(item.priority, restored.priority)
+        assertTrue(restored.isFlagged)
+        assertEquals(listOf(-120), restored.alerts.map { it.offsetMinutes })
+        assertEquals(2, restored.subtasks.size)
+        assertTrue(restored.subtasks[0].isCompleted)
+        assertEquals(updatedMs, parsed.updatedAtMs)
+    }
+
+    @Test
+    fun mapsFoldersStrictlyToCalendarAndRemindersNeverIntegrated() {
+        assertEquals("Calendar", MarkdownItemCodec.targetFolderFor(ItemKind.EVENT))
+        assertEquals("Calendar", MarkdownItemCodec.targetFolderFor(ItemKind.TIME_BLOCK))
+        assertEquals("Reminders", MarkdownItemCodec.targetFolderFor(ItemKind.REMINDER))
+    }
+
+    @Test
+    fun roundTripsSettingsMarkdown() {
+        val ts = Instant.parse("2026-12-12T02:00:00Z").toEpochMilli()
+        val md = MarkdownItemCodec.serializeSettings(ThemeMode.DARK, ts)
+        val parsed = MarkdownItemCodec.parseSettings(md, ts)
+        assertNotNull(parsed)
+        assertEquals(ThemeMode.DARK, parsed!!.themeMode)
+        assertEquals(ts, parsed.updatedAtMs)
+    }
+}

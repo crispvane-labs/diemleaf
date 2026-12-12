@@ -49,6 +49,10 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+        onResult = { uri -> if (uri != null) viewModel.onVaultFolderSelected(uri) },
+    )
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/calendar"),
         onResult = { uri -> if (uri != null) viewModel.exportIcs(uri) },
@@ -69,6 +73,65 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() },
             )
+        }
+
+        item(key = "markdown_vault_card") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Markdown Notes Folder & Live Sync",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = "Folder: ${state.vaultSync.activeFolderLabel}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Structure: Calendar/ (${state.vaultSync.calendarFileCount} files) • Reminders/ (${state.vaultSync.reminderFileCount} files) • Settings/settings.md\nBi-directional live sync active (${state.vaultSync.lastPollMicros} µs check) — select any local folder or Google Drive, OneDrive, Dropbox, or iCloud Drive folder.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { folderPickerLauncher.launch(null) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Choose Folder")
+                        }
+                        OutlinedButton(
+                            onClick = viewModel::onSyncVaultNow,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Sync Now")
+                        }
+                    }
+                    if (state.vaultSync.isCustomSafFolder) {
+                        OutlinedButton(
+                            onClick = viewModel::onResetVaultFolder,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Reset to Local Default")
+                        }
+                    }
+                    state.vaultSync.statusMessage?.let { warning ->
+                        Text(
+                            text = warning,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
         }
 
         item(key = "appearance_card") {

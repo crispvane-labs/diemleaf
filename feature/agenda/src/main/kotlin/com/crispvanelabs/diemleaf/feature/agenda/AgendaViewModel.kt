@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,6 +42,7 @@ data class AgendaUiState(
 @HiltViewModel
 class AgendaViewModel @Inject constructor(
     private val scheduleItemDao: ScheduleItemDao,
+    private val vaultSyncEngine: MarkdownVaultSyncEngine,
 ) : ViewModel() {
 
     private val zoneId: ZoneId = ZoneId.systemDefault()
@@ -124,12 +126,14 @@ class AgendaViewModel @Inject constructor(
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+            vaultSyncEngine.pushItemToMarkdownAsync(itemId)
         }
     }
 
     fun onTogglePinned(itemId: String, currentlyPinned: Boolean) {
         viewModelScope.launch {
             scheduleItemDao.setPinned(itemId, !currentlyPinned, Instant.now().toEpochMilli())
+            vaultSyncEngine.pushItemToMarkdownAsync(itemId)
         }
     }
 }

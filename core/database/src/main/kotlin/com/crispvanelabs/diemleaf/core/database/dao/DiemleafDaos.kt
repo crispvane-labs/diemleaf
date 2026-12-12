@@ -122,6 +122,10 @@ interface ScheduleItemDao {
     fun observePinnedItems(): Flow<List<ScheduleItemWithDetails>>
 
     @Transaction
+    @Query("SELECT * FROM schedule_items WHERE status != 'CANCELLED'")
+    suspend fun getAllNonCancelledSnapshot(): List<ScheduleItemWithDetails>
+
+    @Transaction
     @Query("SELECT * FROM schedule_items WHERE id = :id")
     suspend fun getById(id: String): ScheduleItemWithDetails?
 

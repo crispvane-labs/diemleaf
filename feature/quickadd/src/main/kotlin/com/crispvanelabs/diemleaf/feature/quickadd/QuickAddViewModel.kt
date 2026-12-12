@@ -9,6 +9,7 @@ import com.crispvanelabs.diemleaf.core.database.entity.CollectionEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toAlertEntities
 import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
+import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ScheduleItem
@@ -41,6 +42,7 @@ class QuickAddViewModel @Inject constructor(
     private val parser: NaturalLanguageParser,
     private val collectionDao: CollectionDao,
     private val scheduleItemDao: ScheduleItemDao,
+    private val vaultSyncEngine: MarkdownVaultSyncEngine,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -112,6 +114,7 @@ class QuickAddViewModel @Inject constructor(
                     subtasks = item.toSubtaskEntities(),
                     alerts = item.toAlertEntities(),
                 )
+                vaultSyncEngine.pushItemToMarkdownAsync(itemId)
                 RecurrenceHorizonWorker.enqueueImmediate(appContext)
                 _uiState.value = QuickAddUiState()
                 onSaved()

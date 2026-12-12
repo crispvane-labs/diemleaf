@@ -1,6 +1,7 @@
 package com.crispvanelabs.diemleaf.feature.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,8 @@ import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
 import com.crispvanelabs.diemleaf.core.interop.IcsExporter
 import com.crispvanelabs.diemleaf.core.interop.IcsImporter
+import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
+import com.crispvanelabs.diemleaf.core.interop.markdown.VaultSyncState
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmHealthStatus
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmScheduler
 import com.crispvanelabs.diemleaf.core.scheduling.RecurrenceHorizonWorker
@@ -34,6 +37,7 @@ import javax.inject.Inject
 data class SettingsUiState(
     val alarmHealth: AlarmHealthStatus,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val vaultSync: VaultSyncState = VaultSyncState(),
     val statusMessage: String? = null,
     val isBusy: Boolean = false,
 )
@@ -42,13 +46,17 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val alarmScheduler: AlarmScheduler,
     private val themePreferences: ThemePreferencesRepository,
+    private val vaultSyncEngine: MarkdownVaultSyncEngine,
     private val collectionDao: CollectionDao,
     private val scheduleItemDao: ScheduleItemDao,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        SettingsUiState(alarmHealth = alarmScheduler.getHealthStatus())
+        SettingsUiState(
+            alarmHealth = alarmScheduler.getHealthStatus(),
+            vaultSync = vaultSyncEngine.syncState.value,
+        )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -58,12 +66,45 @@ class SettingsViewModel @Inject constructor(
                 _uiState.update { it.copy(themeMode = mode) }
             }
         }
+        viewModelScope.launch {
+            vaultSyncEngine.syncState.collect { sync ->
+                _uiState.update { it.copy(vaultSync = sync) }
+            }
+        }
     }
 
     fun onThemeModeSelected(mode: ThemeMode) {
         viewModelScope.launch {
             themePreferences.setThemeMode(mode)
+            vaultSyncEngine.pushSettingsToMarkdownAsync(mode)
         }
+    }
+
+    fun onVaultFolderSelected(treeUri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                appContext.contentResolver.takePersistableUriPermission(treeUri, flags)
+            }
+            val label = treeUri.lastPathSegment
+                ?.substringAfter(':')
+                ?.ifBlank { treeUri.toString() }
+                ?: treeUri.toString()
+            vaultSyncEngine.switchToCustomFolder(treeUri, label)
+            _uiState.update { it.copy(statusMessage = "Markdown sync folder updated to: $label") }
+        }
+    }
+
+    fun onResetVaultFolder() {
+        viewModelScope.launch {
+            vaultSyncEngine.resetToDefaultLocalFolder()
+            _uiState.update { it.copy(statusMessage = "Switched back to Local Diemleaf Vault") }
+        }
+    }
+
+    fun onSyncVaultNow() {
+        vaultSyncEngine.triggerImmediateSync()
     }
 
     fun refreshHealth() {
@@ -127,6 +168,7 @@ class SettingsViewModel @Inject constructor(
                         alerts = item.toAlertEntities(),
                     )
                 }
+                vaultSyncEngine.triggerImmediateSync()
                 RecurrenceHorizonWorker.enqueueImmediate(appContext)
                 "Imported ${parsed.items.size} items (${parsed.skippedCount} skipped)"
             }.getOrElse { err ->

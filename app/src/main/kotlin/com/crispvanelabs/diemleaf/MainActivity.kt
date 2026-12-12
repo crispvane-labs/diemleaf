@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
+import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.feature.agenda.AgendaScreen
 import com.crispvanelabs.diemleaf.feature.agenda.IntegratedListScreen
 import com.crispvanelabs.diemleaf.feature.agenda.PinnedListScreen
@@ -66,6 +67,19 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var themePreferences: ThemePreferencesRepository
+
+    @Inject
+    lateinit var vaultSyncEngine: MarkdownVaultSyncEngine
+
+    override fun onStart() {
+        super.onStart()
+        vaultSyncEngine.startLiveSync()
+    }
+
+    override fun onStop() {
+        vaultSyncEngine.stopLiveSync()
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
