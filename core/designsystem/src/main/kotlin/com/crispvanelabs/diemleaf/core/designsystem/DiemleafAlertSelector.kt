@@ -22,36 +22,34 @@ import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 /**
  * Unified 4-button Alerts selector used across Calendar, Reminders, Integrated, and Quick Add.
  *
- * Exact button order, labels, and light/dark color scheme:
- * 1. "No alert"                      — Dark: White bg / Black text; Light: Black bg / White text
- * 2. "Notify with no alarm"          — Light: White bg / Black text; Dark: Black bg / White text
- * 3. "Notify with alarm"             — Dark: White bg / Black text; Light: Black bg / White text
- * 4. "Notify with alarm & vibration" — Light: White bg / Black text; Dark: Black bg / White text
+ * Exact button order, labels, and unified dynamic light/dark color scheme for all 4 buttons:
+ * 1. "No alert"
+ * 2. "Notify with no alarm"
+ * 3. "Notify with alarm"
+ * 4. "Notify with alarm & vibration"
+ *
+ * - Dark mode: Black (#000000) background, White (#FFFFFF) outline, White (#FFFFFF) text
+ * - Light mode: White (#FFFFFF) background, Black (#000000) outline, Black (#000000) text
  */
 enum class DiemleafAlertChoice(
     val label: String,
     val deliveryMode: DeliveryMode,
-    val lightModeBlackBackground: Boolean,
 ) {
     NO_ALERT(
         label = "No alert",
         deliveryMode = DeliveryMode.NONE,
-        lightModeBlackBackground = true,
     ),
     NOTIFY_NO_ALARM(
         label = "Notify with no alarm",
         deliveryMode = DeliveryMode.SILENT_POPUP,
-        lightModeBlackBackground = false,
     ),
     NOTIFY_WITH_ALARM(
         label = "Notify with alarm",
         deliveryMode = DeliveryMode.AUDIBLE_ALARM,
-        lightModeBlackBackground = true,
     ),
     NOTIFY_WITH_ALARM_AND_VIBRATION(
         label = "Notify with alarm & vibration",
         deliveryMode = DeliveryMode.AUDIBLE_VIBRATE_ALARM,
-        lightModeBlackBackground = false,
     );
 
     companion object {
@@ -73,6 +71,9 @@ fun DiemleafAlertSelector(
 ) {
     val isLightMode = DiemleafButtonStyles.isLightTheme()
     val selectedChoice = DiemleafAlertChoice.fromDeliveryMode(selectedMode)
+    val bgColor = if (isLightMode) Color.White else Color.Black
+    val fgColor = if (isLightMode) Color.Black else Color.White
+    val outlineColor = if (isLightMode) Color.Black else Color.White
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -86,14 +87,6 @@ fun DiemleafAlertSelector(
 
         DiemleafAlertChoice.entries.forEach { choice ->
             val isSelected = choice == selectedChoice
-            val useBlackBg = if (isLightMode) {
-                choice.lightModeBlackBackground
-            } else {
-                !choice.lightModeBlackBackground
-            }
-            val bgColor = if (useBlackBg) Color.Black else Color.White
-            val fgColor = if (useBlackBg) Color.White else Color.Black
-            val outlineColor = if (useBlackBg) Color.White else Color.Black
             val displayText = if (isSelected) "✓ ${choice.label}" else choice.label
 
             OutlinedButton(
