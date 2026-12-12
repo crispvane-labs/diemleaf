@@ -160,6 +160,7 @@ fun CalendarEventEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
@@ -457,6 +458,8 @@ fun CalendarEventEditorSheet(
                     DropdownMenu(
                         expanded = showConfirmDeleteMenu,
                         onDismissRequest = { showConfirmDeleteMenu = false },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                     ) {
                         DropdownMenuItem(
                             text = {
@@ -569,8 +572,9 @@ private fun RepeatConfigurationCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        border = DiemleafButtonStyles.crispOutlineBorder(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
         Column(
@@ -958,6 +962,8 @@ private fun <T> SimpleDropdownSelector(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            border = DiemleafButtonStyles.crispOutlineBorder(),
         ) {
             options.forEach { option ->
                 val itemLabel = optionLabel(option)

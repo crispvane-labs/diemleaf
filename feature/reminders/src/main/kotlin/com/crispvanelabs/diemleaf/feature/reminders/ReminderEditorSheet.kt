@@ -413,6 +413,7 @@ fun ReminderEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
@@ -548,6 +549,8 @@ fun ReminderEditorSheet(
                     DropdownMenu(
                         expanded = repeatMenuExpanded,
                         onDismissRequest = { repeatMenuExpanded = false },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                     ) {
                         ReminderRepeatOption.entries.forEach { opt ->
                             val isOptSelected = opt == state.repeatOption
@@ -691,6 +694,8 @@ fun ReminderEditorSheet(
                     DropdownMenu(
                         expanded = showConfirmDeleteMenu,
                         onDismissRequest = { showConfirmDeleteMenu = false },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                     ) {
                         DropdownMenuItem(
                             text = {

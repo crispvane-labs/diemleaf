@@ -465,7 +465,8 @@ private fun DiemleafAppShell(
 
                 if (isAlarmPlaying) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -482,12 +483,12 @@ private fun DiemleafAppShell(
                                 Icon(
                                     imageVector = Icons.Outlined.NotificationsActive,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    tint = MaterialTheme.colorScheme.error,
                                 )
                                 Text(
                                     text = "Alarm ringing (volume buttons adjust sound)",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             Button(
@@ -672,14 +673,14 @@ private fun DiemleafDualBottomBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding(),
         ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

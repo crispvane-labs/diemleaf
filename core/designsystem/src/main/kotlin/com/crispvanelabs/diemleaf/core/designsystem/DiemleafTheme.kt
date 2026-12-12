@@ -21,73 +21,82 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * macOS-inspired Light & Dark colour schemes with pure Black (#000000) typography in Light Mode
- * and pure White (#FFFFFF) typography in Dark Mode.
+ * Pure Black & White Light/Dark colour schemes with crisp contrasting outlines for readability.
+ * Only three semantic accents exist across the entire app:
+ * - Blue (#007AFF / #0A84FF): Quick Add button
+ * - Red (#D70015 / #FF453A): Trash / Delete / Confirm Deletion / Error
+ * - Yellow (#FFC107): Pinned star symbol
  */
 private val MacOsLightColorScheme = lightColorScheme(
     primary = Color(0xFF000000),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFFFFF),
-    onPrimaryContainer = Color(0xFF000000),
+    primaryContainer = Color(0xFF000000),
+    onPrimaryContainer = Color(0xFFFFFFFF),
     secondary = Color(0xFF000000),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE5E5EA),
-    onSecondaryContainer = Color(0xFF000000),
+    secondaryContainer = Color(0xFF000000),
+    onSecondaryContainer = Color(0xFFFFFFFF),
     tertiary = Color(0xFF000000),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFE5E5EA),
-    onTertiaryContainer = Color(0xFF000000),
-    background = Color(0xFFF5F5F7),
+    tertiaryContainer = Color(0xFF000000),
+    onTertiaryContainer = Color(0xFFFFFFFF),
+    background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF000000),
-    surface = Color(0xFFF5F5F7),
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF000000),
-    surfaceVariant = Color(0xFFEBEBF0),
+    surfaceVariant = Color(0xFFFFFFFF),
     onSurfaceVariant = Color(0xFF000000),
+    surfaceTint = Color.Transparent,
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFECECEF),
-    surfaceContainerHigh = Color(0xFFE2E2E8),
-    surfaceContainerHighest = Color(0xFFD8D8DF),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFFFFFFF),
+    surfaceContainerHighest = Color(0xFFFFFFFF),
     outline = Color(0xFF000000),
-    outlineVariant = Color(0xFFC7C7CC),
+    outlineVariant = Color(0xFF000000),
     error = Color(0xFFD70015),
     onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFFFFF),
+    onErrorContainer = Color(0xFFD70015),
 )
 
 private val MacOsDarkColorScheme = darkColorScheme(
     primary = Color(0xFFFFFFFF),
-    onPrimary = Color(0xFF1C1C1E),
-    primaryContainer = Color(0xFF3A3A40),
-    onPrimaryContainer = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFFFFFFFF),
+    onPrimaryContainer = Color(0xFF000000),
     secondary = Color(0xFFFFFFFF),
-    onSecondary = Color(0xFF1C1C1E),
-    secondaryContainer = Color(0xFF424248),
-    onSecondaryContainer = Color(0xFFFFFFFF),
+    onSecondary = Color(0xFF000000),
+    secondaryContainer = Color(0xFFFFFFFF),
+    onSecondaryContainer = Color(0xFF000000),
     tertiary = Color(0xFFFFFFFF),
-    onTertiary = Color(0xFF1C1C1E),
-    tertiaryContainer = Color(0xFF3A3A3E),
-    onTertiaryContainer = Color(0xFFFFFFFF),
-    background = Color(0xFF1C1C1E),
+    onTertiary = Color(0xFF000000),
+    tertiaryContainer = Color(0xFFFFFFFF),
+    onTertiaryContainer = Color(0xFF000000),
+    background = Color(0xFF000000),
     onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF1C1C1E),
+    surface = Color(0xFF000000),
     onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF2C2C2E),
+    surfaceVariant = Color(0xFF000000),
     onSurfaceVariant = Color(0xFFFFFFFF),
-    surfaceContainerLowest = Color(0xFF141416),
-    surfaceContainerLow = Color(0xFF2C2C2E),
-    surfaceContainer = Color(0xFF242426),
-    surfaceContainerHigh = Color(0xFF36363A),
-    surfaceContainerHighest = Color(0xFF44444A),
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF000000),
+    surfaceContainer = Color(0xFF000000),
+    surfaceContainerHigh = Color(0xFF000000),
+    surfaceContainerHighest = Color(0xFF000000),
     outline = Color(0xFFFFFFFF),
-    outlineVariant = Color(0xFF48484A),
+    outlineVariant = Color(0xFFFFFFFF),
     error = Color(0xFFFF453A),
     onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFF000000),
+    onErrorContainer = Color(0xFFFF453A),
 )
 
 object DiemleafButtonStyles {
     val MacOsBlueLight = Color(0xFF007AFF)
     val MacOsBlueDark = Color(0xFF0A84FF)
-    val MacOsBlack = Color(0xFF1C1C1E)
+    val MacOsBlack = Color(0xFF000000)
 
     @Composable
     fun isLightTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() > 0.5f
@@ -111,23 +120,18 @@ object DiemleafButtonStyles {
     fun outlinedActionColors(): ButtonColors {
         val light = isLightTheme()
         return ButtonDefaults.outlinedButtonColors(
-            containerColor = if (light) Color.White else Color.Transparent,
+            containerColor = if (light) Color.White else Color.Black,
             contentColor = if (light) Color.Black else Color.White,
-            disabledContainerColor = if (light) Color(0xFFF2F2F7) else Color.Transparent,
+            disabledContainerColor = if (light) Color.White else Color.Black,
             disabledContentColor = (if (light) Color.Black else Color.White).copy(alpha = 0.4f),
         )
     }
 
-    /**
-     * Delete button style matching Save / Send to Quick Add background & outline:
-     * - Light Mode: White (#FFFFFF) background (paired with Black outline) + error red text
-     * - Dark Mode: Transparent dark background (paired with White outline) + error red text
-     */
     @Composable
     fun outlinedDeleteColors(): ButtonColors {
         val light = isLightTheme()
         return ButtonDefaults.outlinedButtonColors(
-            containerColor = if (light) Color.White else Color.Transparent,
+            containerColor = if (light) Color.White else Color.Black,
             contentColor = MaterialTheme.colorScheme.error,
         )
     }
@@ -197,7 +201,7 @@ object DiemleafButtonStyles {
                 contentColor = Color.Black,
             )
             else -> ButtonDefaults.outlinedButtonColors(
-                containerColor = Color.Transparent,
+                containerColor = Color.Black,
                 contentColor = Color.White,
             )
         }

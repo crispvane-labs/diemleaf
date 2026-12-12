@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
@@ -107,8 +108,9 @@ fun RemindersScreen(
                                 onOpenReminder(reminder.id)
                             }
                         },
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surface,
                     ),
                 ) {
                     Row(
@@ -168,6 +170,8 @@ fun RemindersScreen(
                             DropdownMenu(
                                 expanded = showConfirmDeleteMenu,
                                 onDismissRequest = { showConfirmDeleteMenu = false },
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                border = DiemleafButtonStyles.crispOutlineBorder(),
                             ) {
                                 DropdownMenuItem(
                                     text = {

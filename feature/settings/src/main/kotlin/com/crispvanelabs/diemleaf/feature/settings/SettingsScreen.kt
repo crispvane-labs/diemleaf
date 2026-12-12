@@ -208,8 +208,9 @@ fun SettingsScreen(
                 if (isSearchSelected) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            containerColor = MaterialTheme.colorScheme.surface,
                         ),
                     ) {
                         Column(
@@ -261,8 +262,9 @@ fun SettingsScreen(
                     if (isExpanded) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
+                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                containerColor = MaterialTheme.colorScheme.surface,
                             ),
                         ) {
                             Column(
@@ -287,6 +289,7 @@ fun SettingsScreen(
                                                 if (subExpanded) {
                                                     Card(
                                                         modifier = Modifier.fillMaxWidth(),
+                                                        border = DiemleafButtonStyles.crispOutlineBorder(),
                                                         colors = CardDefaults.cardColors(
                                                             containerColor = MaterialTheme.colorScheme.surface,
                                                         ),
@@ -520,6 +523,7 @@ fun SettingsScreen(
                                                 if (catExpanded) {
                                                     Card(
                                                         modifier = Modifier.fillMaxWidth(),
+                                                        border = DiemleafButtonStyles.crispOutlineBorder(),
                                                         colors = CardDefaults.cardColors(
                                                             containerColor = MaterialTheme.colorScheme.surface,
                                                         ),
@@ -598,7 +602,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc17)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc18)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }

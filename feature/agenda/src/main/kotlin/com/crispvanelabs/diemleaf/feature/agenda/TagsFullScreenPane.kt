@@ -155,6 +155,8 @@ fun TagsFullScreenPane(
                 DropdownMenu(
                     expanded = sortMenuExpanded,
                     onDismissRequest = { sortMenuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                 ) {
                     DiemleafSortOption.entries.forEach { option ->
                         val isSelected = option == tagSortOption
@@ -228,7 +230,8 @@ fun TagsFullScreenPane(
             item(key = "tags_empty") {
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    tonalElevation = 1.dp,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(

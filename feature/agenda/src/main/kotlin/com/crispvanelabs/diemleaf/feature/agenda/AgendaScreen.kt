@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
@@ -90,7 +91,8 @@ fun AgendaScreen(
             item(key = "empty") {
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    tonalElevation = 1.dp,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp),
@@ -185,8 +187,9 @@ private fun AgendaEntryCard(
                 if (isCalendarEvent) onOpenCalendarEvent() else onOpenReminder()
             }
             .semantics(mergeDescendants = true) {},
+        border = DiemleafButtonStyles.crispOutlineBorder(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
         Row(

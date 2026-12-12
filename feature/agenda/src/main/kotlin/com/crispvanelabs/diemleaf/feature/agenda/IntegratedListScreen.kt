@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
@@ -249,7 +250,8 @@ internal fun UnifiedScheduleListContent(
             item(key = "empty") {
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    tonalElevation = 1.dp,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp),
@@ -277,8 +279,9 @@ internal fun UnifiedScheduleListContent(
                             if (isCalendarEvent) onOpenCalendarEvent(row.id)
                             else onOpenReminder(row.id)
                         },
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surface,
                     ),
                 ) {
                     Row(

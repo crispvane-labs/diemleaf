@@ -192,12 +192,12 @@ fun DiemleafDatePickerDialog(
                                         .clip(shape)
                                         .background(
                                             if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                                            else MaterialTheme.colorScheme.surface
                                         )
                                         .then(
                                             when {
-                                                isSelected -> Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape)
-                                                isToday -> Modifier.border(1.dp, MaterialTheme.colorScheme.onSurface, shape)
+                                                isSelected -> Modifier.border(2.dp, MaterialTheme.colorScheme.onPrimaryContainer, shape)
+                                                isToday -> Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurface, shape)
                                                 else -> Modifier
                                             }
                                         )
@@ -208,7 +208,7 @@ fun DiemleafDatePickerDialog(
                                         text = dayNum.toString(),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             } else {

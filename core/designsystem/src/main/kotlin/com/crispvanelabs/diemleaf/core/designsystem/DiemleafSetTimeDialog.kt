@@ -170,8 +170,8 @@ fun DiemleafSetTimeDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surface,
+            border = DiemleafButtonStyles.crispOutlineBorder(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(

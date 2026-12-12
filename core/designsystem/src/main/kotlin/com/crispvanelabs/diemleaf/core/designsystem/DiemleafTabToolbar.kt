@@ -134,6 +134,8 @@ fun DiemleafTabToolbar(
                                 onSelectActiveButton(ActiveToolbarButton.NONE)
                             }
                         },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                     ) {
                         DropdownMenuItem(
                             leadingIcon = { Icon(Icons.Outlined.Today, contentDescription = null) },
@@ -247,6 +249,8 @@ fun DiemleafTabToolbar(
                         onDismissRequest = {
                             sortMenuExpanded = false
                         },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                     ) {
                         DiemleafSortOption.entries.forEach { option ->
                             val isOptSelected = option == sortOption

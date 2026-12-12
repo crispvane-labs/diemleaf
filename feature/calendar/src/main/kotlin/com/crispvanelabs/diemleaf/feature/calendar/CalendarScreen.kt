@@ -225,11 +225,11 @@ fun CalendarScreen(
                                             when {
                                                 isSelected -> Modifier.border(
                                                     width = 2.dp,
-                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                     shape = cellShape,
                                                 )
                                                 isToday -> Modifier.border(
-                                                    width = 1.dp,
+                                                    width = 1.5.dp,
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                     shape = cellShape,
                                                 )
@@ -239,6 +239,11 @@ fun CalendarScreen(
                                         .clickable { viewModel.onSelectDate(cellDate) },
                                     contentAlignment = Alignment.Center,
                                 ) {
+                                    val cellFg = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
@@ -247,7 +252,7 @@ fun CalendarScreen(
                                             text = dayNum.toString(),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = cellFg,
                                         )
                                         if (hasItems) {
                                             Box(
@@ -255,7 +260,7 @@ fun CalendarScreen(
                                                     .padding(top = 2.dp)
                                                     .size(5.dp)
                                                     .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.onSurface),
+                                                    .background(cellFg),
                                             )
                                         }
                                     }
@@ -312,8 +317,9 @@ fun CalendarScreen(
                             }
                         }
                         .semantics(mergeDescendants = true) {},
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surface,
                     ),
                 ) {
                     Row(
@@ -411,8 +417,9 @@ fun CalendarScreen(
                                 if (isCalendarEvent) onOpenCalendarEvent(entry.itemId)
                                 else onOpenReminder(entry.itemId)
                             },
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            containerColor = MaterialTheme.colorScheme.surface,
                         ),
                     ) {
                         Row(

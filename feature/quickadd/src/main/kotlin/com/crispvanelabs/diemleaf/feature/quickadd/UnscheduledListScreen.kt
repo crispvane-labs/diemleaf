@@ -142,7 +142,8 @@ fun UnscheduledListScreen(
             item(key = "empty") {
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    tonalElevation = 1.dp,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp),
@@ -169,8 +170,9 @@ fun UnscheduledListScreen(
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surface,
                     ),
                 ) {
                     Column(
@@ -216,6 +218,8 @@ fun UnscheduledListScreen(
                                 DropdownMenu(
                                     expanded = showConfirmDeleteMenu,
                                     onDismissRequest = { showConfirmDeleteMenu = false },
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    border = DiemleafButtonStyles.crispOutlineBorder(),
                                 ) {
                                     DropdownMenuItem(
                                         text = {
