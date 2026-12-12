@@ -190,11 +190,11 @@ fun IntegratedListScreen(
         viewModel.setSortOption(sortOption)
     }
 
-    val headerTitle = if (selectedTagFilter != null) "Integrated • #$selectedTagFilter" else "Integrated"
+    val tagSuffix = selectedTagFilter?.let { " • #$it" }.orEmpty()
 
     UnifiedScheduleListContent(
-        title = headerTitle,
-        subtitle = "All scheduled calendar events and reminders • ${sortOption.shortLabel}",
+        title = null,
+        subtitle = "All scheduled calendar events and reminders$tagSuffix • ${sortOption.shortLabel}",
         emptyTitle = if (searchQuery.isNotBlank()) "No matching scheduled items" else "No scheduled items yet",
         emptyBody = if (searchQuery.isNotBlank()) {
             "Adjust or clear your Master Search query above to view all scheduled items."
@@ -212,7 +212,7 @@ fun IntegratedListScreen(
 
 @Composable
 internal fun UnifiedScheduleListContent(
-    title: String,
+    title: String? = null,
     subtitle: String,
     emptyTitle: String,
     emptyBody: String,
@@ -230,11 +230,13 @@ internal fun UnifiedScheduleListContent(
     ) {
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
+                if (!title.isNullOrBlank()) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,

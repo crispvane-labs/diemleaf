@@ -81,19 +81,9 @@ fun RemindersScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "header") {
-            val tagSuffix = state.selectedTag?.let { " • #$it" }.orEmpty()
-            Text(
-                text = "Reminders$tagSuffix",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-
         item(key = "filters") {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -116,6 +106,16 @@ fun RemindersScreen(
                         },
                     )
                 }
+            }
+        }
+
+        state.selectedTag?.let { activeTag ->
+            item(key = "active_tag_filter") {
+                Text(
+                    text = "Filtered by #$activeTag",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
