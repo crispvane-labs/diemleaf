@@ -33,6 +33,7 @@ fun ScheduleItemWithDetails.toDomain(): ScheduleItem = ScheduleItem(
     completedAt = item.completedAtMs?.let(Instant::ofEpochMilli),
     priority = Priority.entries.firstOrNull { it.level == item.priority } ?: Priority.NONE,
     isFlagged = item.isFlagged,
+    tags = tags.map { it.name }.sorted(),
     alerts = alerts.map { it.toDomain() },
     subtasks = subtasks.sortedBy { it.sortOrder }.map { it.toDomain() },
 )

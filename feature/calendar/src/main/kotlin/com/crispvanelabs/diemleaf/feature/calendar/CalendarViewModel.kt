@@ -31,12 +31,15 @@ data class CalendarDayEntryUi(
     val title: String,
     val kind: ItemKind,
     val timeLabel: String,
+    val tags: List<String>,
     val isCompleted: Boolean,
 )
 
 data class CalendarUiState(
     val displayedMonth: YearMonth = YearMonth.now(),
     val selectedDate: LocalDate = LocalDate.now(),
+    val availableTags: List<String> = emptyList(),
+    val selectedTag: String? = null,
     val datesWithItems: Set<LocalDate> = emptySet(),
     val selectedDayEntries: List<CalendarDayEntryUi> = emptyList(),
 )
@@ -51,6 +54,7 @@ class CalendarViewModel @Inject constructor(
     private val zoneId: ZoneId = ZoneId.systemDefault()
     private val displayedMonth = MutableStateFlow(YearMonth.now(zoneId))
     private val selectedDate = MutableStateFlow(LocalDate.now(zoneId))
+    private val selectedTag = MutableStateFlow<String?>(null)
 
     private val monthItemsFlow = displayedMonth.flatMapLatest { month ->
         val start = ZonedDateTime.of(month.atDay(1), LocalTime.MIN, zoneId).toInstant()
@@ -61,8 +65,10 @@ class CalendarViewModel @Inject constructor(
     val uiState: StateFlow<CalendarUiState> = combine(
         displayedMonth,
         selectedDate,
+        selectedTag,
+        scheduleItemDao.observeAllTagNames(),
         monthItemsFlow,
-    ) { month, selected, items ->
+    ) { month, selected, activeTag, knownTags, items ->
         val monthStart = ZonedDateTime.of(month.atDay(1), LocalTime.MIN, zoneId).toInstant()
         val monthEnd = ZonedDateTime.of(month.atEndOfMonth(), LocalTime.MAX, zoneId).toInstant()
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
@@ -72,6 +78,8 @@ class CalendarViewModel @Inject constructor(
 
         items.forEach { details ->
             val domain = details.toDomain()
+            if (activeTag != null && activeTag !in domain.tags) return@forEach
+
             val exceptions = details.exceptions.map { it.toDomain() }
             val occurrences = RecurrenceExpander.expand(
                 item = domain,
@@ -99,6 +107,7 @@ class CalendarViewModel @Inject constructor(
                             title = occ.title,
                             kind = occ.kind,
                             timeLabel = timeLabel,
+                            tags = domain.tags,
                             isCompleted = occ.isCompleted,
                         )
                     )
@@ -109,6 +118,8 @@ class CalendarViewModel @Inject constructor(
         CalendarUiState(
             displayedMonth = month,
             selectedDate = selected,
+            availableTags = knownTags,
+            selectedTag = activeTag,
             datesWithItems = activeDates,
             selectedDayEntries = selectedDayList.sortedBy { it.first }.map { it.second },
         )
@@ -139,6 +150,10 @@ class CalendarViewModel @Inject constructor(
         if (targetMonth != displayedMonth.value) {
             displayedMonth.value = targetMonth
         }
+    }
+
+    fun onSelectTag(tag: String?) {
+        selectedTag.value = if (selectedTag.value == tag) null else tag
     }
 
     fun onJumpToday() {

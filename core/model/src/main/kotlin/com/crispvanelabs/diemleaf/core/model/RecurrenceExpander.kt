@@ -5,7 +5,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
+import java.time.Month
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -34,21 +35,57 @@ data class RecurrenceException(
     val modifiedTitle: String? = null,
 )
 
+/**
+ * Full RFC 5545 RRULE model supporting:
+ * - Presets & custom intervals (`INTERVAL=X`)
+ * - Ends: Never, On date (`UNTIL=...`), or After Z occurrences (`COUNT=Z`)
+ * - Weekly multi-day (`BYDAY=SU,MO,...`)
+ * - Monthly multi-day (`BYMONTHDAY=1,12,31`) OR relative ordinal (`BYDAY=...;BYSETPOS=1..5|-2|-1`)
+ * - Yearly multi-month (`BYMONTH=1..12`) + optional relative ordinal (`BYDAY=...;BYSETPOS=...`)
+ */
 data class RecurrenceRule(
     val frequency: RecurrenceFrequency,
     val interval: Int = 1,
     val count: Int? = null,
     val until: Instant? = null,
     val byDay: Set<DayOfWeek> = emptySet(),
-    val byMonthDay: Int? = null,
+    val byMonthDays: Set<Int> = emptySet(),
+    val byMonths: Set<Int> = emptySet(),
+    val bySetPos: Int? = null,
 ) {
+    // Backward-compatible single-day constructor helper
+    constructor(
+        frequency: RecurrenceFrequency,
+        interval: Int = 1,
+        count: Int? = null,
+        until: Instant? = null,
+        byDay: Set<DayOfWeek> = emptySet(),
+        byMonthDay: Int?,
+    ) : this(
+        frequency = frequency,
+        interval = interval,
+        count = count,
+        until = until,
+        byDay = byDay,
+        byMonthDays = if (byMonthDay != null) setOf(byMonthDay) else emptySet(),
+    )
+
+    val byMonthDay: Int?
+        get() = byMonthDays.firstOrNull()
+
     init {
         require(interval >= 1) { "Recurrence interval must be >= 1" }
         if (count != null) {
             require(count >= 1) { "Recurrence count must be >= 1" }
         }
-        if (byMonthDay != null) {
-            require(byMonthDay in 1..31) { "byMonthDay must be in 1..31" }
+        byMonthDays.forEach { d ->
+            require(d in 1..31 || d in -31..-1) { "Invalid byMonthDay: $d" }
+        }
+        byMonths.forEach { m ->
+            require(m in 1..12) { "Invalid byMonth: $m" }
+        }
+        if (bySetPos != null) {
+            require(bySetPos in -31..31 && bySetPos != 0) { "Invalid bySetPos: $bySetPos" }
         }
     }
 
@@ -57,11 +94,19 @@ data class RecurrenceRule(
         if (interval > 1) add("INTERVAL=$interval")
         if (count != null) add("COUNT=$count")
         if (until != null) add("UNTIL=${UTC_BASIC_FORMAT.format(until.atOffset(ZoneOffset.UTC))}")
+        if (byMonths.isNotEmpty()) {
+            add("BYMONTH=${byMonths.sorted().joinToString(",")}")
+        }
+        if (byMonthDays.isNotEmpty()) {
+            add("BYMONTHDAY=${byMonthDays.sorted().joinToString(",")}")
+        }
         if (byDay.isNotEmpty()) {
             val days = byDay.sortedBy { it.value }.joinToString(",") { it.toRRuleCode() }
             add("BYDAY=$days")
         }
-        if (byMonthDay != null) add("BYMONTHDAY=$byMonthDay")
+        if (bySetPos != null) {
+            add("BYSETPOS=$bySetPos")
+        }
     }.joinToString(";")
 
     companion object {
@@ -69,6 +114,7 @@ data class RecurrenceRule(
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
         private val DATE_BASIC_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyyMMdd")
+        private val PREFIXED_BYDAY_REGEX = Regex("""^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$""")
 
         fun parse(raw: String): RecurrenceRule {
             val cleaned = raw.trim().removePrefix("RRULE:")
@@ -90,12 +136,39 @@ data class RecurrenceRule(
                 require(it >= 1) { "RRULE COUNT must be >= 1" }
             }
             val until = parts["UNTIL"]?.let { parseUntil(it) }
+
+            var inferredSetPos: Int? = null
             val byDay = parts["BYDAY"]
                 ?.split(",")
-                ?.mapNotNull { parseDayCode(it.trim().uppercase()) }
+                ?.mapNotNull { rawCode ->
+                    val match = PREFIXED_BYDAY_REGEX.matchEntire(rawCode.trim().uppercase())
+                    if (match != null) {
+                        val prefix = match.groupValues[1].takeIf { it.isNotBlank() }?.toIntOrNull()
+                        if (prefix != null && inferredSetPos == null) {
+                            inferredSetPos = prefix
+                        }
+                        parseDayCode(match.groupValues[2])
+                    } else {
+                        null
+                    }
+                }
                 ?.toSet()
                 ?: emptySet()
-            val byMonthDay = parts["BYMONTHDAY"]?.toIntOrNull()
+
+            val byMonthDays = parts["BYMONTHDAY"]
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.toSet()
+                ?: emptySet()
+
+            val byMonths = parts["BYMONTH"]
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.filter { it in 1..12 }
+                ?.toSet()
+                ?: emptySet()
+
+            val bySetPos = parts["BYSETPOS"]?.toIntOrNull() ?: inferredSetPos
 
             return RecurrenceRule(
                 frequency = freq,
@@ -103,7 +176,9 @@ data class RecurrenceRule(
                 count = count,
                 until = until,
                 byDay = byDay,
-                byMonthDay = byMonthDay,
+                byMonthDays = byMonthDays,
+                byMonths = byMonths,
+                bySetPos = bySetPos,
             )
         }
 
@@ -127,7 +202,7 @@ data class RecurrenceRule(
             else -> null
         }
 
-        private fun DayOfWeek.toRRuleCode(): String = when (this) {
+        fun DayOfWeek.toRRuleCode(): String = when (this) {
             DayOfWeek.MONDAY -> "MO"
             DayOfWeek.TUESDAY -> "TU"
             DayOfWeek.WEDNESDAY -> "WE"
@@ -152,13 +227,6 @@ data class ScheduleOccurrence(
     val isModified: Boolean,
 )
 
-/**
- * DST-safe RFC 5545 recurrence expander.
- *
- * Computes wall-clock occurrences in the item's original IANA [ZoneId] so recurring
- * events and reminders preserve local time (e.g. 09:00) across Daylight Saving Time
- * transitions, while enforcing a strict [maxOccurrences] bound against malformed RRULE DoS.
- */
 object RecurrenceExpander {
 
     const val DEFAULT_MAX_OCCURRENCES = 366
@@ -184,7 +252,7 @@ object RecurrenceExpander {
             return if (overlapsWindow(single, windowStart, windowEnd)) listOf(single) else emptyList()
         }
 
-        val rule = RecurrenceRule.parse(rawRRule)
+        val rule = runCatching { RecurrenceRule.parse(rawRRule) }.getOrNull() ?: return emptyList()
         val anchorZdt = ZonedDateTime.ofInstant(anchorStart, item.zoneId)
         val wallTime = anchorZdt.toLocalTime()
         val results = mutableListOf<ScheduleOccurrence>()
@@ -205,8 +273,6 @@ object RecurrenceExpander {
 
             generatedCount++
             if (rule.count != null && generatedCount > rule.count) break
-
-            val occurrenceEnd = duration?.let { occurrenceStart.plus(it) }
             if (occurrenceStart.isAfter(windowEnd)) break
 
             val materialized = materializeOccurrence(
@@ -240,7 +306,6 @@ object RecurrenceExpander {
             RecurrenceFrequency.WEEKLY -> {
                 val targetDays = rule.byDay.ifEmpty { setOf(anchorDate.dayOfWeek) }
                     .sortedBy { it.value }
-                // Align to Monday of the anchor week for deterministic multi-day weekly iteration
                 var weekStart = anchorDate.with(DayOfWeek.MONDAY)
                 while (!weekStart.isAfter(horizonDate)) {
                     for (day in targetDays) {
@@ -254,34 +319,75 @@ object RecurrenceExpander {
             }
 
             RecurrenceFrequency.MONTHLY -> {
-                val desiredDay = rule.byMonthDay ?: anchorDate.dayOfMonth
-                var monthCursor = anchorDate.withDayOfMonth(1)
-                while (!monthCursor.isAfter(horizonDate)) {
-                    val clampedDay = desiredDay.coerceAtMost(monthCursor.lengthOfMonth())
-                    val date = monthCursor.withDayOfMonth(clampedDay)
-                    if (!date.isBefore(anchorDate) && !date.isAfter(horizonDate)) {
-                        yield(date)
+                var ym = YearMonth.from(anchorDate)
+                val endYm = YearMonth.from(horizonDate)
+                while (!ym.isAfter(endYm)) {
+                    for (date in resolveDatesInMonth(ym, anchorDate.dayOfMonth, rule)) {
+                        if (!date.isBefore(anchorDate) && !date.isAfter(horizonDate)) {
+                            yield(date)
+                        }
                     }
-                    monthCursor = monthCursor.plusMonths(rule.interval.toLong())
+                    ym = ym.plusMonths(rule.interval.toLong())
                 }
             }
 
             RecurrenceFrequency.YEARLY -> {
-                val desiredMonth = anchorDate.month
-                val desiredDay = rule.byMonthDay ?: anchorDate.dayOfMonth
+                val targetMonths = rule.byMonths.ifEmpty { setOf(anchorDate.monthValue) }.sorted()
                 var year = anchorDate.year
                 while (year <= horizonDate.year + 1) {
-                    val monthStart = LocalDate.of(year, desiredMonth, 1)
-                    val clampedDay = desiredDay.coerceAtMost(monthStart.lengthOfMonth())
-                    val date = monthStart.withDayOfMonth(clampedDay)
-                    if (date.isAfter(horizonDate)) break
-                    if (!date.isBefore(anchorDate)) {
-                        yield(date)
+                    for (monthNum in targetMonths) {
+                        val ym = YearMonth.of(year, Month.of(monthNum))
+                        for (date in resolveDatesInMonth(ym, anchorDate.dayOfMonth, rule)) {
+                            if (date.isAfter(horizonDate)) return@sequence
+                            if (!date.isBefore(anchorDate)) {
+                                yield(date)
+                            }
+                        }
                     }
                     year += rule.interval
                 }
             }
         }
+    }
+
+    private fun resolveDatesInMonth(
+        ym: YearMonth,
+        defaultDayOfMonth: Int,
+        rule: RecurrenceRule,
+    ): List<LocalDate> {
+        val len = ym.lengthOfMonth()
+
+        // 1. Relative ordinal pattern ("On the first/second/.../next to last/last <day-set>")
+        if (rule.byDay.isNotEmpty() && rule.bySetPos != null) {
+            val matchingDays = (1..len)
+                .map { ym.atDay(it) }
+                .filter { it.dayOfWeek in rule.byDay }
+            if (matchingDays.isEmpty()) return emptyList()
+            val pos = rule.bySetPos
+            val picked = if (pos > 0) {
+                matchingDays.getOrNull(pos - 1)
+            } else {
+                matchingDays.getOrNull(matchingDays.size + pos)
+            }
+            return listOfNotNull(picked)
+        }
+
+        // 2. Explicit multi-day of month ("Each 1, 12, 31" or negative offsets -1, -2)
+        if (rule.byMonthDays.isNotEmpty()) {
+            return rule.byMonthDays.mapNotNull { rawDay ->
+                when {
+                    rawDay > 0 -> ym.atDay(rawDay.coerceAtMost(len))
+                    rawDay < 0 -> {
+                        val resolved = len + 1 + rawDay
+                        if (resolved in 1..len) ym.atDay(resolved) else null
+                    }
+                    else -> null
+                }
+            }.distinct().sorted()
+        }
+
+        // 3. Default anchor day clamped safely (e.g. Jan 31 -> Feb 28/29)
+        return listOf(ym.atDay(defaultDayOfMonth.coerceAtMost(len)))
     }
 
     private fun materializeOccurrence(

@@ -23,14 +23,20 @@ enum class Priority(val level: Int) {
 }
 
 enum class DeliveryMode {
+    /** Standard / legacy notification */
     NOTIFICATION,
+    /** Option 2: Pop-up heads-up notification at event time (strictly non-audible) */
+    SILENT_POPUP,
+    /** Option 3: Pop-up heads-up notification + auto-triggered audible alarm sound */
+    AUDIBLE_ALARM,
+    /** Legacy alias mapped to AUDIBLE_ALARM */
     HIGH_PRIORITY_ALERT,
 }
 
 data class AlertRule(
     val id: String,
     val offsetMinutes: Int,
-    val deliveryMode: DeliveryMode = DeliveryMode.NOTIFICATION,
+    val deliveryMode: DeliveryMode = DeliveryMode.SILENT_POPUP,
 )
 
 data class Subtask(
@@ -56,6 +62,7 @@ data class ScheduleItem(
     val completedAt: Instant? = null,
     val priority: Priority = Priority.NONE,
     val isFlagged: Boolean = false,
+    val tags: List<String> = emptyList(),
     val alerts: List<AlertRule> = emptyList(),
     val subtasks: List<Subtask> = emptyList(),
 ) {

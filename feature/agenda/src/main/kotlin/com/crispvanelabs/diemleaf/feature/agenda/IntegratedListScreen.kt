@@ -1,6 +1,7 @@
 package com.crispvanelabs.diemleaf.feature.agenda
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,6 +126,7 @@ class IntegratedListViewModel @Inject constructor(
 
 @Composable
 fun IntegratedListScreen(
+    onOpenCalendarEvent: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: IntegratedListViewModel = hiltViewModel(),
 ) {
@@ -138,6 +140,7 @@ fun IntegratedListScreen(
         rows = rows,
         onMarkCompleted = viewModel::onMarkCompleted,
         onTogglePinned = viewModel::onTogglePinned,
+        onOpenCalendarEvent = onOpenCalendarEvent,
         modifier = modifier,
     )
 }
@@ -151,6 +154,7 @@ internal fun UnifiedScheduleListContent(
     rows: List<UnifiedListRowUi>,
     onMarkCompleted: (String) -> Unit,
     onTogglePinned: (String, Boolean) -> Unit,
+    onOpenCalendarEvent: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -197,8 +201,14 @@ internal fun UnifiedScheduleListContent(
             }
         } else {
             items(rows, key = { it.id }) { row ->
+                val isCalendarEvent = row.kind == ItemKind.EVENT || row.kind == ItemKind.TIME_BLOCK
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isCalendarEvent) Modifier.clickable { onOpenCalendarEvent(row.id) }
+                            else Modifier
+                        ),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),

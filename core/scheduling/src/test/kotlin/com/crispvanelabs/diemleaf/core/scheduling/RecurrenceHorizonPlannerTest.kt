@@ -73,4 +73,25 @@ class RecurrenceHorizonPlannerTest {
         assertTrue(triggers.none { it.occurrenceEpochMs == start.toEpochMilli() })
         assertEquals(Instant.parse("2026-12-13T09:00:00Z").toEpochMilli(), triggers[0].fireAtEpochMs)
     }
+
+    @Test
+    fun calendarEventWithNoAlertProducesZeroTriggers() {
+        val now = Instant.parse("2026-12-12T08:00:00Z")
+        val eventStart = Instant.parse("2026-12-12T10:00:00Z")
+        val noAlertEvent = ScheduleItem(
+            id = "evt-silent",
+            collectionId = "personal",
+            kind = ItemKind.EVENT,
+            title = "Focus block",
+            startInstant = eventStart,
+            zoneId = ZoneId.of("UTC"),
+            alerts = emptyList(),
+        )
+
+        val triggers = RecurrenceHorizonPlanner.planTriggers(
+            itemsWithExceptions = listOf(noAlertEvent to emptyList()),
+            now = now,
+        )
+        assertTrue(triggers.isEmpty())
+    }
 }

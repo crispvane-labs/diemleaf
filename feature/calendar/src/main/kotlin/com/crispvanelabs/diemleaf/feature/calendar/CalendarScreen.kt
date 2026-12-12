@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,9 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +56,7 @@ import java.util.Locale
 
 @Composable
 fun CalendarScreen(
+    onOpenCalendarEvent: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
@@ -105,6 +109,30 @@ fun CalendarScreen(
             }
         }
 
+        // Calendar Tags Filter Bar
+        if (state.availableTags.isNotEmpty()) {
+            item(key = "tags_filter") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "all_tags") {
+                        FilterChip(
+                            selected = state.selectedTag == null,
+                            onClick = { viewModel.onSelectTag(null) },
+                            modifier = Modifier.heightIn(min = 40.dp),
+                            label = { Text("All tags") },
+                        )
+                    }
+                    items(state.availableTags, key = { it }) { tag ->
+                        FilterChip(
+                            selected = state.selectedTag == tag,
+                            onClick = { viewModel.onSelectTag(tag) },
+                            modifier = Modifier.heightIn(min = 40.dp),
+                            label = { Text("#$tag") },
+                        )
+                    }
+                }
+            }
+        }
+
         item(key = "weekday_labels") {
             Row(modifier = Modifier.fillMaxWidth()) {
                 DayOfWeek.entries.forEach { dow ->
@@ -121,7 +149,7 @@ fun CalendarScreen(
 
         item(key = "month_grid") {
             val firstDay = state.displayedMonth.atDay(1)
-            val leadingEmpty = firstDay.dayOfWeek.value - 1 // Monday = 0
+            val leadingEmpty = firstDay.dayOfWeek.value - 1
             val daysInMonth = state.displayedMonth.lengthOfMonth()
             val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
 
@@ -218,9 +246,17 @@ fun CalendarScreen(
                 items = state.selectedDayEntries,
                 key = { "${it.itemId}-${it.timeLabel}" },
             ) { entry ->
+                val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(
+                            if (isCalendarEvent) {
+                                Modifier.clickable { onOpenCalendarEvent(entry.itemId) }
+                            } else {
+                                Modifier
+                            }
+                        )
                         .semantics(mergeDescendants = true) {},
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -229,7 +265,7 @@ fun CalendarScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (entry.kind == ItemKind.EVENT) {
@@ -253,7 +289,10 @@ fun CalendarScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
                             Text(
                                 text = entry.title,
                                 style = MaterialTheme.typography.bodyLarge,
@@ -263,6 +302,21 @@ fun CalendarScreen(
                                 text = entry.timeLabel,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (entry.tags.isNotEmpty()) {
+                                Text(
+                                    text = entry.tags.joinToString("  ") { "#$it" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        if (isCalendarEvent) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Edit calendar event",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp),
                             )
                         }
                     }

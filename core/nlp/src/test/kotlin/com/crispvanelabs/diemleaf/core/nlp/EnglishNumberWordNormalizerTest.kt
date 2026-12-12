@@ -33,4 +33,14 @@ class EnglishNumberWordNormalizerTest {
         val expected = "Dentist next Thursday 2:30 pm for 45 minutes, remind me 2 hours before"
         assertEquals(expected, EnglishNumberWordNormalizer.normalize(raw))
     }
+
+    @Test
+    fun plainEnglishDurationParserCalculatesCompoundWordDurations() {
+        assertEquals(java.time.Duration.ofMinutes(60), PlainEnglishDurationParser.parse("one hour"))
+        assertEquals(java.time.Duration.ofMinutes(45), PlainEnglishDurationParser.parse("forty five minutes"))
+        assertEquals(java.time.Duration.ofMinutes(45), PlainEnglishDurationParser.parse("fourty five minutes"))
+        assertEquals(java.time.Duration.ofMinutes(150), PlainEnglishDurationParser.parse("two hours thirty minutes"))
+        assertEquals(java.time.Duration.ofMinutes(90), PlainEnglishDurationParser.parse("one and a half hours"))
+        assertEquals(null, PlainEnglishDurationParser.parse("60 minutes"))
+    }
 }

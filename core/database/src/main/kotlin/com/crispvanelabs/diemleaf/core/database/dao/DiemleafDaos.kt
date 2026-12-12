@@ -3,6 +3,7 @@ package com.crispvanelabs.diemleaf.core.database.dao
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
+import androidx.room.Junction
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Relation
@@ -13,7 +14,9 @@ import com.crispvanelabs.diemleaf.core.database.entity.AlertRuleEntity
 import com.crispvanelabs.diemleaf.core.database.entity.CollectionEntity
 import com.crispvanelabs.diemleaf.core.database.entity.RecurrenceExceptionEntity
 import com.crispvanelabs.diemleaf.core.database.entity.ScheduleItemEntity
+import com.crispvanelabs.diemleaf.core.database.entity.ScheduleItemTagCrossRef
 import com.crispvanelabs.diemleaf.core.database.entity.SubtaskEntity
+import com.crispvanelabs.diemleaf.core.database.entity.TagEntity
 import kotlinx.coroutines.flow.Flow
 
 data class ScheduleItemWithDetails(
@@ -24,6 +27,16 @@ data class ScheduleItemWithDetails(
     val alerts: List<AlertRuleEntity>,
     @Relation(parentColumn = "id", entityColumn = "item_id")
     val exceptions: List<RecurrenceExceptionEntity>,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "id",
+        associateBy = Junction(
+            value = ScheduleItemTagCrossRef::class,
+            parentColumn = "item_id",
+            entityColumn = "tag_id",
+        ),
+    )
+    val tags: List<TagEntity> = emptyList(),
 )
 
 @Dao
@@ -141,6 +154,18 @@ interface ScheduleItemDao {
     @Upsert
     suspend fun upsertException(exception: RecurrenceExceptionEntity)
 
+    @Query("SELECT DISTINCT name FROM tags ORDER BY name ASC")
+    fun observeAllTagNames(): Flow<List<String>>
+
+    @Upsert
+    suspend fun upsertTags(tags: List<TagEntity>)
+
+    @Upsert
+    suspend fun upsertTagRefs(refs: List<ScheduleItemTagCrossRef>)
+
+    @Query("DELETE FROM schedule_item_tags WHERE item_id = :itemId")
+    suspend fun deleteTagRefsForItem(itemId: String)
+
     @Query("DELETE FROM subtasks WHERE item_id = :itemId")
     suspend fun deleteSubtasksForItem(itemId: String)
 
@@ -152,12 +177,22 @@ interface ScheduleItemDao {
         item: ScheduleItemEntity,
         subtasks: List<SubtaskEntity>,
         alerts: List<AlertRuleEntity>,
+        tags: List<String> = emptyList(),
     ) {
         upsertItem(item)
         deleteSubtasksForItem(item.id)
         if (subtasks.isNotEmpty()) upsertSubtasks(subtasks)
         deleteAlertsForItem(item.id)
         if (alerts.isNotEmpty()) upsertAlerts(alerts)
+        deleteTagRefsForItem(item.id)
+        val cleanTags = tags
+            .map { it.trim().removePrefix("#").lowercase() }
+            .filter { it.isNotBlank() }
+            .distinct()
+        if (cleanTags.isNotEmpty()) {
+            upsertTags(cleanTags.map { TagEntity(id = it, name = it) })
+            upsertTagRefs(cleanTags.map { ScheduleItemTagCrossRef(itemId = item.id, tagId = it) })
+        }
     }
 
     @Query(

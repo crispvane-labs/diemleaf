@@ -31,7 +31,8 @@ class MarkdownItemCodecTest {
             rrule = "FREQ=YEARLY",
             priority = Priority.HIGH,
             isFlagged = true,
-            alerts = listOf(AlertRule("a1", -120)),
+            tags = listOf("health", "work"),
+            alerts = listOf(AlertRule("a1", -120, com.crispvanelabs.diemleaf.core.model.DeliveryMode.AUDIBLE_ALARM)),
             subtasks = listOf(
                 Subtask("s0", "Pack card", isCompleted = true, sortOrder = 0),
                 Subtask("s1", "Confirm time", isCompleted = false, sortOrder = 1),
@@ -60,7 +61,9 @@ class MarkdownItemCodecTest {
         assertEquals(item.rrule, restored.rrule)
         assertEquals(item.priority, restored.priority)
         assertTrue(restored.isFlagged)
+        assertEquals(listOf("health", "work"), restored.tags)
         assertEquals(listOf(-120), restored.alerts.map { it.offsetMinutes })
+        assertEquals(com.crispvanelabs.diemleaf.core.model.DeliveryMode.AUDIBLE_ALARM, restored.alerts.first().deliveryMode)
         assertEquals(2, restored.subtasks.size)
         assertTrue(restored.subtasks[0].isCompleted)
         assertEquals(updatedMs, parsed.updatedAtMs)

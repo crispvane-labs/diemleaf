@@ -149,6 +149,21 @@ class MarkdownVaultSyncEngine @Inject constructor(
         }
     }
 
+    suspend fun deleteItemEverywhere(itemId: String) = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            runCatching {
+                val storage = resolveStorage()
+                val shortId = itemId.replace("-", "").take(8)
+                if (shortId.isNotBlank()) {
+                    storage.deleteAllForItem(shortId)
+                }
+                scheduleItemDao.deleteById(itemId)
+                RecurrenceHorizonWorker.enqueueImmediate(appContext)
+                refreshFingerprint(storage)
+            }
+        }
+    }
+
     fun pushSettingsToMarkdownAsync(themeMode: ThemeMode) {
         engineScope.launch {
             syncMutex.withLock {
@@ -302,6 +317,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
                             ),
                             subtasks = item.toSubtaskEntities(),
                             alerts = item.toAlertEntities(),
+                            tags = item.tags,
                         )
                         alarmsNeedRefresh = true
                     }

@@ -81,6 +81,7 @@ class PinnedListViewModel @Inject constructor(
 
 @Composable
 fun PinnedListScreen(
+    onOpenCalendarEvent: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PinnedListViewModel = hiltViewModel(),
 ) {
@@ -94,6 +95,7 @@ fun PinnedListScreen(
         rows = rows,
         onMarkCompleted = viewModel::onMarkCompleted,
         onTogglePinned = viewModel::onTogglePinned,
+        onOpenCalendarEvent = onOpenCalendarEvent,
         modifier = modifier,
     )
 }

@@ -1,6 +1,7 @@
 package com.crispvanelabs.diemleaf.core.scheduling
 
 import com.crispvanelabs.diemleaf.core.database.entity.AlarmTriggerEntity
+import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import com.crispvanelabs.diemleaf.core.model.RecurrenceException
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
@@ -39,6 +40,8 @@ object RecurrenceHorizonPlanner {
                 exceptions = exceptions,
             )
 
+            // Calendar events with empty alerts explicitly chose "No alert"; reminders default to 0m.
+            if (item.kind == ItemKind.EVENT && item.alerts.isEmpty()) continue
             val offsetsMinutes = item.alerts
                 .map { it.offsetMinutes }
                 .ifEmpty { listOf(0) }

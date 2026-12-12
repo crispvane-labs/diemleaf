@@ -55,6 +55,7 @@ import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.feature.agenda.AgendaScreen
 import com.crispvanelabs.diemleaf.feature.agenda.IntegratedListScreen
 import com.crispvanelabs.diemleaf.feature.agenda.PinnedListScreen
+import com.crispvanelabs.diemleaf.feature.calendar.CalendarEventEditorSheet
 import com.crispvanelabs.diemleaf.feature.calendar.CalendarScreen
 import com.crispvanelabs.diemleaf.feature.quickadd.QuickAddBottomSheet
 import com.crispvanelabs.diemleaf.feature.reminders.RemindersScreen
@@ -134,6 +135,7 @@ private fun DiemleafAppShell() {
     var activeTab by rememberSaveable { mutableStateOf(PrimaryTab.CALENDAR) }
     var activeOverlay by rememberSaveable { mutableStateOf(TopOverlayView.NONE) }
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
+    var editingCalendarEventId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val showTodayInTopRow = activeTab == PrimaryTab.REMINDERS || activeTab == PrimaryTab.INTEGRATED
 
@@ -205,13 +207,21 @@ private fun DiemleafAppShell() {
                     .padding(innerPadding)
             ) {
                 when (activeOverlay) {
-                    TopOverlayView.PINNED -> PinnedListScreen()
-                    TopOverlayView.TODAY -> AgendaScreen()
+                    TopOverlayView.PINNED -> PinnedListScreen(
+                        onOpenCalendarEvent = { editingCalendarEventId = it },
+                    )
+                    TopOverlayView.TODAY -> AgendaScreen(
+                        onOpenCalendarEvent = { editingCalendarEventId = it },
+                    )
                     TopOverlayView.SETTINGS -> SettingsScreen()
                     TopOverlayView.NONE -> when (activeTab) {
-                        PrimaryTab.CALENDAR -> CalendarScreen()
+                        PrimaryTab.CALENDAR -> CalendarScreen(
+                            onOpenCalendarEvent = { editingCalendarEventId = it },
+                        )
                         PrimaryTab.REMINDERS -> RemindersScreen()
-                        PrimaryTab.INTEGRATED -> IntegratedListScreen()
+                        PrimaryTab.INTEGRATED -> IntegratedListScreen(
+                            onOpenCalendarEvent = { editingCalendarEventId = it },
+                        )
                     }
                 }
             }
@@ -220,6 +230,13 @@ private fun DiemleafAppShell() {
 
     if (showQuickAdd) {
         QuickAddBottomSheet(onDismiss = { showQuickAdd = false })
+    }
+
+    editingCalendarEventId?.let { eventId ->
+        CalendarEventEditorSheet(
+            eventId = eventId,
+            onDismiss = { editingCalendarEventId = null },
+        )
     }
 }
 

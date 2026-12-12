@@ -2,6 +2,7 @@ package com.crispvanelabs.diemleaf.core.interop.markdown
 
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.model.AlertRule
+import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import com.crispvanelabs.diemleaf.core.model.Priority
@@ -63,12 +64,19 @@ object MarkdownItemCodec {
         item.completedAt?.let { appendLine("completed_at: $it") }
         appendLine("priority: ${item.priority.name}")
         appendLine("pinned: ${item.isFlagged}")
+        if (item.tags.isNotEmpty()) {
+            val clean = item.tags.map { it.trim().removePrefix("#").lowercase() }.filter { it.isNotBlank() }
+            if (clean.isNotEmpty()) {
+                appendLine("tags: [${clean.joinToString(", ")}]")
+            }
+        }
         if (item.locationText.isNotBlank()) {
             appendLine("location: ${escapeYaml(item.locationText)}")
         }
         if (item.alerts.isNotEmpty()) {
             val offsets = item.alerts.joinToString(", ") { it.offsetMinutes.toString() }
             appendLine("alerts: [$offsets]")
+            appendLine("alert_mode: ${item.alerts.first().deliveryMode.name}")
         }
         appendLine("updated_at: ${Instant.ofEpochMilli(updatedAtMs)}")
         appendLine("---")
@@ -146,13 +154,31 @@ object MarkdownItemCodec {
             ?: Priority.NONE
         val isPinned = frontmatter["pinned"]?.equals("true", ignoreCase = true) ?: false
         val location = frontmatter["location"].orEmpty()
+        val tags = frontmatter["tags"]
+            ?.removePrefix("[")
+            ?.removeSuffix("]")
+            ?.split(",")
+            ?.map { it.trim().removePrefix("#").lowercase() }
+            ?.filter { it.isNotBlank() }
+            ?.distinct()
+            ?: emptyList()
+
+        val parsedDeliveryMode = frontmatter["alert_mode"]
+            ?.let { runCatching { DeliveryMode.valueOf(it.uppercase()) }.getOrNull() }
+            ?: DeliveryMode.SILENT_POPUP
 
         val alerts = frontmatter["alerts"]
             ?.removePrefix("[")
             ?.removeSuffix("]")
             ?.split(",")
             ?.mapNotNull { it.trim().toIntOrNull() }
-            ?.mapIndexed { idx, offset -> AlertRule(id = "$id-alert-$idx", offsetMinutes = offset) }
+            ?.mapIndexed { idx, offset ->
+                AlertRule(
+                    id = "$id-alert-$idx",
+                    offsetMinutes = offset,
+                    deliveryMode = parsedDeliveryMode,
+                )
+            }
             ?: emptyList()
 
         val updatedAtMs = frontmatter["updated_at"]
@@ -205,6 +231,7 @@ object MarkdownItemCodec {
             completedAt = completedAt,
             priority = priority,
             isFlagged = isPinned,
+            tags = tags,
             alerts = alerts,
             subtasks = subtasks,
         )

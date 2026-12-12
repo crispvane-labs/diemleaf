@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +30,7 @@ interface AlarmScheduler {
         title: String,
         isUrgent: Boolean,
         fireAtEpochMs: Long,
+        deliveryMode: DeliveryMode = DeliveryMode.SILENT_POPUP,
     ): AlarmSchedulingMode
 
     fun cancelTrigger(triggerId: Long)
@@ -66,17 +68,23 @@ class AndroidAlarmScheduler @Inject constructor(
         title: String,
         isUrgent: Boolean,
         fireAtEpochMs: Long,
+        deliveryMode: DeliveryMode,
     ): AlarmSchedulingMode {
         val pendingIntent = buildTriggerPendingIntent(
             triggerId = triggerId,
             itemId = itemId,
             title = title,
             isUrgent = isUrgent,
+            deliveryMode = deliveryMode,
         )
         val health = getHealthStatus()
+        val useAlarmClock = isUrgent ||
+            deliveryMode == DeliveryMode.AUDIBLE_ALARM ||
+            deliveryMode == DeliveryMode.HIGH_PRIORITY_ALERT
+
         return if (health.exactAlarmsPermitted) {
             try {
-                if (isUrgent) {
+                if (useAlarmClock) {
                     val info = AlarmManager.AlarmClockInfo(fireAtEpochMs, pendingIntent)
                     alarmManager.setAlarmClock(info, pendingIntent)
                 } else {
@@ -122,6 +130,7 @@ class AndroidAlarmScheduler @Inject constructor(
         itemId: String,
         title: String,
         isUrgent: Boolean,
+        deliveryMode: DeliveryMode,
     ): PendingIntent {
         val intent = Intent(context, AlarmFiredReceiver::class.java).apply {
             action = AlarmFiredReceiver.ACTION_ALARM_FIRED
@@ -129,6 +138,7 @@ class AndroidAlarmScheduler @Inject constructor(
             putExtra(AlarmFiredReceiver.EXTRA_ITEM_ID, itemId)
             putExtra(AlarmFiredReceiver.EXTRA_TITLE, title)
             putExtra(AlarmFiredReceiver.EXTRA_IS_URGENT, isUrgent)
+            putExtra(AlarmFiredReceiver.EXTRA_DELIVERY_MODE, deliveryMode.name)
         }
         return PendingIntent.getBroadcast(
             context,

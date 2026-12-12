@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.crispvanelabs.diemleaf.core.database.dao.AlarmTriggerDao
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.Priority
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -62,12 +63,16 @@ class RecurrenceHorizonWorker(
         for (trigger in upcoming) {
             val details = itemMap[trigger.itemId] ?: continue
             val isUrgent = details.item.isFlagged || details.item.priority >= Priority.HIGH.level
+            val mode = details.alerts.firstOrNull()
+                ?.let { runCatching { DeliveryMode.valueOf(it.deliveryMode) }.getOrNull() }
+                ?: DeliveryMode.SILENT_POPUP
             scheduler.scheduleTrigger(
                 triggerId = trigger.triggerId,
                 itemId = trigger.itemId,
                 title = details.item.title,
                 isUrgent = isUrgent,
                 fireAtEpochMs = trigger.fireAtEpochMs,
+                deliveryMode = mode,
             )
         }
         return Result.success()

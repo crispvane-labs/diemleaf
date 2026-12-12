@@ -36,6 +36,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val triggerId = intent.getLongExtra(EXTRA_TRIGGER_ID, 0L)
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, triggerId.toInt())
 
+        AudibleAlarmPlayer.stop()
         NotificationManagerCompat.from(context).cancel(notificationId)
 
         val pendingResult = goAsync()
@@ -51,6 +52,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 val nowMs = Instant.now().toEpochMilli()
 
                 when (action) {
+                    ACTION_DISMISS_ALARM -> {
+                        alarmTriggerDao.updateState(triggerId, "DISMISSED")
+                    }
                     ACTION_COMPLETE -> {
                         scheduleItemDao.markCompleted(itemId, nowMs)
                         alarmTriggerDao.updateState(triggerId, "DISMISSED")
@@ -91,6 +95,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val ACTION_DISMISS_ALARM = "com.crispvanelabs.diemleaf.ACTION_DISMISS_ALARM"
         const val ACTION_COMPLETE = "com.crispvanelabs.diemleaf.ACTION_COMPLETE"
         const val ACTION_SNOOZE_15M = "com.crispvanelabs.diemleaf.ACTION_SNOOZE_15M"
         const val ACTION_SNOOZE_1H = "com.crispvanelabs.diemleaf.ACTION_SNOOZE_1H"

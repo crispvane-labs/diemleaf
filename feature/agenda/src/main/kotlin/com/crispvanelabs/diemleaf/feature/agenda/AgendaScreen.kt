@@ -1,6 +1,7 @@
 package com.crispvanelabs.diemleaf.feature.agenda
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import com.crispvanelabs.diemleaf.core.model.ItemKind
 
 @Composable
 fun AgendaScreen(
+    onOpenCalendarEvent: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AgendaViewModel = hiltViewModel(),
 ) {
@@ -115,6 +117,7 @@ fun AgendaScreen(
                     entry = entry,
                     onComplete = { viewModel.onMarkCompleted(entry.itemId) },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
+                    onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
                 )
             }
         }
@@ -138,6 +141,7 @@ fun AgendaScreen(
                     entry = entry,
                     onComplete = { viewModel.onMarkCompleted(entry.itemId) },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
+                    onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
                 )
             }
         }
@@ -153,10 +157,16 @@ private fun AgendaEntryCard(
     entry: AgendaEntryUi,
     onComplete: () -> Unit,
     onTogglePinned: () -> Unit,
+    onOpenCalendarEvent: () -> Unit = {},
 ) {
+    val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isCalendarEvent) Modifier.clickable(onClick = onOpenCalendarEvent)
+                else Modifier
+            )
             .semantics(mergeDescendants = true) {},
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

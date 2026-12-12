@@ -47,6 +47,17 @@ interface MarkdownVaultStorage {
             }
         }
     }
+
+    fun deleteAllForItem(itemShortId: String) {
+        val suffix = "-$itemShortId.md"
+        for (folder in listOf(MarkdownItemCodec.FOLDER_CALENDAR, MarkdownItemCodec.FOLDER_REMINDERS)) {
+            listMarkdownFiles(folder).forEach { meta ->
+                if (meta.fileName.endsWith(suffix)) {
+                    deleteFile(folder, meta.fileName)
+                }
+            }
+        }
+    }
 }
 
 class LocalFileVaultStorage(

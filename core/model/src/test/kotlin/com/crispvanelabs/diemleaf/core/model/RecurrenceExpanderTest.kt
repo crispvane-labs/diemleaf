@@ -120,4 +120,41 @@ class RecurrenceExpanderTest {
         val occurrences = RecurrenceExpander.expand(item, start, farFuture, maxOccurrences = 50)
         assertEquals(50, occurrences.size)
     }
+
+    @Test
+    fun monthlyNextToLastWeekdayAndYearlyMultiMonthOrdinalExpandCorrectly() {
+        val utc = ZoneId.of("UTC")
+        // Dec 2026: Thu Dec 31 is last weekday (-1), Wed Dec 30 is next-to-last weekday (-2)
+        val start = ZonedDateTime.of(LocalDate.of(2026, 12, 1), LocalTime.of(9, 0), utc).toInstant()
+        val monthlyItem = ScheduleItem(
+            id = "m-ord",
+            collectionId = "work",
+            kind = ItemKind.EVENT,
+            title = "Payroll review",
+            startInstant = start,
+            zoneId = utc,
+            rrule = "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-2",
+        )
+        val decEnd = ZonedDateTime.of(LocalDate.of(2026, 12, 31), LocalTime.MAX, utc).toInstant()
+        val monthlyOccs = RecurrenceExpander.expand(monthlyItem, start, decEnd)
+        assertEquals(1, monthlyOccs.size)
+        assertEquals(LocalDate.of(2026, 12, 30), monthlyOccs[0].startInstant.atZone(utc).toLocalDate())
+
+        // Yearly in Jun & Dec on the first Monday
+        val yearlyItem = ScheduleItem(
+            id = "y-multi",
+            collectionId = "work",
+            kind = ItemKind.EVENT,
+            title = "Semi-annual board sync",
+            startInstant = ZonedDateTime.of(LocalDate.of(2027, 1, 1), LocalTime.of(10, 0), utc).toInstant(),
+            zoneId = utc,
+            rrule = "FREQ=YEARLY;BYMONTH=6,12;BYDAY=MO;BYSETPOS=1",
+        )
+        val yEnd = ZonedDateTime.of(LocalDate.of(2027, 12, 31), LocalTime.MAX, utc).toInstant()
+        val yearlyOccs = RecurrenceExpander.expand(yearlyItem, yearlyItem.startInstant!!, yEnd)
+        assertEquals(
+            listOf(LocalDate.of(2027, 6, 7), LocalDate.of(2027, 12, 6)),
+            yearlyOccs.map { it.startInstant.atZone(utc).toLocalDate() },
+        )
+    }
 }
