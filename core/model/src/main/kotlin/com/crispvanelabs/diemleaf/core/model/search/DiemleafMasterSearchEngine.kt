@@ -1031,16 +1031,21 @@ object DiemleafSearchHelpCatalog {
     )
 
     val howToGuideSections: List<Pair<String, String>> = listOf(
-        "1. Navigation & Dual Bottom Bar" to
-            "Use the bottom row to switch between Calendar, Reminders, and Integrated list view. Tap the centered macOS-blue Quick Add button in the row directly above the bottom tabs to capture events, reminders, or unscheduled notes from anywhere. Selected buttons always display a plain-text tick symbol before the first character.",
-        "2. Quick Add, English Number Words & Auto-Unscheduled" to
-            "Type dates, times, durations, and repeat counts in digits or plain English words (for example: 'Biology study tomorrow at two thirty pm for forty five minutes repeat daily for five occurrences'). If you type text without any date or time and tap Save to Diemleaf, your note is saved automatically into Unscheduled (Unscheduled_Diemleaf/).",
-        "3. Filter, Search & Sort Inside Every Tab" to
-            "Every Calendar, Reminders, and Integrated tab provides Filter, Search, and Sort buttons at the top:\n" +
-            "- Filter: Access Today, Pinned, Tags, and Unscheduled in one tap.\n" +
+        "Filter, Search, Sort & Settings Inside Every Tab" to
+            "Every Calendar, Reminders, and Integrated tab provides Filter, Search, Sort, and Settings buttons at the top:\n" +
+            "- Filter: Access Today, Pinned, Tags (full-screen pane), and Unscheduled in one tap.\n" +
             "- Search: Run offline Tockslip and Sheafmark Boolean and Master Search commands in volatile memory with zero search-history logging.\n" +
-            "- Sort: Order items alphabetically (A to Z or Z to A) or by date/recency (Oldest to Newest or Newest to Oldest).",
-        "4. What Commands to Type in the Search Box" to
+            "- Sort: Order items alphabetically (A to Z or Z to A) or by date/recency (Oldest to Newest or Newest to Oldest).\n" +
+            "- Settings: Open app preferences, How To guides, and the Search Operator & Command Reference.",
+        "Navigation & Dual Bottom Bar" to
+            "Use the bottom row to switch between Calendar, Reminders, and Integrated list view. Tap the centered macOS-blue Quick Add button in the row directly above the bottom tabs to capture events, reminders, or unscheduled notes from anywhere. Selected buttons always display a plain-text tick symbol before the first character.",
+        "Plain-Text-Only Sanctuary (No Auto-URLs or Graphical Emoji)" to
+            "Diemleaf enforces 100% plain UTF-8 text across every field and screen. Web addresses remain inert plain text (never auto-converted into clickable phishing links), and ASCII sequences like ':)' remain literal characters (never auto-converted into graphical emojis or emoticons).",
+        "Quick Add, English Number Words & Auto-Unscheduled" to
+            "Type dates, times, durations, and repeat counts in digits or plain English words (for example: 'Biology study tomorrow at two thirty pm for forty five minutes repeat daily for five occurrences'). If you type text without any date or time and tap Save to Diemleaf, your note is saved automatically into Unscheduled (Unscheduled_Diemleaf/).",
+        "Set Time Number Pad, Alarms & Live Markdown Sync" to
+            "In Set Time, tap the bottom-left keyboard icon to open the numeric keypad with Hour digits auto-highlighted; tap Minutes to auto-highlight Minutes. Audible and vibration alarms play for at most 5 minutes and adjust with your physical volume buttons. Single-instance Markdown folders (Calendar_Diemleaf, Reminders_Diemleaf, Unscheduled_Diemleaf, Settings_Diemleaf) sync bi-directionally with local storage or your chosen cloud folder via Android Storage Access Framework.",
+        "What Commands to Type in the Search Box" to
             "Combine keywords and operators with no space after ':' or '-':\n" +
             "- Require all words: math study  or  math AND study\n" +
             "- Match either word: exam OR quiz  or  exam | quiz\n" +
@@ -1051,9 +1056,5 @@ object DiemleafSearchHelpCatalog {
             "- Tag triage: has:tag, is:untagged, -has:tag, tag:school*, #homework, -tag:archive\n" +
             "- Title & file path scope: intitle:\"weekly review\", filename:2026, inpath:Calendar_Diemleaf\n" +
             "- Dates & states: after:2026-12-01, before:2026-12-31, is:pinned, is:repeating, is:event, is:reminder, is:open, is:completed, priority:high",
-        "5. Plain-Text-Only Sanctuary (No Auto-URLs or Graphical Emoji)" to
-            "Diemleaf enforces 100% plain UTF-8 text across every field and screen. Web addresses remain inert plain text (never auto-converted into clickable phishing links), and ASCII sequences like ':)' remain literal characters (never auto-converted into graphical emojis or emoticons).",
-        "6. Set Time Number Pad, Alarms & Live Markdown Sync" to
-            "In Set Time, tap the bottom-left keyboard icon to open the numeric keypad with Hour digits auto-highlighted; tap Minutes to auto-highlight Minutes. Audible and vibration alarms play for at most 5 minutes and adjust with your physical volume buttons. Single-instance Markdown folders (Calendar_Diemleaf, Reminders_Diemleaf, Unscheduled_Diemleaf, Settings_Diemleaf) sync bi-directionally with local storage or your chosen cloud folder via Android Storage Access Framework.",
-    )
+    ).sortedBy { it.first.lowercase() }
 }

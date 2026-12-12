@@ -111,4 +111,25 @@ class DiemleafMasterSearchEngineTest {
         assertFalse(clean.contains("\uD83D\uDD25"))
         assertFalse(clean.contains("\uFE0F"))
     }
+
+    @Test
+    fun howToAndSearchReferenceNestedButtonsSortAlphabetically() {
+        val howToTitles = DiemleafSearchHelpCatalog.howToGuideSections.map { it.first }
+        assertEquals(howToTitles.sortedBy { it.lowercase() }, howToTitles)
+
+        val categories = DiemleafSearchHelpCatalog.operators
+            .map { it.category }
+            .distinct()
+            .sortedBy { it.lowercase() }
+        assertEquals(
+            listOf(
+                "Core Boolean",
+                "Date & Schedule Filters",
+                "Scoped Fields",
+                "Tags & Triage",
+                "Wildcard & Proximity",
+            ),
+            categories,
+        )
+    }
 }

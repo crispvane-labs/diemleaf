@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,56 +70,57 @@ private enum class SettingsMenuSection(
     val title: String,
     val searchKeywords: String,
 ) {
-    HOW_TO(
-        title = "How To",
-        searchKeywords = "how to usage guide tutorial quick add english words commands search box filter sort widgets repeat alarms markdown",
-    ),
-    MARKDOWN_VAULT(
-        title = "Markdown Notes Folder & Live Sync",
-        searchKeywords = "markdown notes folder live sync choose folder sync now reset local google drive onedrive dropbox icloud calendar_diemleaf reminders_diemleaf unscheduled_diemleaf settings_diemleaf",
-    ),
-    LIGHT_DARK_MODE(
-        title = "Light or Dark Mode",
-        searchKeywords = "light or dark mode theme appearance macos auto system",
-    ),
-    TIMEZONE_DST(
-        title = "Region, Time Zone & Daylight Saving Sync",
-        searchKeywords = "region time zone daylight saving dst clock utc iana sync",
+    ABOUT(
+        title = "About",
+        searchKeywords = "about diemleaf version package architecture android offline plain text",
     ),
     ALARM_HEALTH(
         title = "Alarm & Notification Health",
         searchKeywords = "alarm notification health exact alarms five minutes volume vibration",
     ),
-    ZERO_PII_PRIVACY(
-        title = "Zero-PII Local-First Privacy",
-        searchKeywords = "zero-pii local-first privacy offline zero internet permission no analytics",
-    ),
-    OFFLINE_PORTABILITY(
-        title = "Offline Data Portability",
-        searchKeywords = "offline data portability export import ics rfc 5545 backup calendar",
-    ),
-    SEARCH_REFERENCE(
-        title = "Search Operator & Command Reference",
-        searchKeywords = "search operator command reference core boolean wildcard proximity tags triage scoped fields date schedule filters and or not around prefix has:tag is:untagged tag intitle filename after before is:pinned tockslip sheafmark",
+    HOW_TO(
+        title = "How To",
+        searchKeywords = "how to usage guide tutorial quick add english words commands search box filter sort widgets repeat alarms markdown",
     ),
     LEGAL_LICENSES(
         title = "Legal & Licenses",
         searchKeywords = "legal licenses apache open source notices trademark consumer law copyright",
     ),
+    LIGHT_DARK_MODE(
+        title = "Light or Dark Mode",
+        searchKeywords = "light or dark mode theme appearance macos auto system",
+    ),
+    MARKDOWN_VAULT(
+        title = "Markdown Notes Folder & Live Sync",
+        searchKeywords = "markdown notes folder live sync choose folder sync now reset local google drive onedrive dropbox icloud calendar_diemleaf reminders_diemleaf unscheduled_diemleaf settings_diemleaf",
+    ),
+    OFFLINE_PORTABILITY(
+        title = "Offline Data Portability",
+        searchKeywords = "offline data portability export import ics rfc 5545 backup calendar",
+    ),
     PRIVACY_SECURITY(
         title = "Privacy & Security",
         searchKeywords = "privacy policy security owasp masvs air-gap zero internet australian privacy act eu ai act gdpr",
     ),
-    ABOUT(
-        title = "About",
-        searchKeywords = "about diemleaf version package architecture android offline plain text",
+    TIMEZONE_DST(
+        title = "Region, Time Zone & Daylight Saving Sync",
+        searchKeywords = "region time zone daylight saving dst clock utc iana sync",
     ),
     REPORT_CONCERN(
         title = "Report a Concern",
         searchKeywords = "report a concern feedback accessibility bug vulnerability disclosure",
     ),
+    SEARCH_REFERENCE(
+        title = "Search Operator & Command Reference",
+        searchKeywords = "search operator command reference core boolean wildcard proximity tags triage scoped fields date schedule filters and or not around prefix has:tag is:untagged tag intitle filename after before is:pinned tockslip sheafmark",
+    ),
+    ZERO_PII_PRIVACY(
+        title = "Zero-PII Local-First Privacy",
+        searchKeywords = "zero-pii local-first privacy offline zero internet permission no analytics",
+    ),
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit = {},
@@ -137,7 +140,10 @@ fun SettingsScreen(
     var expandedSearchRefCategory by rememberSaveable { mutableStateOf<String?>(null) }
 
     val searchReferenceCategories = remember {
-        DiemleafSearchHelpCatalog.operators.map { it.category }.distinct()
+        DiemleafSearchHelpCatalog.operators
+            .map { it.category }
+            .distinct()
+            .sortedBy { it.lowercase() }
     }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
@@ -154,7 +160,9 @@ fun SettingsScreen(
     )
 
     val parsedSettingsQuery = DiemleafMasterSearchEngine.parse(settingsQuery)
-    val visibleSections = SettingsMenuSection.entries.filter { section ->
+    val visibleSections = SettingsMenuSection.entries
+        .sortedBy { it.title.lowercase() }
+        .filter { section ->
         if (settingsQuery.isBlank()) {
             true
         } else {
@@ -276,7 +284,9 @@ fun SettingsScreen(
                                 when (section) {
                                     // Sections 1 to 6 converted into individual nested buttons under 'How To'
                                     SettingsMenuSection.HOW_TO -> {
-                                        DiemleafSearchHelpCatalog.howToGuideSections.forEach { (headingText, bodyText) ->
+                                        DiemleafSearchHelpCatalog.howToGuideSections
+                                            .sortedBy { it.first.lowercase() }
+                                            .forEach { (headingText, bodyText) ->
                                             val subExpanded = expandedHowToHeading == headingText
                                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 NestedSettingsMenuButton(
@@ -316,7 +326,10 @@ fun SettingsScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
                                             OutlinedButton(
                                                 onClick = { folderPickerLauncher.launch(null) },
                                                 colors = DiemleafButtonStyles.outlinedActionColors(),
@@ -325,6 +338,16 @@ fun SettingsScreen(
                                             ) {
                                                 Text("Choose Folder")
                                             }
+                                            if (state.vaultSync.isCustomSafFolder) {
+                                                OutlinedButton(
+                                                    onClick = viewModel::onResetVaultFolder,
+                                                    colors = DiemleafButtonStyles.outlinedActionColors(),
+                                                    border = DiemleafButtonStyles.crispOutlineBorder(),
+                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                ) {
+                                                    Text("Reset to Local Default")
+                                                }
+                                            }
                                             OutlinedButton(
                                                 onClick = viewModel::onSyncVaultNow,
                                                 colors = DiemleafButtonStyles.outlinedActionColors(),
@@ -332,16 +355,6 @@ fun SettingsScreen(
                                                 modifier = Modifier.heightIn(min = 48.dp),
                                             ) {
                                                 Text("Sync Now")
-                                            }
-                                        }
-                                        if (state.vaultSync.isCustomSafFolder) {
-                                            OutlinedButton(
-                                                onClick = viewModel::onResetVaultFolder,
-                                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("Reset to Local Default")
                                             }
                                         }
                                         state.vaultSync.statusMessage?.let { warning ->
@@ -361,11 +374,11 @@ fun SettingsScreen(
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             ThemeModeSelectableChip(
-                                                label = "Light",
-                                                icon = Icons.Outlined.LightMode,
-                                                selected = state.themeMode == ThemeMode.LIGHT,
+                                                label = "Auto",
+                                                icon = Icons.Outlined.SettingsBrightness,
+                                                selected = state.themeMode == ThemeMode.SYSTEM,
                                                 isLightMode = isLightMode,
-                                                onClick = { viewModel.onThemeModeSelected(ThemeMode.LIGHT) },
+                                                onClick = { viewModel.onThemeModeSelected(ThemeMode.SYSTEM) },
                                             )
                                             ThemeModeSelectableChip(
                                                 label = "Dark",
@@ -375,11 +388,11 @@ fun SettingsScreen(
                                                 onClick = { viewModel.onThemeModeSelected(ThemeMode.DARK) },
                                             )
                                             ThemeModeSelectableChip(
-                                                label = "Auto",
-                                                icon = Icons.Outlined.SettingsBrightness,
-                                                selected = state.themeMode == ThemeMode.SYSTEM,
+                                                label = "Light",
+                                                icon = Icons.Outlined.LightMode,
+                                                selected = state.themeMode == ThemeMode.LIGHT,
                                                 isLightMode = isLightMode,
-                                                onClick = { viewModel.onThemeModeSelected(ThemeMode.SYSTEM) },
+                                                onClick = { viewModel.onThemeModeSelected(ThemeMode.LIGHT) },
                                             )
                                         }
                                     }
@@ -409,15 +422,10 @@ fun SettingsScreen(
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(
-                                                onClick = viewModel::refreshHealth,
-                                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("Refresh")
-                                            }
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
                                             if (!state.alarmHealth.notificationsEnabled) {
                                                 OutlinedButton(
                                                     onClick = {
@@ -447,6 +455,14 @@ fun SettingsScreen(
                                                 ) {
                                                     Text("Enable Exact Alarms")
                                                 }
+                                            }
+                                            OutlinedButton(
+                                                onClick = viewModel::refreshHealth,
+                                                colors = DiemleafButtonStyles.outlinedActionColors(),
+                                                border = DiemleafButtonStyles.crispOutlineBorder(),
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                            ) {
+                                                Text("Refresh")
                                             }
                                         }
                                     }
@@ -594,7 +610,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc12)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc13)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }

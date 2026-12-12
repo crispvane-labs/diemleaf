@@ -32,7 +32,6 @@ import javax.inject.Inject
 enum class ReminderFilter(val label: String) {
     ALL("All"),
     INBOX("Inbox"),
-    SCHEDULED("Scheduled"),
     TIME_BLOCKED("Time-Blocked"),
     HIGH_PRIORITY("High Priority"),
 }
@@ -91,7 +90,6 @@ class RemindersViewModel @Inject constructor(
                 val matchesFilter = when (filter) {
                     ReminderFilter.ALL -> true
                     ReminderFilter.INBOX -> item.startInstant == null
-                    ReminderFilter.SCHEDULED -> item.startInstant != null
                     ReminderFilter.TIME_BLOCKED -> item.kind == ItemKind.TIME_BLOCK
                     ReminderFilter.HIGH_PRIORITY -> item.priority == Priority.HIGH || item.isFlagged
                 }
