@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -180,32 +181,19 @@ fun SettingsScreen(
         expandedSectionName = if (expandedSectionName == section.name) null else section.name
     }
 
+    BackHandler(onBack = onBack)
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-                OutlinedButton(
-                    onClick = onBack,
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Back")
-                }
-            }
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
+            )
         }
 
         // 1. First button nested under 'Settings': 'Search Settings'
@@ -610,7 +598,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc13)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc14)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
