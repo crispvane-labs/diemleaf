@@ -137,6 +137,7 @@ private val MONTH_LABELS = listOf(
 fun CalendarEventEditorSheet(
     eventId: String,
     onDismiss: () -> Unit,
+    sheetTitle: String = "Edit Calendar Event",
     viewModel: CalendarEventEditorViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(eventId) {
@@ -173,7 +174,7 @@ fun CalendarEventEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Edit Calendar Event",
+                    text = sheetTitle,
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.semantics { heading() },
                 )

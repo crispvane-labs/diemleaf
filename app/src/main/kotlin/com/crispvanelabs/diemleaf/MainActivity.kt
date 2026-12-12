@@ -315,6 +315,7 @@ private fun DiemleafAppShell(
     var quickAddSourceNoteId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var editingCalendarEventId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingCalendarEventSheetTitle by rememberSaveable { mutableStateOf("Edit Calendar Event") }
     var editingReminderId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var calendarTodayJumpSignal by rememberSaveable { mutableIntStateOf(0) }
@@ -576,7 +577,10 @@ private fun DiemleafAppShell(
                 )
                 FilterOverlayView.NONE -> when (activeTab) {
                     PrimaryTab.CALENDAR -> CalendarScreen(
-                        onOpenCalendarEvent = { editingCalendarEventId = it },
+                        onOpenCalendarEvent = {
+                            editingCalendarEventSheetTitle = "Edit Calendar Event"
+                            editingCalendarEventId = it
+                        },
                         onOpenReminder = { editingReminderId = it },
                         todayJumpSignal = calendarTodayJumpSignal,
                         selectedTagFilter = selectedTagFilter,
@@ -585,13 +589,19 @@ private fun DiemleafAppShell(
                     )
                     PrimaryTab.REMINDERS -> RemindersScreen(
                         onOpenReminder = { editingReminderId = it },
-                        onOpenCalendarEvent = { editingCalendarEventId = it },
+                        onOpenCalendarEvent = {
+                            editingCalendarEventSheetTitle = "Edit Reminder"
+                            editingCalendarEventId = it
+                        },
                         selectedTagFilter = selectedTagFilter,
                         searchQuery = masterSearchQuery,
                         sortOption = activeSortOption,
                     )
                     PrimaryTab.INTEGRATED -> IntegratedListScreen(
-                        onOpenCalendarEvent = { editingCalendarEventId = it },
+                        onOpenCalendarEvent = {
+                            editingCalendarEventSheetTitle = "Edit Calendar Event"
+                            editingCalendarEventId = it
+                        },
                         onOpenReminder = { editingReminderId = it },
                         selectedTagFilter = selectedTagFilter,
                         searchQuery = masterSearchQuery,
@@ -626,8 +636,10 @@ private fun DiemleafAppShell(
     editingCalendarEventId?.let { eventId ->
         CalendarEventEditorSheet(
             eventId = eventId,
+            sheetTitle = editingCalendarEventSheetTitle,
             onDismiss = {
                 editingCalendarEventId = null
+                editingCalendarEventSheetTitle = "Edit Calendar Event"
                 coroutineScope.launch { DiemleafWidgetUpdater.refreshAll(context) }
             },
         )
