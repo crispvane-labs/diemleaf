@@ -11,6 +11,8 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toAlertEntities
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
+import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
+import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
 import com.crispvanelabs.diemleaf.core.interop.IcsExporter
 import com.crispvanelabs.diemleaf.core.interop.IcsImporter
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmHealthStatus
@@ -31,6 +33,7 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val alarmHealth: AlarmHealthStatus,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val statusMessage: String? = null,
     val isBusy: Boolean = false,
 )
@@ -38,6 +41,7 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val alarmScheduler: AlarmScheduler,
+    private val themePreferences: ThemePreferencesRepository,
     private val collectionDao: CollectionDao,
     private val scheduleItemDao: ScheduleItemDao,
     @ApplicationContext private val appContext: Context,
@@ -47,6 +51,20 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(alarmHealth = alarmScheduler.getHealthStatus())
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            themePreferences.themeMode.collect { mode ->
+                _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+    }
+
+    fun onThemeModeSelected(mode: ThemeMode) {
+        viewModelScope.launch {
+            themePreferences.setThemeMode(mode)
+        }
+    }
 
     fun refreshHealth() {
         _uiState.update { it.copy(alarmHealth = alarmScheduler.getHealthStatus()) }

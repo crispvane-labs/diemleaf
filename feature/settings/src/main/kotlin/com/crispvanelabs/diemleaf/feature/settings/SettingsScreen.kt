@@ -17,9 +17,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmSchedulingMode
 
 @Composable
@@ -62,6 +69,60 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() },
             )
+        }
+
+        item(key = "appearance_card") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Light or Dark Mode",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = "Choose macOS Light, macOS Dark, or follow your device system theme.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = state.themeMode == ThemeMode.LIGHT,
+                            onClick = { viewModel.onThemeModeSelected(ThemeMode.LIGHT) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            label = { Text("Light") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.LightMode, contentDescription = null)
+                            },
+                        )
+                        FilterChip(
+                            selected = state.themeMode == ThemeMode.DARK,
+                            onClick = { viewModel.onThemeModeSelected(ThemeMode.DARK) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            label = { Text("Dark") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.DarkMode, contentDescription = null)
+                            },
+                        )
+                        FilterChip(
+                            selected = state.themeMode == ThemeMode.SYSTEM,
+                            onClick = { viewModel.onThemeModeSelected(ThemeMode.SYSTEM) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            label = { Text("Auto") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.SettingsBrightness, contentDescription = null)
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         item(key = "privacy_card") {

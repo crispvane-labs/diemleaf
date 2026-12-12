@@ -2,13 +2,16 @@ package com.crispvanelabs.diemleaf
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
+import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
 import com.crispvanelabs.diemleaf.feature.agenda.AgendaScreen
 import com.crispvanelabs.diemleaf.feature.agenda.IntegratedListScreen
@@ -52,68 +59,123 @@ import com.crispvanelabs.diemleaf.feature.quickadd.QuickAddBottomSheet
 import com.crispvanelabs.diemleaf.feature.reminders.RemindersScreen
 import com.crispvanelabs.diemleaf.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var themePreferences: ThemePreferencesRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DiemleafTheme {
+            val themeMode by themePreferences.themeMode.collectAsStateWithLifecycle(
+                initialValue = ThemeMode.SYSTEM,
+            )
+            val isDark = when (themeMode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+
+            LaunchedEffect(isDark) {
+                val barStyle = if (isDark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    )
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+
+            DiemleafTheme(darkTheme = isDark) {
                 DiemleafAppShell()
             }
         }
     }
 }
 
-private enum class AppDestination(
+private enum class PrimaryTab(
     val labelRes: Int,
     val icon: ImageVector,
-    val selectedIcon: ImageVector = icon,
-    val showInBottomBar: Boolean = true,
 ) {
     CALENDAR(R.string.nav_calendar, Icons.Outlined.CalendarMonth),
     REMINDERS(R.string.nav_reminders, Icons.Outlined.CheckCircle),
     INTEGRATED(R.string.nav_integrated, Icons.AutoMirrored.Outlined.EventNote),
-    PINNED(R.string.nav_pinned, Icons.Outlined.StarOutline, Icons.Filled.Star),
-    TODAY(R.string.nav_today, Icons.Outlined.Today),
-    SETTINGS(R.string.nav_settings, Icons.Outlined.Settings, showInBottomBar = false),
+}
+
+private enum class TopOverlayView {
+    NONE,
+    PINNED,
+    TODAY,
+    SETTINGS,
 }
 
 @Composable
 private fun DiemleafAppShell() {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestination.TODAY) }
+    var activeTab by rememberSaveable { mutableStateOf(PrimaryTab.CALENDAR) }
+    var activeOverlay by rememberSaveable { mutableStateOf(TopOverlayView.NONE) }
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
+
+    val showTodayInTopRow = activeTab == PrimaryTab.REMINDERS || activeTab == PrimaryTab.INTEGRATED
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            AppDestination.entries
-                .filter { it.showInBottomBar }
-                .forEach { destination ->
-                    val isSelected = destination == currentDestination
-                    item(
-                        icon = {
-                            Icon(
-                                imageVector = if (isSelected) destination.selectedIcon else destination.icon,
-                                contentDescription = stringResource(destination.labelRes),
-                            )
-                        },
-                        label = { Text(stringResource(destination.labelRes)) },
-                        selected = isSelected,
-                        onClick = { currentDestination = destination },
-                    )
-                }
+            PrimaryTab.entries.forEach { tab ->
+                val isSelected = activeOverlay == TopOverlayView.NONE && tab == activeTab
+                item(
+                    icon = {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = stringResource(tab.labelRes),
+                        )
+                    },
+                    label = { Text(stringResource(tab.labelRes)) },
+                    selected = isSelected,
+                    onClick = {
+                        activeTab = tab
+                        activeOverlay = TopOverlayView.NONE
+                    },
+                )
+            }
         }
     ) {
         Scaffold(
             topBar = {
                 DiemleafTopRow(
-                    isSettingsSelected = currentDestination == AppDestination.SETTINGS,
-                    onSettingsClick = { currentDestination = AppDestination.SETTINGS },
+                    isPinnedSelected = activeOverlay == TopOverlayView.PINNED,
+                    showTodayButton = showTodayInTopRow,
+                    isTodaySelected = activeOverlay == TopOverlayView.TODAY,
+                    isSettingsSelected = activeOverlay == TopOverlayView.SETTINGS,
+                    onPinnedClick = {
+                        activeOverlay = if (activeOverlay == TopOverlayView.PINNED) {
+                            TopOverlayView.NONE
+                        } else {
+                            TopOverlayView.PINNED
+                        }
+                    },
+                    onTodayClick = {
+                        activeOverlay = if (activeOverlay == TopOverlayView.TODAY) {
+                            TopOverlayView.NONE
+                        } else {
+                            TopOverlayView.TODAY
+                        }
+                    },
+                    onSettingsClick = {
+                        activeOverlay = if (activeOverlay == TopOverlayView.SETTINGS) {
+                            TopOverlayView.NONE
+                        } else {
+                            TopOverlayView.SETTINGS
+                        }
+                    },
                 )
             },
             floatingActionButton = {
-                if (currentDestination != AppDestination.SETTINGS) {
+                if (activeOverlay != TopOverlayView.SETTINGS) {
                     FloatingActionButton(onClick = { showQuickAdd = true }) {
                         Icon(
                             imageVector = Icons.Filled.Add,
@@ -128,13 +190,15 @@ private fun DiemleafAppShell() {
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (currentDestination) {
-                    AppDestination.TODAY -> AgendaScreen()
-                    AppDestination.CALENDAR -> CalendarScreen()
-                    AppDestination.REMINDERS -> RemindersScreen()
-                    AppDestination.INTEGRATED -> IntegratedListScreen()
-                    AppDestination.PINNED -> PinnedListScreen()
-                    AppDestination.SETTINGS -> SettingsScreen()
+                when (activeOverlay) {
+                    TopOverlayView.PINNED -> PinnedListScreen()
+                    TopOverlayView.TODAY -> AgendaScreen()
+                    TopOverlayView.SETTINGS -> SettingsScreen()
+                    TopOverlayView.NONE -> when (activeTab) {
+                        PrimaryTab.CALENDAR -> CalendarScreen()
+                        PrimaryTab.REMINDERS -> RemindersScreen()
+                        PrimaryTab.INTEGRATED -> IntegratedListScreen()
+                    }
                 }
             }
         }
@@ -146,12 +210,19 @@ private fun DiemleafAppShell() {
 }
 
 /**
- * Identically sized blank top row (80dp content height matching Material 3 NavigationBar)
- * with the Settings button anchored cleanly in the top-left corner.
+ * Top action row (80dp content height matching Material 3 NavigationBar):
+ * - Left corner: Pinned (Star symbol) on Calendar, Reminders, and Integrated
+ * - Next to Pinned: Today on Reminders and Integrated
+ * - Right corner: Settings
  */
 @Composable
 private fun DiemleafTopRow(
+    isPinnedSelected: Boolean,
+    showTodayButton: Boolean,
+    isTodaySelected: Boolean,
     isSettingsSelected: Boolean,
+    onPinnedClick: () -> Unit,
+    onTodayClick: () -> Unit,
     onSettingsClick: () -> Unit,
 ) {
     Surface(
@@ -166,44 +237,77 @@ private fun DiemleafTopRow(
                 .height(80.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val containerColor = if (isSettingsSelected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            }
-            val contentColor = if (isSettingsSelected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+            TopRowActionButton(
+                label = stringResource(R.string.nav_pinned),
+                icon = if (isPinnedSelected) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                selected = isPinnedSelected,
+                onClick = onPinnedClick,
+            )
+
+            if (showTodayButton) {
+                TopRowActionButton(
+                    label = stringResource(R.string.nav_today),
+                    icon = Icons.Outlined.Today,
+                    selected = isTodaySelected,
+                    onClick = onTodayClick,
+                )
             }
 
-            Surface(
-                color = containerColor,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .sizeIn(minWidth = 64.dp, minHeight = 56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onSettingsClick),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = stringResource(R.string.nav_settings),
-                        tint = contentColor,
-                    )
-                    Text(
-                        text = stringResource(R.string.nav_settings),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = contentColor,
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.weight(1f))
+
+            TopRowActionButton(
+                label = stringResource(R.string.nav_settings),
+                icon = Icons.Outlined.Settings,
+                selected = isSettingsSelected,
+                onClick = onSettingsClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopRowActionButton(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        color = containerColor,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .sizeIn(minWidth = 64.dp, minHeight = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentColor,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+            )
         }
     }
 }
