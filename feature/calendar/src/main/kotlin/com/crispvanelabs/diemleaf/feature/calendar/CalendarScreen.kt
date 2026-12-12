@@ -51,14 +51,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
 import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 import java.time.DayOfWeek
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -72,6 +73,8 @@ fun CalendarScreen(
     onOpenReminder: (String) -> Unit = {},
     todayJumpSignal: Int = 0,
     selectedTagFilter: String? = null,
+    searchQuery: String = "",
+    sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
@@ -85,6 +88,14 @@ fun CalendarScreen(
 
     LaunchedEffect(selectedTagFilter) {
         viewModel.setTagFilter(selectedTagFilter)
+    }
+
+    LaunchedEffect(searchQuery) {
+        viewModel.setSearchQuery(searchQuery)
+    }
+
+    LaunchedEffect(sortOption) {
+        viewModel.setSortOption(sortOption)
     }
 
     var showMonthJumpDialog by remember { mutableStateOf(false) }
@@ -367,6 +378,81 @@ fun CalendarScreen(
             }
         }
 
+        if (state.searchQuery.isNotBlank()) {
+            item(key = "global_search_header") {
+                Text(
+                    text = "All Matching Calendar & Scheduled Items (${state.globalSearchMatches.size}) • ${state.sortOption.shortLabel}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .semantics { heading() },
+                )
+            }
+            if (state.globalSearchMatches.isEmpty()) {
+                item(key = "global_search_empty") {
+                    Text(
+                        text = "No scheduled items matched search query.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                items(
+                    items = state.globalSearchMatches,
+                    key = { "gsearch-${it.itemId}-${it.sortEpochMs}" },
+                ) { entry ->
+                    val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (isCalendarEvent) onOpenCalendarEvent(entry.itemId)
+                                else onOpenReminder(entry.itemId)
+                            },
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = entry.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = entry.timeLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (entry.isPinned) {
+                                Icon(
+                                    imageVector = Icons.Filled.Star,
+                                    contentDescription = "Pinned",
+                                    tint = PINNED_STAR_YELLOW,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Edit item",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item(key = "bottom_spacer") {
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -382,15 +468,13 @@ fun CalendarScreen(
                     OutlinedTextField(
                         value = monthJumpText,
                         onValueChange = {
-                            monthJumpText = it
+                            monthJumpText = DiemleafPlainText.sanitize(it)
                             monthJumpError = null
                         },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Month (words or number)") },
                         placeholder = { Text("e.g. March, three, 3, next month") },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                        ),
+                        keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                         singleLine = true,
                     )
                     monthJumpError?.let { err ->
@@ -443,15 +527,13 @@ fun CalendarScreen(
                     OutlinedTextField(
                         value = yearJumpText,
                         onValueChange = {
-                            yearJumpText = it
+                            yearJumpText = DiemleafPlainText.sanitize(it)
                             yearJumpError = null
                         },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Year (words or number)") },
                         placeholder = { Text("e.g. 2027, twenty twenty seven, next year") },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                        ),
+                        keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                         singleLine = true,
                     )
                     yearJumpError?.let { err ->

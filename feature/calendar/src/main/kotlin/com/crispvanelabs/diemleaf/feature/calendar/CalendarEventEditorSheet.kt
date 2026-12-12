@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.model.RecurrenceRule
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
@@ -211,12 +212,10 @@ fun CalendarEventEditorSheet(
             // 1. Edit calendar title
             OutlinedTextField(
                 value = state.title,
-                onValueChange = viewModel::onTitleChanged,
+                onValueChange = { viewModel.onTitleChanged(DiemleafPlainText.sanitize(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Edit event title") },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                ),
+                keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                 singleLine = true,
             )
 
@@ -255,13 +254,11 @@ fun CalendarEventEditorSheet(
             // 3. Duration: empty textbox accepting plain English words only -> auto updates End Date/Time
             OutlinedTextField(
                 value = state.durationPlainEnglish,
-                onValueChange = viewModel::onDurationPlainEnglishChanged,
+                onValueChange = { viewModel.onDurationPlainEnglishChanged(DiemleafPlainText.sanitize(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Duration (plain English words)") },
                 placeholder = { Text("e.g. one hour, forty five minutes") },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                ),
+                keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                 supportingText = {
                     val mins = state.durationRecognizedMinutes
                     if (mins != null) {
@@ -389,12 +386,10 @@ fun CalendarEventEditorSheet(
             ) {
                 OutlinedTextField(
                     value = state.newTagInput,
-                    onValueChange = viewModel::onNewTagInputChanged,
+                    onValueChange = { viewModel.onNewTagInputChanged(DiemleafPlainText.sanitize(it)) },
                     modifier = Modifier.weight(1f),
                     label = { Text("Add tag (e.g. school, sport)") },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                    ),
+                    keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
                 )
                 OutlinedButton(
@@ -596,12 +591,10 @@ private fun RepeatConfigurationCard(
                 ) {
                     OutlinedTextField(
                         value = state.customIntervalText,
-                        onValueChange = onIntervalChanged,
+                        onValueChange = { onIntervalChanged(DiemleafPlainText.sanitize(it)) },
                         modifier = Modifier.width(110.dp),
                         placeholder = { Text("1 or two") },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                        ),
+                        keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                         singleLine = true,
                     )
                     val intervalNum = state.parsedIntervalCount ?: 1
@@ -870,12 +863,10 @@ private fun RepeatConfigurationCard(
                     Text("After", style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(
                         value = state.endOccurrencesText,
-                        onValueChange = onOccurrencesChanged,
+                        onValueChange = { onOccurrencesChanged(DiemleafPlainText.sanitize(it)) },
                         modifier = Modifier.width(126.dp),
                         placeholder = { Text("5 or five") },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                        ),
+                        keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                         singleLine = true,
                     )
                     Text("occurrences", style = MaterialTheme.typography.bodyMedium)
@@ -1123,12 +1114,10 @@ private fun TimeZonePickerDialog(
                 }
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = DiemleafPlainText.sanitize(it) },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Search city or region") },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                    ),
+                    keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
                 )
                 LazyColumn(modifier = Modifier.height(260.dp)) {

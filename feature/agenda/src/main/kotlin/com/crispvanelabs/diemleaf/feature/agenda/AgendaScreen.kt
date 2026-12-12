@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
 private val AGENDA_STAR_YELLOW = Color(0xFFFFC107)
 
@@ -50,10 +52,19 @@ private val AGENDA_STAR_YELLOW = Color(0xFFFFC107)
 fun AgendaScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
     onOpenReminder: (String) -> Unit = {},
+    searchQuery: String = "",
+    sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     modifier: Modifier = Modifier,
     viewModel: AgendaViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(searchQuery) {
+        viewModel.setSearchQuery(searchQuery)
+    }
+    LaunchedEffect(sortOption) {
+        viewModel.setSortOption(sortOption)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),

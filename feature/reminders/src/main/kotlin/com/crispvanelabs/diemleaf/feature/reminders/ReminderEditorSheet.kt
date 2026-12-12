@@ -454,12 +454,10 @@ fun ReminderEditorSheet(
 
             OutlinedTextField(
                 value = state.title,
-                onValueChange = viewModel::onTitleChanged,
+                onValueChange = { viewModel.onTitleChanged(com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sanitize(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Edit reminder title") },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                ),
+                keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                 singleLine = true,
             )
 
@@ -579,12 +577,10 @@ fun ReminderEditorSheet(
                         Text("After", style = MaterialTheme.typography.bodyMedium)
                         OutlinedTextField(
                             value = state.occurrencesText,
-                            onValueChange = viewModel::onOccurrencesTextChanged,
+                            onValueChange = { viewModel.onOccurrencesTextChanged(com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sanitize(it)) },
                             modifier = Modifier.width(120.dp),
                             placeholder = { Text("5 or five") },
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.Sentences,
-                            ),
+                            keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                             singleLine = true,
                         )
                         Text("occurrences", style = MaterialTheme.typography.bodyMedium)
@@ -638,12 +634,10 @@ fun ReminderEditorSheet(
             ) {
                 OutlinedTextField(
                     value = state.newTagInput,
-                    onValueChange = viewModel::onNewTagInputChanged,
+                    onValueChange = { viewModel.onNewTagInputChanged(com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sanitize(it)) },
                     modifier = Modifier.weight(1f),
                     label = { Text("Add tag (e.g. school, homework)") },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                    ),
+                    keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
                 )
                 OutlinedButton(

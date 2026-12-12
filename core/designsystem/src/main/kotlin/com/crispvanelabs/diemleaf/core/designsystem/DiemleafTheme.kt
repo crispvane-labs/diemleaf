@@ -8,11 +8,15 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.EmojiSupportMatch
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -169,6 +173,32 @@ object DiemleafButtonStyles {
     fun primaryFilledColors(): ButtonColors = outlinedActionColors()
 }
 
+private fun TextStyle.asPlainTextNoEmoji(): TextStyle = copy(
+    platformStyle = PlatformTextStyle(
+        emojiSupportMatch = EmojiSupportMatch.None,
+    ),
+)
+
+private val DiemleafPlainTypography: Typography = Typography().let { base ->
+    Typography(
+        displayLarge = base.displayLarge.asPlainTextNoEmoji(),
+        displayMedium = base.displayMedium.asPlainTextNoEmoji(),
+        displaySmall = base.displaySmall.asPlainTextNoEmoji(),
+        headlineLarge = base.headlineLarge.asPlainTextNoEmoji(),
+        headlineMedium = base.headlineMedium.asPlainTextNoEmoji(),
+        headlineSmall = base.headlineSmall.asPlainTextNoEmoji(),
+        titleLarge = base.titleLarge.asPlainTextNoEmoji(),
+        titleMedium = base.titleMedium.asPlainTextNoEmoji(),
+        titleSmall = base.titleSmall.asPlainTextNoEmoji(),
+        bodyLarge = base.bodyLarge.asPlainTextNoEmoji(),
+        bodyMedium = base.bodyMedium.asPlainTextNoEmoji(),
+        bodySmall = base.bodySmall.asPlainTextNoEmoji(),
+        labelLarge = base.labelLarge.asPlainTextNoEmoji(),
+        labelMedium = base.labelMedium.asPlainTextNoEmoji(),
+        labelSmall = base.labelSmall.asPlainTextNoEmoji(),
+    )
+}
+
 @Composable
 fun DiemleafTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -178,6 +208,7 @@ fun DiemleafTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = DiemleafPlainTypography,
         content = content,
     )
 }

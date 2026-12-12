@@ -49,6 +49,10 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
+import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -70,6 +74,7 @@ data class UnifiedListRowUi(
     val title: String,
     val kind: ItemKind,
     val scheduleLabel: String,
+    val sortEpochMs: Long,
     val isCompleted: Boolean,
     val isPinned: Boolean,
 )
@@ -83,20 +88,28 @@ class IntegratedListViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val selectedTag = MutableStateFlow<String?>(null)
+    private val searchQuery = MutableStateFlow("")
+    private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
 
     val items: StateFlow<List<UnifiedListRowUi>> = combine(
         scheduleItemDao.observeAllScheduledItems(),
         selectedTag,
+        searchQuery,
+        sortOption,
         systemClockMonitor.clockState,
-    ) { rows, activeTag, clock ->
+    ) { rows, activeTag, activeQuery, activeSort, clock ->
         val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         val displayZone = clock.zoneId
+        val parsedQuery = DiemleafMasterSearchEngine.parse(activeQuery)
 
-        rows.mapNotNull { details ->
+        val matched = rows.mapIndexedNotNull { idx, details ->
             val domain = details.toDomain()
-            if (activeTag != null && activeTag !in domain.tags) return@mapNotNull null
+            if (activeTag != null && activeTag !in domain.tags) return@mapIndexedNotNull null
+            val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = displayZone)
+            if (!parsedQuery.matches(doc)) return@mapIndexedNotNull null
+
             val start = domain.startInstant
             val end = domain.endInstant
             val scheduleLabel = when {
@@ -105,19 +118,21 @@ class IntegratedListViewModel @Inject constructor(
                 end != null -> {
                     val s = start.atZone(displayZone).format(dateTimeFmt)
                     val e = end.atZone(displayZone).toLocalTime().format(timeFmt)
-                    "$s – $e"
+                    "$s - $e"
                 }
                 else -> start.atZone(displayZone).format(dateTimeFmt)
             }
             UnifiedListRowUi(
                 id = domain.id,
-                title = domain.title,
+                title = PlainTextSanitizer.sanitize(domain.title),
                 kind = domain.kind,
                 scheduleLabel = scheduleLabel,
+                sortEpochMs = start?.toEpochMilli() ?: (4_102_444_800_000L + idx),
                 isCompleted = domain.status == ItemStatus.COMPLETED,
                 isPinned = domain.isFlagged,
             )
         }
+        activeSort.sortList(matched, { it.title }, { it.sortEpochMs })
     }
         .stateIn(
             scope = viewModelScope,
@@ -127,6 +142,14 @@ class IntegratedListViewModel @Inject constructor(
 
     fun setTagFilter(tag: String?) {
         selectedTag.value = tag
+    }
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = PlainTextSanitizer.sanitize(query)
+    }
+
+    fun setSortOption(option: DiemleafSortOption) {
+        sortOption.value = option
     }
 
     fun onMarkCompleted(itemId: String) {
@@ -150,6 +173,8 @@ fun IntegratedListScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
     onOpenReminder: (String) -> Unit = {},
     selectedTagFilter: String? = null,
+    searchQuery: String = "",
+    sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     modifier: Modifier = Modifier,
     viewModel: IntegratedListViewModel = hiltViewModel(),
 ) {
@@ -158,14 +183,24 @@ fun IntegratedListScreen(
     LaunchedEffect(selectedTagFilter) {
         viewModel.setTagFilter(selectedTagFilter)
     }
+    LaunchedEffect(searchQuery) {
+        viewModel.setSearchQuery(searchQuery)
+    }
+    LaunchedEffect(sortOption) {
+        viewModel.setSortOption(sortOption)
+    }
 
     val headerTitle = if (selectedTagFilter != null) "Integrated • #$selectedTagFilter" else "Integrated"
 
     UnifiedScheduleListContent(
         title = headerTitle,
-        subtitle = "All scheduled calendar events and reminders",
-        emptyTitle = "No scheduled items yet",
-        emptyBody = "Tap + to add a calendar event or scheduled reminder. Everything appears together here in chronological list view.",
+        subtitle = "All scheduled calendar events and reminders • ${sortOption.shortLabel}",
+        emptyTitle = if (searchQuery.isNotBlank()) "No matching scheduled items" else "No scheduled items yet",
+        emptyBody = if (searchQuery.isNotBlank()) {
+            "Adjust or clear your Master Search query above to view all scheduled items."
+        } else {
+            "Tap Quick Add to add a calendar event or scheduled reminder. Everything appears together here in list view."
+        },
         rows = rows,
         onMarkCompleted = viewModel::onMarkCompleted,
         onTogglePinned = viewModel::onTogglePinned,
@@ -190,7 +225,7 @@ internal fun UnifiedScheduleListContent(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {

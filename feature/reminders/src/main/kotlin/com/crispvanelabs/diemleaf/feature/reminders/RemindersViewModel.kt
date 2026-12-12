@@ -8,6 +8,10 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
+import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.RecurrenceHorizonWorker
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
@@ -38,6 +42,7 @@ data class ReminderRowUi(
     val title: String,
     val kind: ItemKind,
     val dueLabel: String,
+    val sortEpochMs: Long,
     val priority: Priority,
     val isFlagged: Boolean,
 )
@@ -45,6 +50,8 @@ data class ReminderRowUi(
 data class RemindersUiState(
     val activeFilter: ReminderFilter = ReminderFilter.ALL,
     val selectedTag: String? = null,
+    val searchQuery: String = "",
+    val sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     val reminders: List<ReminderRowUi> = emptyList(),
 )
 
@@ -59,47 +66,66 @@ class RemindersViewModel @Inject constructor(
 
     private val activeFilter = MutableStateFlow(ReminderFilter.ALL)
     private val selectedTag = MutableStateFlow<String?>(null)
+    private val searchQuery = MutableStateFlow("")
+    private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
+
+    private val queryAndSortFlow = combine(
+        searchQuery,
+        sortOption,
+    ) { q, s -> q to s }
 
     val uiState: StateFlow<RemindersUiState> = combine(
         activeFilter,
         selectedTag,
+        queryAndSortFlow,
         systemClockMonitor.clockState,
         scheduleItemDao.observeActiveReminders(),
-    ) { filter, activeTag, clock, rawItems ->
+    ) { filter, activeTag, (activeQuery, activeSort), clock, rawItems ->
         val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        val parsedQuery = DiemleafMasterSearchEngine.parse(activeQuery)
+
         val filtered = rawItems
-            .map { it.toDomain() }
-            .filter { item ->
+            .mapIndexed { idx, details -> idx to details.toDomain() }
+            .filter { (_, item) ->
                 if (activeTag != null && activeTag !in item.tags) return@filter false
-                when (filter) {
+                val matchesFilter = when (filter) {
                     ReminderFilter.ALL -> true
                     ReminderFilter.INBOX -> item.startInstant == null
                     ReminderFilter.SCHEDULED -> item.startInstant != null
                     ReminderFilter.TIME_BLOCKED -> item.kind == ItemKind.TIME_BLOCK
                     ReminderFilter.HIGH_PRIORITY -> item.priority == Priority.HIGH || item.isFlagged
                 }
+                if (!matchesFilter) return@filter false
+                val doc = DiemleafSearchDocument.fromScheduleItem(item, displayZone = clock.zoneId)
+                parsedQuery.matches(doc)
             }
-            .map { item ->
+            .map { (idx, item) ->
                 val start = item.startInstant
                 val dueLabel = if (start != null) {
                     start.atZone(clock.zoneId).format(fmt)
                 } else {
                     "No due date"
                 }
+                val sortKey = start?.toEpochMilli() ?: (4_102_444_800_000L + idx)
                 ReminderRowUi(
                     id = item.id,
-                    title = item.title,
+                    title = PlainTextSanitizer.sanitize(item.title),
                     kind = item.kind,
                     dueLabel = dueLabel,
+                    sortEpochMs = sortKey,
                     priority = item.priority,
                     isFlagged = item.isFlagged,
                 )
             }
 
+        val sorted = activeSort.sortList(filtered, { it.title }, { it.sortEpochMs })
+
         RemindersUiState(
             activeFilter = filter,
             selectedTag = activeTag,
-            reminders = filtered,
+            searchQuery = activeQuery,
+            sortOption = activeSort,
+            reminders = sorted,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -109,6 +135,14 @@ class RemindersViewModel @Inject constructor(
 
     fun setTagFilter(tag: String?) {
         selectedTag.value = tag
+    }
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = PlainTextSanitizer.sanitize(query)
+    }
+
+    fun setSortOption(option: DiemleafSortOption) {
+        sortOption.value = option
     }
 
     fun onSelectFilter(filter: ReminderFilter) {
@@ -129,10 +163,6 @@ class RemindersViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Converts a reminder into a 30-minute Calendar Time-Block starting at the
-     * next whole hour without duplicating the record.
-     */
     fun onTimeBlockNextHour(itemId: String) {
         viewModelScope.launch {
             val zone = systemClockMonitor.refreshNow().zoneId

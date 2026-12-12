@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
 private val STAR_YELLOW = Color(0xFFFFC107)
 
@@ -59,6 +60,8 @@ fun RemindersScreen(
     onOpenReminder: (String) -> Unit = {},
     onOpenCalendarEvent: (String) -> Unit = {},
     selectedTagFilter: String? = null,
+    searchQuery: String = "",
+    sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     modifier: Modifier = Modifier,
     viewModel: RemindersViewModel = hiltViewModel(),
 ) {
@@ -66,6 +69,14 @@ fun RemindersScreen(
 
     LaunchedEffect(selectedTagFilter) {
         viewModel.setTagFilter(selectedTagFilter)
+    }
+
+    LaunchedEffect(searchQuery) {
+        viewModel.setSearchQuery(searchQuery)
+    }
+
+    LaunchedEffect(sortOption) {
+        viewModel.setSortOption(sortOption)
     }
 
     LazyColumn(

@@ -7,6 +7,10 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
+import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import com.crispvanelabs.diemleaf.core.nlp.MonthYearJumpParser
 import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
@@ -33,6 +37,7 @@ data class CalendarDayEntryUi(
     val title: String,
     val kind: ItemKind,
     val timeLabel: String,
+    val sortEpochMs: Long,
     val isCompleted: Boolean,
     val isPinned: Boolean,
 )
@@ -43,8 +48,11 @@ data class CalendarUiState(
     val today: LocalDate = LocalDate.now(),
     val availableTags: List<String> = emptyList(),
     val selectedTag: String? = null,
+    val searchQuery: String = "",
+    val sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     val datesWithItems: Set<LocalDate> = emptySet(),
     val selectedDayEntries: List<CalendarDayEntryUi> = emptyList(),
+    val globalSearchMatches: List<CalendarDayEntryUi> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,6 +68,8 @@ class CalendarViewModel @Inject constructor(
     private val displayedMonth = MutableStateFlow(YearMonth.from(initialClock.today))
     private val selectedDate = MutableStateFlow(initialClock.today)
     private val selectedTag = MutableStateFlow<String?>(null)
+    private val searchQuery = MutableStateFlow("")
+    private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
 
     private val monthItemsFlow = combine(
         displayedMonth,
@@ -71,20 +81,35 @@ class CalendarViewModel @Inject constructor(
             scheduleItemDao.observeItemsForWindow(start.toEpochMilli(), end.toEpochMilli())
         }
 
+    private val filterControlsFlow = combine(
+        selectedTag,
+        searchQuery,
+        sortOption,
+    ) { tag, query, sort -> Triple(tag, query, sort) }
+
+    private val dataBundleFlow = combine(
+        scheduleItemDao.observeAllTagNames(),
+        monthItemsFlow,
+        scheduleItemDao.observeAllScheduledItems(),
+    ) { tags, monthItems, allScheduled -> Triple(tags, monthItems, allScheduled) }
+
     val uiState: StateFlow<CalendarUiState> = combine(
         displayedMonth,
         selectedDate,
-        selectedTag,
+        filterControlsFlow,
         systemClockMonitor.clockState,
-        combine(scheduleItemDao.observeAllTagNames(), monthItemsFlow) { tags, items -> tags to items },
-    ) { month, selected, activeTag, clock, (knownTags, items) ->
+        dataBundleFlow,
+    ) { month, selected, (activeTag, activeQuery, activeSort), clock, (knownTags, items, allScheduled) ->
         val zoneId = clock.zoneId
         val monthStart = ZonedDateTime.of(month.atDay(1), LocalTime.MIN, zoneId).toInstant()
         val monthEnd = ZonedDateTime.of(month.atEndOfMonth(), LocalTime.MAX, zoneId).toInstant()
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        val parsedQuery = DiemleafMasterSearchEngine.parse(activeQuery)
 
         val activeDates = mutableSetOf<LocalDate>()
-        val selectedDayList = mutableListOf<Pair<Instant, CalendarDayEntryUi>>()
+        val selectedDayList = mutableListOf<CalendarDayEntryUi>()
 
         items.forEach { details ->
             val domain = details.toDomain()
@@ -99,6 +124,13 @@ class CalendarViewModel @Inject constructor(
             )
             occurrences.forEach { occ ->
                 val occDate = occ.startInstant.atZone(zoneId).toLocalDate()
+                val doc = DiemleafSearchDocument.fromScheduleItem(
+                    item = domain.copy(title = occ.title),
+                    displayZone = zoneId,
+                    overrideDate = occDate,
+                )
+                if (!parsedQuery.matches(doc)) return@forEach
+
                 activeDates.add(occDate)
                 if (occDate == selected) {
                     val end = occ.endInstant
@@ -107,16 +139,17 @@ class CalendarViewModel @Inject constructor(
                         end != null -> {
                             val s = occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
                             val e = end.atZone(zoneId).toLocalTime().format(timeFmt)
-                            "$s – $e"
+                            "$s - $e"
                         }
                         else -> occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
                     }
                     selectedDayList.add(
-                        occ.startInstant to CalendarDayEntryUi(
+                        CalendarDayEntryUi(
                             itemId = occ.itemId,
-                            title = occ.title,
+                            title = PlainTextSanitizer.sanitize(occ.title),
                             kind = occ.kind,
                             timeLabel = timeLabel,
+                            sortEpochMs = occ.startInstant.toEpochMilli(),
                             isCompleted = occ.isCompleted,
                             isPinned = domain.isFlagged,
                         )
@@ -125,14 +158,43 @@ class CalendarViewModel @Inject constructor(
             }
         }
 
+        val globalMatches = if (activeQuery.isBlank()) {
+            emptyList()
+        } else {
+            allScheduled.mapNotNull { details ->
+                val domain = details.toDomain()
+                if (activeTag != null && activeTag !in domain.tags) return@mapNotNull null
+                val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
+                if (!parsedQuery.matches(doc)) return@mapNotNull null
+                val start = domain.startInstant
+                val label = when {
+                    start == null -> "Scheduled"
+                    domain.isAllDay -> "${start.atZone(zoneId).toLocalDate().format(dateFmt)} • All day"
+                    else -> start.atZone(zoneId).format(dateTimeFmt)
+                }
+                CalendarDayEntryUi(
+                    itemId = domain.id,
+                    title = PlainTextSanitizer.sanitize(domain.title),
+                    kind = domain.kind,
+                    timeLabel = label,
+                    sortEpochMs = start?.toEpochMilli() ?: Long.MAX_VALUE,
+                    isCompleted = domain.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED,
+                    isPinned = domain.isFlagged,
+                )
+            }.let { list -> activeSort.sortList(list, { it.title }, { it.sortEpochMs }) }
+        }
+
         CalendarUiState(
             displayedMonth = month,
             selectedDate = selected,
             today = clock.today,
             availableTags = knownTags,
             selectedTag = activeTag,
+            searchQuery = activeQuery,
+            sortOption = activeSort,
             datesWithItems = activeDates,
-            selectedDayEntries = selectedDayList.sortedBy { it.first }.map { it.second },
+            selectedDayEntries = activeSort.sortList(selectedDayList, { it.title }, { it.sortEpochMs }),
+            globalSearchMatches = globalMatches,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -157,9 +219,10 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun onJumpToMonthInput(rawInput: String): Boolean {
+        val clean = PlainTextSanitizer.sanitize(rawInput)
         val todayYm = YearMonth.from(systemClockMonitor.refreshNow().today)
         val parsedYm = MonthYearJumpParser.parseMonthJump(
-            rawInput = rawInput,
+            rawInput = clean,
             currentDisplayed = displayedMonth.value,
             todayMonth = todayYm,
         ) ?: return false
@@ -170,9 +233,10 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun onJumpToYearInput(rawInput: String): Boolean {
+        val clean = PlainTextSanitizer.sanitize(rawInput)
         val todayYear = systemClockMonitor.refreshNow().today.year
         val parsedYear = MonthYearJumpParser.parseYearJump(
-            rawInput = rawInput,
+            rawInput = clean,
             currentDisplayedYear = displayedMonth.value.year,
             todayYear = todayYear,
         ) ?: return false
@@ -195,8 +259,12 @@ class CalendarViewModel @Inject constructor(
         selectedTag.value = tag
     }
 
-    fun onSelectTag(tag: String?) {
-        selectedTag.value = if (tag == null || selectedTag.value == tag) null else tag
+    fun setSearchQuery(query: String) {
+        searchQuery.value = PlainTextSanitizer.sanitize(query)
+    }
+
+    fun setSortOption(option: DiemleafSortOption) {
+        sortOption.value = option
     }
 
     fun onJumpToday() {

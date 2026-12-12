@@ -7,10 +7,15 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
+import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,6 +34,7 @@ data class AgendaEntryUi(
     val title: String,
     val kind: ItemKind,
     val timeLabel: String,
+    val sortEpochMs: Long,
     val isCompleted: Boolean,
     val isOverdue: Boolean,
     val isFloating: Boolean,
@@ -51,6 +57,8 @@ class AgendaViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val initialToday = systemClockMonitor.clockState.value.today
+    private val searchQuery = MutableStateFlow("")
+    private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
 
     val uiState: StateFlow<AgendaUiState> = systemClockMonitor.clockState.flatMapLatest { clock ->
         val zoneId = clock.zoneId
@@ -61,11 +69,14 @@ class AgendaViewModel @Inject constructor(
         combine(
             scheduleItemDao.observeItemsForWindow(windowStart.toEpochMilli(), windowEnd.toEpochMilli()),
             scheduleItemDao.observeFloatingInboxReminders(),
-        ) { windowItems, floatingItems ->
+            searchQuery,
+            sortOption,
+        ) { windowItems, floatingItems, activeQuery, activeSort ->
             val now = Instant.now()
             val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+            val parsedQuery = DiemleafMasterSearchEngine.parse(activeQuery)
 
-            val scheduled = windowItems.flatMap { details ->
+            val scheduledRaw = windowItems.flatMap { details ->
                 val domain = details.toDomain()
                 val exceptions = details.exceptions.map { it.toDomain() }
                 RecurrenceExpander.expand(
@@ -73,14 +84,21 @@ class AgendaViewModel @Inject constructor(
                     windowStart = windowStart,
                     windowEnd = windowEnd,
                     exceptions = exceptions,
-                ).map { occ ->
+                ).mapNotNull { occ ->
+                    val doc = DiemleafSearchDocument.fromScheduleItem(
+                        item = domain.copy(title = occ.title),
+                        displayZone = zoneId,
+                        overrideDate = today,
+                    )
+                    if (!parsedQuery.matches(doc)) return@mapNotNull null
+
                     val end = occ.endInstant
                     val timeLabel = when {
                         occ.isAllDay -> "All day"
                         end != null -> {
                             val startStr = occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
                             val endStr = end.atZone(zoneId).toLocalTime().format(timeFmt)
-                            "$startStr – $endStr"
+                            "$startStr - $endStr"
                         }
                         else -> occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
                     }
@@ -89,11 +107,12 @@ class AgendaViewModel @Inject constructor(
                         !occ.isAllDay &&
                         occ.startInstant.isBefore(now)
 
-                    occ.startInstant to AgendaEntryUi(
+                    AgendaEntryUi(
                         itemId = occ.itemId,
-                        title = occ.title,
+                        title = PlainTextSanitizer.sanitize(occ.title),
                         kind = occ.kind,
                         timeLabel = timeLabel,
+                        sortEpochMs = occ.startInstant.toEpochMilli(),
                         isCompleted = occ.isCompleted,
                         isOverdue = isOverdue,
                         isFloating = false,
@@ -101,16 +120,17 @@ class AgendaViewModel @Inject constructor(
                     )
                 }
             }
-                .sortedBy { it.first }
-                .map { it.second }
 
-            val floating = floatingItems.map { details ->
+            val floatingRaw = floatingItems.mapIndexedNotNull { idx, details ->
                 val domain = details.toDomain()
+                val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
+                if (!parsedQuery.matches(doc)) return@mapIndexedNotNull null
                 AgendaEntryUi(
                     itemId = domain.id,
-                    title = domain.title,
+                    title = PlainTextSanitizer.sanitize(domain.title),
                     kind = domain.kind,
                     timeLabel = "Anytime",
+                    sortEpochMs = 4_102_444_800_000L + idx,
                     isCompleted = false,
                     isOverdue = false,
                     isFloating = true,
@@ -120,8 +140,8 @@ class AgendaViewModel @Inject constructor(
 
             AgendaUiState(
                 dateHeader = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
-                scheduledEntries = scheduled,
-                floatingReminders = floating,
+                scheduledEntries = activeSort.sortList(scheduledRaw, { it.title }, { it.sortEpochMs }),
+                floatingReminders = activeSort.sortList(floatingRaw, { it.title }, { it.sortEpochMs }),
             )
         }
     }.stateIn(
@@ -131,6 +151,14 @@ class AgendaViewModel @Inject constructor(
             dateHeader = initialToday.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
         ),
     )
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = PlainTextSanitizer.sanitize(query)
+    }
+
+    fun setSortOption(option: DiemleafSortOption) {
+        sortOption.value = option
+    }
 
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {

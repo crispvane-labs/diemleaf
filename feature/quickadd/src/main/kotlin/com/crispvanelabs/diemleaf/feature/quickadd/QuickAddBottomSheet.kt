@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
 import java.time.Duration
@@ -116,13 +117,11 @@ fun QuickAddBottomSheet(
 
             OutlinedTextField(
                 value = state.input,
-                onValueChange = viewModel::onInputChanged,
+                onValueChange = { viewModel.onInputChanged(DiemleafPlainText.sanitize(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Event or reminder") },
                 placeholder = { Text("e.g. Math study repeat daily for five occurrences at 4pm for one hour") },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                ),
+                keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                 supportingText = {
                     val draft = state.draft
                     if (draft != null && draft.normalizedInput != draft.rawInput) {

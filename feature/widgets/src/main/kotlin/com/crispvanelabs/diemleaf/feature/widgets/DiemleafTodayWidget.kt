@@ -41,6 +41,7 @@ import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
+import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -319,7 +320,7 @@ class DiemleafPinnedWidget : GlanceAppWidget() {
         provideContent {
             GlanceTheme {
                 StandardListWidgetContent(
-                    headerTitle = "Diemleaf • Pinned ★",
+                    headerTitle = "Diemleaf • Pinned",
                     emptyMessage = "No pinned events or reminders",
                     rows = rows,
                     openIntent = openIntent,
@@ -339,8 +340,8 @@ class DiemleafPinnedWidget : GlanceAppWidget() {
             .filter { it.status != ItemStatus.COMPLETED }
             .take(5)
             .map { domain ->
-                val label = domain.startInstant?.atZone(zone)?.format(dtFmt) ?: "★"
-                WidgetRow(title = domain.title, timeLabel = label)
+                val label = domain.startInstant?.atZone(zone)?.format(dtFmt) ?: "Pinned"
+                WidgetRow(title = PlainTextSanitizer.sanitize(domain.title), timeLabel = label)
             }
     }
 }
@@ -465,7 +466,7 @@ private fun StandardListWidgetContent(
                         .padding(vertical = 3.dp),
                 ) {
                     Text(
-                        text = "${row.timeLabel}  ${row.title}",
+                        text = PlainTextSanitizer.sanitize("${row.timeLabel}  ${row.title}"),
                         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
                         maxLines = 1,
                     )

@@ -15,6 +15,7 @@ import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ScheduleItem
+import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import com.crispvanelabs.diemleaf.core.nlp.DeterministicNaturalLanguageParser
 import com.crispvanelabs.diemleaf.core.nlp.NaturalLanguageParser
 import com.crispvanelabs.diemleaf.core.nlp.ParsedDraft
@@ -76,7 +77,7 @@ class QuickAddViewModel @Inject constructor(
     }
 
     fun onInputChanged(raw: String) {
-        val bounded = raw.take(DeterministicNaturalLanguageParser.MAX_INPUT_LENGTH)
+        val bounded = PlainTextSanitizer.sanitize(raw).take(DeterministicNaturalLanguageParser.MAX_INPUT_LENGTH)
         _uiState.update { it.copy(input = bounded) }
         if (bounded.isBlank()) {
             _uiState.update { it.copy(draft = null, userOverrodeKind = false) }

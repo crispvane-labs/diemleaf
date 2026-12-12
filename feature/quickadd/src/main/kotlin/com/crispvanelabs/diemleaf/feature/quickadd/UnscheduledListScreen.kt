@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,9 +45,15 @@ import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
 import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
+import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -59,8 +64,35 @@ class UnscheduledViewModel @Inject constructor(
     private val vaultSyncEngine: MarkdownVaultSyncEngine,
 ) : ViewModel() {
 
-    val notes: StateFlow<List<UnscheduledDraftNote>> = repository.notes
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val searchQuery = MutableStateFlow("")
+    private val sortOption = MutableStateFlow(DiemleafSortOption.NEWEST_TO_OLDEST)
+
+    val notes: StateFlow<List<UnscheduledDraftNote>> = combine(
+        repository.notes,
+        searchQuery,
+        sortOption,
+    ) { rawNotes, activeQuery, activeSort ->
+        val parsed = DiemleafMasterSearchEngine.parse(activeQuery)
+        val matched = rawNotes.filter { note ->
+            val doc = DiemleafSearchDocument.fromUnscheduledNote(
+                id = note.id,
+                text = note.text,
+                createdAtEpochMs = note.createdAtMs,
+            )
+            parsed.matches(doc)
+        }.map { note ->
+            note.copy(text = PlainTextSanitizer.sanitize(note.text))
+        }
+        activeSort.sortList(matched, { it.text }, { it.createdAtMs })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = PlainTextSanitizer.sanitize(query)
+    }
+
+    fun setSortOption(option: DiemleafSortOption) {
+        sortOption.value = option
+    }
 
     fun onConfirmDelete(noteId: String) {
         viewModelScope.launch {
@@ -72,14 +104,23 @@ class UnscheduledViewModel @Inject constructor(
 @Composable
 fun UnscheduledListScreen(
     onSendToQuickAdd: (noteId: String, text: String) -> Unit,
+    searchQuery: String = "",
+    sortOption: DiemleafSortOption = DiemleafSortOption.NEWEST_TO_OLDEST,
     modifier: Modifier = Modifier,
     viewModel: UnscheduledViewModel = hiltViewModel(),
 ) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
 
+    LaunchedEffect(searchQuery) {
+        viewModel.setSearchQuery(searchQuery)
+    }
+    LaunchedEffect(sortOption) {
+        viewModel.setSortOption(sortOption)
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
@@ -90,7 +131,7 @@ fun UnscheduledListScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = "Quick-Add notes saved without a date or time. Send any item back to Quick Add to schedule it as a Calendar Event or Reminder.",
+                    text = "Quick-Add notes saved without a date or time • ${sortOption.shortLabel}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -111,7 +152,7 @@ fun UnscheduledListScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "No unscheduled notes",
+                            text = if (searchQuery.isNotBlank()) "No matching unscheduled notes" else "No unscheduled notes",
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
