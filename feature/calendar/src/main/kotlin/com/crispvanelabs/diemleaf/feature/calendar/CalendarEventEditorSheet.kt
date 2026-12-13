@@ -80,6 +80,7 @@ import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafDatePickerDialog
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.RecurrenceRule
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
 import java.time.DayOfWeek
@@ -391,14 +392,10 @@ fun CalendarEventEditorSheet(
                     keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
                 )
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Add",
                     onClick = viewModel::onAddTagFromInput,
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text("Add")
-                }
+                )
             }
 
             val combinedTagPool = (state.tags + allKnownTags).distinct()
@@ -442,19 +439,16 @@ fun CalendarEventEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = "Delete",
                         onClick = { showConfirmDeleteMenu = true },
                         enabled = !state.isBusy,
-                        colors = DiemleafButtonStyles.outlinedDeleteColors(),
-                        border = DiemleafButtonStyles.crispOutlineBorder(),
+                        isDestructive = true,
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp),
-                    ) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Delete")
-                    }
+                    )
                     DropdownMenu(
                         expanded = showConfirmDeleteMenu,
                         onDismissRequest = { showConfirmDeleteMenu = false },
@@ -477,17 +471,14 @@ fun CalendarEventEditorSheet(
                     }
                 }
 
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = if (state.isBusy) "Saving..." else "Save",
                     onClick = { viewModel.onSave(onCompleted = onDismiss) },
                     enabled = !state.isBusy,
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),
-                ) {
-                    Text(if (state.isBusy) "Saving..." else "Save")
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(28.dp))

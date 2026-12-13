@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -62,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchHelpCatalog
@@ -321,32 +324,20 @@ fun SettingsScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            OutlinedButton(
+                                            DiemleafTapOutlinedButton(
+                                                label = "Choose Folder",
                                                 onClick = { folderPickerLauncher.launch(null) },
-                                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("Choose Folder")
-                                            }
+                                            )
                                             if (state.vaultSync.isCustomSafFolder) {
-                                                OutlinedButton(
+                                                DiemleafTapOutlinedButton(
+                                                    label = "Reset to Local Default",
                                                     onClick = viewModel::onResetVaultFolder,
-                                                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                    modifier = Modifier.heightIn(min = 48.dp),
-                                                ) {
-                                                    Text("Reset to Local Default")
-                                                }
+                                                )
                                             }
-                                            OutlinedButton(
+                                            DiemleafTapOutlinedButton(
+                                                label = "Sync Now",
                                                 onClick = viewModel::onSyncVaultNow,
-                                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("Sync Now")
-                                            }
+                                            )
                                         }
                                         state.vaultSync.statusMessage?.let { warning ->
                                             Text(
@@ -418,21 +409,18 @@ fun SettingsScreen(
                                             verticalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             if (!state.alarmHealth.notificationsEnabled) {
-                                                OutlinedButton(
+                                                DiemleafTapOutlinedButton(
+                                                    label = "Enable Notifications",
                                                     onClick = {
                                                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                                                             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                                                         }
                                                         context.startActivity(intent)
                                                     },
-                                                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                    modifier = Modifier.heightIn(min = 48.dp),
-                                                ) {
-                                                    Text("Enable Notifications")
-                                                }
+                                                )
                                             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !state.alarmHealth.exactAlarmsPermitted) {
-                                                OutlinedButton(
+                                                DiemleafTapOutlinedButton(
+                                                    label = "Enable Exact Alarms",
                                                     onClick = {
                                                         val intent = Intent(
                                                             Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
@@ -440,21 +428,12 @@ fun SettingsScreen(
                                                         )
                                                         context.startActivity(intent)
                                                     },
-                                                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                    modifier = Modifier.heightIn(min = 48.dp),
-                                                ) {
-                                                    Text("Enable Exact Alarms")
-                                                }
+                                                )
                                             }
-                                            OutlinedButton(
+                                            DiemleafTapOutlinedButton(
+                                                label = "Refresh",
                                                 onClick = viewModel::refreshHealth,
-                                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("Refresh")
-                                            }
+                                            )
                                         }
                                     }
 
@@ -473,24 +452,16 @@ fun SettingsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(
+                                            DiemleafTapOutlinedButton(
+                                                label = "Export .ics",
+                                                enabled = !state.isBusy,
                                                 onClick = { exportLauncher.launch("diemleaf-backup.ics") },
+                                            )
+                                            DiemleafTapOutlinedButton(
+                                                label = "Import .ics",
                                                 enabled = !state.isBusy,
-                                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("Export .ics")
-                                            }
-                                            OutlinedButton(
                                                 onClick = { importLauncher.launch(arrayOf("text/calendar", "text/plain", "*/*")) },
-                                                enabled = !state.isBusy,
-                                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("Import .ics")
-                                            }
+                                            )
                                         }
                                         state.statusMessage?.let { msg ->
                                             Text(
@@ -602,7 +573,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc19)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc20)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -638,11 +609,15 @@ private fun NestedSettingsMenuButton(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    val displayTitle = if (isSelected) "✓ $title" else title
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isActive = isSelected || isPressed
+    val displayTitle = if (isActive) "✓ $title" else title
     OutlinedButton(
         onClick = onClick,
-        colors = DiemleafButtonStyles.selectableOutlinedButtonColors(isSelected),
-        border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
+        interactionSource = interactionSource,
+        colors = DiemleafButtonStyles.selectableOutlinedButtonColors(isActive),
+        border = DiemleafButtonStyles.selectableOutlineBorder(isActive),
         shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = Modifier
@@ -657,7 +632,7 @@ private fun NestedSettingsMenuButton(
             Text(
                 text = displayTitle,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                 textAlign = TextAlign.Start,
                 modifier = Modifier.weight(1f),
             )

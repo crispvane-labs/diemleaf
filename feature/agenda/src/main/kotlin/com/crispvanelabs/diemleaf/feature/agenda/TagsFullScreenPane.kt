@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.crispvanelabs.diemleaf.core.database.dao.TagSummaryRow
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -132,25 +133,12 @@ fun TagsFullScreenPane(
         // 2. Sort button (same full width as Search box) directly below Search
         item(key = "tags_sort_button") {
             Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Sort (${tagSortOption.shortLabel})",
+                    selected = sortMenuExpanded,
                     onClick = { sortMenuExpanded = true },
-                    colors = DiemleafButtonStyles.selectableOutlinedButtonColors(sortMenuExpanded),
-                    border = DiemleafButtonStyles.selectableOutlineBorder(sortMenuExpanded),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                ) {
-                    val label = if (sortMenuExpanded) {
-                        "✓ Sort (${tagSortOption.shortLabel})"
-                    } else {
-                        "Sort (${tagSortOption.shortLabel})"
-                    }
-                    Text(
-                        text = label,
-                        fontWeight = if (sortMenuExpanded) FontWeight.Bold else FontWeight.Medium,
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 DropdownMenu(
                     expanded = sortMenuExpanded,
@@ -179,20 +167,11 @@ fun TagsFullScreenPane(
 
         // 3. Back button (same full width) directly below Sort
         item(key = "tags_back_button") {
-            OutlinedButton(
+            DiemleafTapOutlinedButton(
+                label = "Back",
                 onClick = onBack,
-                colors = DiemleafButtonStyles.outlinedActionColors(),
-                border = DiemleafButtonStyles.crispOutlineBorder(),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                Text(
-                    text = "Back",
-                    fontWeight = FontWeight.Medium,
-                )
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         // 4. All tags option + full list of tags

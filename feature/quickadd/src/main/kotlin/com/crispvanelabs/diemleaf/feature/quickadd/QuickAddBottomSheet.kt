@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
 import java.time.Duration
@@ -106,15 +107,10 @@ fun QuickAddBottomSheet(
                     modifier = Modifier.semantics { heading() },
                 )
                 // Concise top-right 'Back' button
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Back",
                     onClick = onBackToHomescreen,
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Back")
-                }
+                )
             }
 
             OutlinedTextField(
@@ -247,17 +243,12 @@ fun QuickAddBottomSheet(
                 }
             }
 
-            OutlinedButton(
+            DiemleafTapOutlinedButton(
+                label = if (state.isSaving) "Saving..." else "Save to Diemleaf",
                 onClick = { viewModel.onSave(onSaved = onDismiss) },
                 enabled = !state.isSaving && state.input.trim().isNotEmpty(),
-                colors = DiemleafButtonStyles.outlinedActionColors(),
-                border = DiemleafButtonStyles.crispOutlineBorder(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                Text(if (state.isSaving) "Saving..." else "Save to Diemleaf")
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }

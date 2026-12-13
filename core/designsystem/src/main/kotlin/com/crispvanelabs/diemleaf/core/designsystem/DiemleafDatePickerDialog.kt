@@ -75,15 +75,10 @@ fun DiemleafDatePickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            OutlinedButton(
+            DiemleafTapOutlinedButton(
+                label = "Cancel",
                 onClick = onDismiss,
-                colors = DiemleafButtonStyles.outlinedActionColors(),
-                border = DiemleafButtonStyles.crispOutlineBorder(),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.heightIn(min = 44.dp),
-            ) {
-                Text("Cancel")
-            }
+            )
         },
         title = {
             Row(
@@ -105,43 +100,27 @@ fun DiemleafDatePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = monthButtonLabel,
                         onClick = {
                             monthJumpText = ""
                             monthJumpError = null
                             showMonthJumpDialog = true
                         },
-                        colors = DiemleafButtonStyles.outlinedActionColors(),
-                        border = DiemleafButtonStyles.crispOutlineBorder(),
-                        shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 42.dp),
-                    ) {
-                        Text(
-                            text = monthButtonLabel,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                        textStyle = MaterialTheme.typography.titleSmall,
+                    )
 
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = yearButtonLabel,
                         onClick = {
                             yearJumpText = ""
                             yearJumpError = null
                             showYearJumpDialog = true
                         },
-                        colors = DiemleafButtonStyles.outlinedActionColors(),
-                        border = DiemleafButtonStyles.crispOutlineBorder(),
-                        shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 42.dp),
-                    ) {
-                        Text(
-                            text = yearButtonLabel,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                        textStyle = MaterialTheme.typography.titleSmall,
+                    )
                 }
 
                 IconButton(
@@ -249,7 +228,8 @@ fun DiemleafDatePickerDialog(
                 }
             },
             confirmButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Time Travel",
                     onClick = {
                         val parsed = MonthYearJumpParser.parseMonthJump(
                             rawInput = monthJumpText,
@@ -263,24 +243,13 @@ fun DiemleafDatePickerDialog(
                             monthJumpError = "Enter a month name (e.g. March), English word (three), or number (1-12)."
                         }
                     },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Time Travel")
-                }
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Cancel",
                     onClick = { showMonthJumpDialog = false },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Cancel")
-                }
+                )
             },
         )
     }
@@ -313,7 +282,8 @@ fun DiemleafDatePickerDialog(
                 }
             },
             confirmButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Time Travel",
                     onClick = {
                         val parsedYear = MonthYearJumpParser.parseYearJump(
                             rawInput = yearJumpText,
@@ -327,24 +297,13 @@ fun DiemleafDatePickerDialog(
                             yearJumpError = "Enter a valid year between 1970 and 2200 in words or digits."
                         }
                     },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Time Travel")
-                }
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Cancel",
                     onClick = { showYearJumpDialog = false },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Cancel")
-                }
+                )
             },
         )
     }

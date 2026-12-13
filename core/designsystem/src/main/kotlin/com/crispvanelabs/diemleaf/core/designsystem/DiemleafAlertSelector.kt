@@ -1,19 +1,20 @@
 package com.crispvanelabs.diemleaf.core.designsystem
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,11 +70,7 @@ fun DiemleafAlertSelector(
     modifier: Modifier = Modifier,
     title: String = "Alerts",
 ) {
-    val isLightMode = DiemleafButtonStyles.isLightTheme()
     val selectedChoice = DiemleafAlertChoice.fromDeliveryMode(selectedMode)
-    val bgColor = if (isLightMode) Color.White else Color.Black
-    val fgColor = if (isLightMode) Color.Black else Color.White
-    val outlineColor = if (isLightMode) Color.Black else Color.White
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -86,19 +83,16 @@ fun DiemleafAlertSelector(
         )
 
         DiemleafAlertChoice.entries.forEach { choice ->
-            val isSelected = choice == selectedChoice
-            val displayText = if (isSelected) "✓ ${choice.label}" else choice.label
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val isActive = (choice == selectedChoice) || isPressed
+            val displayText = if (isActive) "✓ ${choice.label}" else choice.label
 
             OutlinedButton(
                 onClick = { onSelectMode(choice.deliveryMode) },
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = bgColor,
-                    contentColor = fgColor,
-                ),
-                border = BorderStroke(
-                    width = if (isSelected) 2.dp else 1.dp,
-                    color = outlineColor,
-                ),
+                interactionSource = interactionSource,
+                colors = DiemleafButtonStyles.selectableOutlinedButtonColors(isActive),
+                border = DiemleafButtonStyles.selectableOutlineBorder(isActive),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 modifier = Modifier
@@ -107,9 +101,8 @@ fun DiemleafAlertSelector(
             ) {
                 Text(
                     text = displayText,
-                    color = fgColor,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth(),
                 )

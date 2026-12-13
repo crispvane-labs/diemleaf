@@ -1,5 +1,7 @@
 package com.crispvanelabs.diemleaf.core.designsystem
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -345,11 +347,15 @@ private fun ToolbarSelectableButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val displayLabel = if (selected) "✓ $label" else label
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isActive = selected || isPressed
+    val displayLabel = if (isActive) "✓ $label" else label
     OutlinedButton(
         onClick = onClick,
-        colors = DiemleafButtonStyles.selectableOutlinedButtonColors(selected),
-        border = DiemleafButtonStyles.selectableOutlineBorder(selected),
+        interactionSource = interactionSource,
+        colors = DiemleafButtonStyles.selectableOutlinedButtonColors(isActive),
+        border = DiemleafButtonStyles.selectableOutlineBorder(isActive),
         shape = RoundedCornerShape(10.dp),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
         modifier = modifier
@@ -359,7 +365,7 @@ private fun ToolbarSelectableButton(
         Text(
             text = displayLabel,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

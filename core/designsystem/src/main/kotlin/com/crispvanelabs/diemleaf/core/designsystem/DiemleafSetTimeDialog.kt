@@ -360,17 +360,13 @@ fun DiemleafSetTimeDialog(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
+                        DiemleafTapOutlinedButton(
+                            label = "Cancel",
                             onClick = onDismiss,
-                            colors = DiemleafButtonStyles.outlinedActionColors(),
-                            border = DiemleafButtonStyles.crispOutlineBorder(),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.heightIn(min = 44.dp),
-                        ) {
-                            Text("Cancel")
-                        }
+                        )
                         Spacer(modifier = Modifier.width(2.dp))
-                        OutlinedButton(
+                        DiemleafTapOutlinedButton(
+                            label = "OK",
                             onClick = {
                                 if (!useNumberPad) {
                                     onTimeConfirmed(LocalTime.of(pickerState.hour, pickerState.minute))
@@ -387,13 +383,7 @@ fun DiemleafSetTimeDialog(
                                     }
                                 }
                             },
-                            colors = DiemleafButtonStyles.outlinedActionColors(),
-                            border = DiemleafButtonStyles.crispOutlineBorder(),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.heightIn(min = 44.dp),
-                        ) {
-                            Text("OK")
-                        }
+                        )
                     }
                 }
             }

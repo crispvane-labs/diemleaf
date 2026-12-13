@@ -58,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 import java.time.DayOfWeek
@@ -74,6 +75,7 @@ fun CalendarScreen(
     todayJumpSignal: Int = 0,
     selectedTagFilter: String? = null,
     searchQuery: String = "",
+    isSearchMode: Boolean = false,
     sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel(),
@@ -109,11 +111,14 @@ fun CalendarScreen(
     val monthButtonLabel = state.displayedMonth.format(DateTimeFormatter.ofPattern("MMMM"))
     val yearButtonLabel = state.displayedMonth.year.toString()
 
+    val showSearchListOnly = isSearchMode || state.searchQuery.isNotBlank()
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (!showSearchListOnly) {
         item(key = "month_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,37 +139,25 @@ fun CalendarScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = monthButtonLabel,
                         onClick = {
                             monthJumpText = ""
                             monthJumpError = null
                             showMonthJumpDialog = true
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = monthButtonLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                        textStyle = MaterialTheme.typography.titleMedium,
+                    )
 
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = yearButtonLabel,
                         onClick = {
                             yearJumpText = ""
                             yearJumpError = null
                             showYearJumpDialog = true
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = yearButtonLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                        textStyle = MaterialTheme.typography.titleMedium,
+                    )
                 }
 
                 IconButton(
@@ -383,23 +376,31 @@ fun CalendarScreen(
                 }
             }
         }
-
-        if (state.searchQuery.isNotBlank()) {
+        } else {
             item(key = "global_search_header") {
+                val headingText = if (state.searchQuery.isNotBlank()) {
+                    "All Matching Calendar & Scheduled Items (${state.globalSearchMatches.size}) • ${state.sortOption.shortLabel}"
+                } else {
+                    "All Calendar & Scheduled Items (${state.globalSearchMatches.size}) • ${state.sortOption.shortLabel}"
+                }
                 Text(
-                    text = "All Matching Calendar & Scheduled Items (${state.globalSearchMatches.size}) • ${state.sortOption.shortLabel}",
+                    text = headingText,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
-                        .padding(top = 8.dp)
+                        .padding(top = 4.dp)
                         .semantics { heading() },
                 )
             }
             if (state.globalSearchMatches.isEmpty()) {
                 item(key = "global_search_empty") {
                     Text(
-                        text = "No scheduled items matched search query.",
+                        text = if (state.searchQuery.isNotBlank()) {
+                            "No scheduled items matched search query."
+                        } else {
+                            "No scheduled calendar events or reminders yet."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -494,7 +495,8 @@ fun CalendarScreen(
                 }
             },
             confirmButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Time Travel",
                     onClick = {
                         if (viewModel.onJumpToMonthInput(monthJumpText)) {
                             showMonthJumpDialog = false
@@ -502,24 +504,13 @@ fun CalendarScreen(
                             monthJumpError = "Enter a month name (e.g. March), English word (three), or number (1–12)."
                         }
                     },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Time Travel")
-                }
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Cancel",
                     onClick = { showMonthJumpDialog = false },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Cancel")
-                }
+                )
             },
         )
     }
@@ -553,7 +544,8 @@ fun CalendarScreen(
                 }
             },
             confirmButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Time Travel",
                     onClick = {
                         if (viewModel.onJumpToYearInput(yearJumpText)) {
                             showYearJumpDialog = false
@@ -561,24 +553,13 @@ fun CalendarScreen(
                             yearJumpError = "Enter a valid year between 1970 and 2200 in words or digits."
                         }
                     },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Time Travel")
-                }
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Cancel",
                     onClick = { showYearJumpDialog = false },
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text("Cancel")
-                }
+                )
             },
         )
     }

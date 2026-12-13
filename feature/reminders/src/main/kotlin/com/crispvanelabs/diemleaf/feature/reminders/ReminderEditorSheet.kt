@@ -76,6 +76,7 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
@@ -628,14 +629,10 @@ fun ReminderEditorSheet(
                     keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
                 )
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Add",
                     onClick = viewModel::onAddTagFromInput,
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text("Add")
-                }
+                )
             }
             val combinedTagPool = (state.tags + allKnownTags).distinct()
             if (combinedTagPool.isNotEmpty()) {
@@ -678,19 +675,16 @@ fun ReminderEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = "Delete",
                         onClick = { showConfirmDeleteMenu = true },
                         enabled = !state.isBusy,
-                        colors = DiemleafButtonStyles.outlinedDeleteColors(),
-                        border = DiemleafButtonStyles.crispOutlineBorder(),
+                        isDestructive = true,
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp),
-                    ) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Delete")
-                    }
+                    )
                     DropdownMenu(
                         expanded = showConfirmDeleteMenu,
                         onDismissRequest = { showConfirmDeleteMenu = false },
@@ -713,17 +707,14 @@ fun ReminderEditorSheet(
                     }
                 }
 
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = if (state.isBusy) "Saving..." else "Save",
                     onClick = { viewModel.onSave(onCompleted = onDismiss) },
                     enabled = !state.isBusy,
-                    colors = DiemleafButtonStyles.outlinedActionColors(),
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),
-                ) {
-                    Text(if (state.isBusy) "Saving..." else "Save")
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))

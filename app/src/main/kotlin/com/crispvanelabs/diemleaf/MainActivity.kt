@@ -15,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -586,6 +587,7 @@ private fun DiemleafAppShell(
                         todayJumpSignal = calendarTodayJumpSignal,
                         selectedTagFilter = selectedTagFilter,
                         searchQuery = masterSearchQuery,
+                        isSearchMode = activeToolbarButton == ActiveToolbarButton.SEARCH || masterSearchQuery.isNotBlank(),
                         sortOption = activeSortOption,
                     )
                     PrimaryTab.REMINDERS -> RemindersScreen(
@@ -747,24 +749,30 @@ private fun BottomTabSelectableButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    // Light Mode selected = Black background + White outline + White text
-    // Dark Mode selected  = White background + Black outline + Black text
+    val interactionSource = androidx.compose.runtime.remember {
+        androidx.compose.foundation.interaction.MutableInteractionSource()
+    }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isActive = selected || isPressed
+
+    // Light Mode tapped/selected = Black background + White outline + White text
+    // Dark Mode tapped/selected  = White background + Black outline + Black text
     val containerColor = when {
-        selected && isLightMode -> Color.Black
-        selected && !isLightMode -> Color.White
-        else -> MaterialTheme.colorScheme.surfaceContainer
+        isActive && isLightMode -> Color.Black
+        isActive && !isLightMode -> Color.White
+        else -> MaterialTheme.colorScheme.surface
     }
     val contentColor = when {
-        selected && isLightMode -> Color.White
-        selected && !isLightMode -> Color.Black
+        isActive && isLightMode -> Color.White
+        isActive && !isLightMode -> Color.Black
         else -> MaterialTheme.colorScheme.onSurface
     }
     val border = when {
-        selected && isLightMode -> BorderStroke(1.5.dp, Color.White)
-        selected && !isLightMode -> BorderStroke(1.5.dp, Color.Black)
+        isActive && isLightMode -> BorderStroke(1.5.dp, Color.White)
+        isActive && !isLightMode -> BorderStroke(1.5.dp, Color.Black)
         else -> null
     }
-    val displayLabel = if (selected) "✓ $label" else label
+    val displayLabel = if (isActive) "✓ $label" else label
 
     Surface(
         color = containerColor,
@@ -773,7 +781,11 @@ private fun BottomTabSelectableButton(
         modifier = modifier
             .sizeIn(minWidth = 88.dp, minHeight = 56.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -788,7 +800,7 @@ private fun BottomTabSelectableButton(
             Text(
                 text = displayLabel,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

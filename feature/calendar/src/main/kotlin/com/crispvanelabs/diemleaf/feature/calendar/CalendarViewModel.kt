@@ -158,31 +158,27 @@ class CalendarViewModel @Inject constructor(
             }
         }
 
-        val globalMatches = if (activeQuery.isBlank()) {
-            emptyList()
-        } else {
-            allScheduled.mapNotNull { details ->
-                val domain = details.toDomain()
-                if (activeTag != null && activeTag !in domain.tags) return@mapNotNull null
-                val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
-                if (!parsedQuery.matches(doc)) return@mapNotNull null
-                val start = domain.startInstant
-                val label = when {
-                    start == null -> "Scheduled"
-                    domain.isAllDay -> "${start.atZone(zoneId).toLocalDate().format(dateFmt)} • All day"
-                    else -> start.atZone(zoneId).format(dateTimeFmt)
-                }
-                CalendarDayEntryUi(
-                    itemId = domain.id,
-                    title = PlainTextSanitizer.sanitize(domain.title),
-                    kind = domain.kind,
-                    timeLabel = label,
-                    sortEpochMs = start?.toEpochMilli() ?: Long.MAX_VALUE,
-                    isCompleted = domain.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED,
-                    isPinned = domain.isFlagged,
-                )
-            }.let { list -> activeSort.sortList(list, { it.title }, { it.sortEpochMs }) }
-        }
+        val globalMatches = allScheduled.mapNotNull { details ->
+            val domain = details.toDomain()
+            if (activeTag != null && activeTag !in domain.tags) return@mapNotNull null
+            val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
+            if (!parsedQuery.matches(doc)) return@mapNotNull null
+            val start = domain.startInstant
+            val label = when {
+                start == null -> "Scheduled"
+                domain.isAllDay -> "${start.atZone(zoneId).toLocalDate().format(dateFmt)} • All day"
+                else -> start.atZone(zoneId).format(dateTimeFmt)
+            }
+            CalendarDayEntryUi(
+                itemId = domain.id,
+                title = PlainTextSanitizer.sanitize(domain.title),
+                kind = domain.kind,
+                timeLabel = label,
+                sortEpochMs = start?.toEpochMilli() ?: Long.MAX_VALUE,
+                isCompleted = domain.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED,
+                isPinned = domain.isFlagged,
+            )
+        }.let { list -> activeSort.sortList(list, { it.title }, { it.sortEpochMs }) }
 
         CalendarUiState(
             displayedMonth = month,

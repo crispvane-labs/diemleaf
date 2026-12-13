@@ -44,6 +44,7 @@ import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
 import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
@@ -191,30 +192,20 @@ fun UnscheduledListScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedButton(
+                            DiemleafTapOutlinedButton(
+                                label = "Send to Quick Add",
                                 onClick = { onSendToQuickAdd(note.id, note.text) },
-                                colors = DiemleafButtonStyles.outlinedActionColors(),
-                                border = DiemleafButtonStyles.crispOutlineBorder(),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp),
-                            ) {
-                                Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("Send to Quick Add")
-                            }
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null) },
+                                modifier = Modifier.weight(1f),
+                            )
 
                             Box {
-                                OutlinedButton(
+                                DiemleafTapOutlinedButton(
+                                    label = "Delete",
                                     onClick = { showConfirmDeleteMenu = true },
-                                    colors = DiemleafButtonStyles.outlinedDeleteColors(),
-                                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                ) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Delete")
-                                }
+                                    isDestructive = true,
+                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                                )
                                 DropdownMenu(
                                     expanded = showConfirmDeleteMenu,
                                     onDismissRequest = { showConfirmDeleteMenu = false },
