@@ -540,7 +540,6 @@ private fun DiemleafAppShell(
         bottomBar = {
             DiemleafDualBottomBar(
                 activeTab = activeTab,
-                isTabRowFocused = activeOverlay == FilterOverlayView.NONE,
                 isLightMode = !isDark,
                 quickAddBlue = quickAddBlue,
                 onQuickAddClick = {
@@ -721,7 +720,6 @@ private fun DiemleafAppShell(
 @Composable
 private fun DiemleafDualBottomBar(
     activeTab: PrimaryTab,
-    isTabRowFocused: Boolean,
     isLightMode: Boolean,
     quickAddBlue: Color,
     onQuickAddClick: () -> Unit,
@@ -777,7 +775,7 @@ private fun DiemleafDualBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PrimaryTab.entries.forEach { tab ->
-                    val isSelected = isTabRowFocused && tab == activeTab
+                    val isSelected = tab == activeTab
                     BottomTabSelectableButton(
                         label = stringResource(tab.labelRes),
                         icon = tab.icon,
