@@ -46,6 +46,7 @@ import com.crispvanelabs.diemleaf.core.datastore.UnscheduledNotesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
+import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -67,14 +68,17 @@ class UnscheduledViewModel @Inject constructor(
 
     private val searchQuery = MutableStateFlow("")
     private val sortOption = MutableStateFlow(DiemleafSortOption.NEWEST_TO_OLDEST)
+    private val filterScope = MutableStateFlow(TabFilterScope.INTEGRATED_ALL)
 
     val notes: StateFlow<List<UnscheduledDraftNote>> = combine(
         repository.notes,
         searchQuery,
         sortOption,
-    ) { rawNotes, activeQuery, activeSort ->
+        filterScope,
+    ) { rawNotes, activeQuery, activeSort, activeScope ->
         val parsed = DiemleafMasterSearchEngine.parse(activeQuery)
         val matched = rawNotes.filter { note ->
+            if (!activeScope.matchesUnscheduledTargetKind(note.targetKind)) return@filter false
             val doc = DiemleafSearchDocument.fromUnscheduledNote(
                 id = note.id,
                 text = note.text,
@@ -95,6 +99,10 @@ class UnscheduledViewModel @Inject constructor(
         sortOption.value = option
     }
 
+    fun setFilterScope(scope: TabFilterScope) {
+        filterScope.value = scope
+    }
+
     fun onConfirmDelete(noteId: String) {
         viewModelScope.launch {
             vaultSyncEngine.deleteUnscheduledNoteFast(noteId)
@@ -107,6 +115,7 @@ fun UnscheduledListScreen(
     onSendToQuickAdd: (noteId: String, text: String) -> Unit,
     searchQuery: String = "",
     sortOption: DiemleafSortOption = DiemleafSortOption.NEWEST_TO_OLDEST,
+    scope: TabFilterScope = TabFilterScope.INTEGRATED_ALL,
     modifier: Modifier = Modifier,
     viewModel: UnscheduledViewModel = hiltViewModel(),
 ) {
@@ -117,6 +126,15 @@ fun UnscheduledListScreen(
     }
     LaunchedEffect(sortOption) {
         viewModel.setSortOption(sortOption)
+    }
+    LaunchedEffect(scope) {
+        viewModel.setFilterScope(scope)
+    }
+
+    val scopeLabel = when (scope) {
+        TabFilterScope.CALENDAR_ONLY -> "Unscheduled calendar events"
+        TabFilterScope.REMINDERS_ONLY -> "Unscheduled reminders"
+        TabFilterScope.INTEGRATED_ALL -> "Unscheduled calendar events and reminders"
     }
 
     LazyColumn(
@@ -132,7 +150,7 @@ fun UnscheduledListScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = "Quick-Add notes saved without a date or time • ${sortOption.shortLabel}",
+                    text = "$scopeLabel • ${sortOption.shortLabel}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

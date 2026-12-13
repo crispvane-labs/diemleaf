@@ -136,7 +136,8 @@ class QuickAddViewModel @Inject constructor(
                     state.sourceUnscheduledNoteId?.let { oldId ->
                         vaultSyncEngine.deleteUnscheduledNoteFast(oldId)
                     }
-                    val created = unscheduledNotesRepository.addNote(trimmedInput)
+                    val targetKind = if (state.selectedKind == ItemKind.EVENT) "EVENT" else "REMINDER"
+                    val created = unscheduledNotesRepository.addNote(trimmedInput, targetKind = targetKind)
                     if (created != null) {
                         vaultSyncEngine.pushUnscheduledNoteAsync(created)
                     }

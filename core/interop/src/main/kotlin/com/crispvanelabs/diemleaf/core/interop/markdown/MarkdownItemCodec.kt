@@ -74,6 +74,7 @@ object MarkdownItemCodec {
         appendLine("---")
         appendLine("id: ${note.id}")
         appendLine("kind: UNSCHEDULED")
+        appendLine("target_kind: ${if (note.targetKind.equals("EVENT", ignoreCase = true)) "EVENT" else "REMINDER"}")
         appendLine("text: ${escapeYaml(note.text)}")
         appendLine("created_at: ${Instant.ofEpochMilli(note.createdAtMs)}")
         appendLine("---")
@@ -107,10 +108,17 @@ object MarkdownItemCodec {
             ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
             ?: fallbackModifiedMs
 
+        val targetKind = frontmatter["target_kind"]
+            ?.trim()
+            ?.uppercase()
+            ?.takeIf { it == "EVENT" || it == "REMINDER" }
+            ?: "REMINDER"
+
         return UnscheduledDraftNote(
             id = id,
             text = text,
             createdAtMs = createdAtMs,
+            targetKind = targetKind,
         )
     }
 

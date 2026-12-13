@@ -7,6 +7,7 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
+import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -59,6 +60,7 @@ class AgendaViewModel @Inject constructor(
     private val initialToday = systemClockMonitor.clockState.value.today
     private val searchQuery = MutableStateFlow("")
     private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
+    private val filterScope = MutableStateFlow(TabFilterScope.INTEGRATED_ALL)
 
     val uiState: StateFlow<AgendaUiState> = systemClockMonitor.clockState.flatMapLatest { clock ->
         val zoneId = clock.zoneId
@@ -71,13 +73,15 @@ class AgendaViewModel @Inject constructor(
             scheduleItemDao.observeFloatingInboxReminders(),
             searchQuery,
             sortOption,
-        ) { windowItems, floatingItems, activeQuery, activeSort ->
+            filterScope,
+        ) { windowItems, floatingItems, activeQuery, activeSort, activeScope ->
             val now = Instant.now()
             val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
             val parsedQuery = DiemleafMasterSearchEngine.parse(activeQuery)
 
             val scheduledRaw = windowItems.flatMap { details ->
                 val domain = details.toDomain()
+                if (!activeScope.matches(domain.kind)) return@flatMap emptyList()
                 val exceptions = details.exceptions.map { it.toDomain() }
                 RecurrenceExpander.expand(
                     item = domain,
@@ -121,21 +125,26 @@ class AgendaViewModel @Inject constructor(
                 }
             }
 
-            val floatingRaw = floatingItems.mapIndexedNotNull { idx, details ->
-                val domain = details.toDomain()
-                val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
-                if (!parsedQuery.matches(doc)) return@mapIndexedNotNull null
-                AgendaEntryUi(
-                    itemId = domain.id,
-                    title = PlainTextSanitizer.sanitize(domain.title),
-                    kind = domain.kind,
-                    timeLabel = "Anytime",
-                    sortEpochMs = 4_102_444_800_000L + idx,
-                    isCompleted = false,
-                    isOverdue = false,
-                    isFloating = true,
-                    isPinned = domain.isFlagged,
-                )
+            val floatingRaw = if (activeScope == TabFilterScope.CALENDAR_ONLY) {
+                emptyList()
+            } else {
+                floatingItems.mapIndexedNotNull { idx, details ->
+                    val domain = details.toDomain()
+                    if (!activeScope.matches(domain.kind)) return@mapIndexedNotNull null
+                    val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
+                    if (!parsedQuery.matches(doc)) return@mapIndexedNotNull null
+                    AgendaEntryUi(
+                        itemId = domain.id,
+                        title = PlainTextSanitizer.sanitize(domain.title),
+                        kind = domain.kind,
+                        timeLabel = "Anytime",
+                        sortEpochMs = 4_102_444_800_000L + idx,
+                        isCompleted = false,
+                        isOverdue = false,
+                        isFloating = true,
+                        isPinned = domain.isFlagged,
+                    )
+                }
             }
 
             AgendaUiState(
@@ -158,6 +167,10 @@ class AgendaViewModel @Inject constructor(
 
     fun setSortOption(option: DiemleafSortOption) {
         sortOption.value = option
+    }
+
+    fun setFilterScope(scope: TabFilterScope) {
+        filterScope.value = scope
     }
 
     fun onMarkCompleted(itemId: String) {

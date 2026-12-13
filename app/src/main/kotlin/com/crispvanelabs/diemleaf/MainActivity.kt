@@ -80,6 +80,7 @@ import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTabToolbar
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
+import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmFiredReceiver
 import com.crispvanelabs.diemleaf.core.scheduling.AudibleAlarmPlayer
@@ -112,7 +113,11 @@ import javax.inject.Inject
 class MainShellViewModel @Inject constructor(
     scheduleItemDao: ScheduleItemDao,
 ) : ViewModel() {
-    val tagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeAllTagSummaries()
+    val allTagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeAllTagSummaries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val calendarTagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeCalendarTagSummaries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val reminderTagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeReminderTagSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
@@ -289,7 +294,9 @@ private fun DiemleafAppShell(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val tagSummaries by shellViewModel.tagSummaries.collectAsStateWithLifecycle()
+    val allTagSummaries by shellViewModel.allTagSummaries.collectAsStateWithLifecycle()
+    val calendarTagSummaries by shellViewModel.calendarTagSummaries.collectAsStateWithLifecycle()
+    val reminderTagSummaries by shellViewModel.reminderTagSummaries.collectAsStateWithLifecycle()
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -320,7 +327,25 @@ private fun DiemleafAppShell(
     var editingReminderId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var calendarTodayJumpSignal by rememberSaveable { mutableIntStateOf(0) }
-    var selectedTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendarTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var remindersTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var integratedTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val activeFilterScope = when (activeTab) {
+        PrimaryTab.CALENDAR -> TabFilterScope.CALENDAR_ONLY
+        PrimaryTab.REMINDERS -> TabFilterScope.REMINDERS_ONLY
+        PrimaryTab.INTEGRATED -> TabFilterScope.INTEGRATED_ALL
+    }
+    val activeTagFilterForTab = when (activeTab) {
+        PrimaryTab.CALENDAR -> calendarTagFilter
+        PrimaryTab.REMINDERS -> remindersTagFilter
+        PrimaryTab.INTEGRATED -> integratedTagFilter
+    }
+    val scopedTagSummaries = when (activeTab) {
+        PrimaryTab.CALENDAR -> calendarTagSummaries
+        PrimaryTab.REMINDERS -> reminderTagSummaries
+        PrimaryTab.INTEGRATED -> allTagSummaries
+    }
 
     var masterSearchQuery by rememberSaveable { mutableStateOf("") }
     var activeSortOption by rememberSaveable { mutableStateOf(DiemleafSortOption.OLDEST_TO_NEWEST) }
@@ -385,7 +410,7 @@ private fun DiemleafAppShell(
                     activeButton = activeToolbarButton,
                     isTodayActive = activeOverlay == FilterOverlayView.TODAY,
                     isPinnedActive = activeOverlay == FilterOverlayView.PINNED,
-                    activeTagFilter = selectedTagFilter,
+                    activeTagFilter = activeTagFilterForTab,
                     isUnscheduledActive = activeOverlay == FilterOverlayView.UNSCHEDULED,
                     isTagsPaneActive = activeOverlay == FilterOverlayView.TAGS,
                     searchQuery = masterSearchQuery,
@@ -441,7 +466,11 @@ private fun DiemleafAppShell(
                     },
                     onClearFilter = {
                         activeOverlay = FilterOverlayView.NONE
-                        selectedTagFilter = null
+                        when (activeTab) {
+                            PrimaryTab.CALENDAR -> calendarTagFilter = null
+                            PrimaryTab.REMINDERS -> remindersTagFilter = null
+                            PrimaryTab.INTEGRATED -> integratedTagFilter = null
+                        }
                         activeToolbarButton = ActiveToolbarButton.NONE
                     },
                     onSearchQueryChanged = { nextQuery ->
@@ -543,12 +572,18 @@ private fun DiemleafAppShell(
                     modifier = Modifier.fillMaxSize(),
                 )
                 FilterOverlayView.TAGS -> TagsFullScreenPane(
-                    tagSummaries = tagSummaries,
-                    selectedTagFilter = selectedTagFilter,
-                    onSelectTagFilter = { picked -> selectedTagFilter = picked },
+                    tagSummaries = scopedTagSummaries,
+                    selectedTagFilter = activeTagFilterForTab,
+                    onSelectTagFilter = { picked ->
+                        when (activeTab) {
+                            PrimaryTab.CALENDAR -> calendarTagFilter = picked
+                            PrimaryTab.REMINDERS -> remindersTagFilter = picked
+                            PrimaryTab.INTEGRATED -> integratedTagFilter = picked
+                        }
+                    },
                     onBack = {
                         activeOverlay = FilterOverlayView.NONE
-                        activeToolbarButton = if (selectedTagFilter != null) {
+                        activeToolbarButton = if (activeTagFilterForTab != null) {
                             ActiveToolbarButton.FILTER
                         } else {
                             ActiveToolbarButton.NONE
@@ -557,16 +592,32 @@ private fun DiemleafAppShell(
                     modifier = Modifier.fillMaxSize(),
                 )
                 FilterOverlayView.PINNED -> PinnedListScreen(
-                    onOpenCalendarEvent = { editingCalendarEventId = it },
+                    onOpenCalendarEvent = {
+                        editingCalendarEventSheetTitle = if (activeTab == PrimaryTab.REMINDERS) {
+                            "Edit Reminder"
+                        } else {
+                            "Edit Calendar Event"
+                        }
+                        editingCalendarEventId = it
+                    },
                     onOpenReminder = { editingReminderId = it },
                     searchQuery = masterSearchQuery,
                     sortOption = activeSortOption,
+                    scope = activeFilterScope,
                 )
                 FilterOverlayView.TODAY -> AgendaScreen(
-                    onOpenCalendarEvent = { editingCalendarEventId = it },
+                    onOpenCalendarEvent = {
+                        editingCalendarEventSheetTitle = if (activeTab == PrimaryTab.REMINDERS) {
+                            "Edit Reminder"
+                        } else {
+                            "Edit Calendar Event"
+                        }
+                        editingCalendarEventId = it
+                    },
                     onOpenReminder = { editingReminderId = it },
                     searchQuery = masterSearchQuery,
                     sortOption = activeSortOption,
+                    scope = activeFilterScope,
                 )
                 FilterOverlayView.UNSCHEDULED -> UnscheduledListScreen(
                     onSendToQuickAdd = { noteId, text ->
@@ -576,6 +627,7 @@ private fun DiemleafAppShell(
                     },
                     searchQuery = masterSearchQuery,
                     sortOption = activeSortOption,
+                    scope = activeFilterScope,
                 )
                 FilterOverlayView.NONE -> when (activeTab) {
                     PrimaryTab.CALENDAR -> CalendarScreen(
@@ -585,7 +637,7 @@ private fun DiemleafAppShell(
                         },
                         onOpenReminder = { editingReminderId = it },
                         todayJumpSignal = calendarTodayJumpSignal,
-                        selectedTagFilter = selectedTagFilter,
+                        selectedTagFilter = calendarTagFilter,
                         searchQuery = masterSearchQuery,
                         isSearchMode = activeToolbarButton == ActiveToolbarButton.SEARCH || masterSearchQuery.isNotBlank(),
                         sortOption = activeSortOption,
@@ -596,7 +648,7 @@ private fun DiemleafAppShell(
                             editingCalendarEventSheetTitle = "Edit Reminder"
                             editingCalendarEventId = it
                         },
-                        selectedTagFilter = selectedTagFilter,
+                        selectedTagFilter = remindersTagFilter,
                         searchQuery = masterSearchQuery,
                         sortOption = activeSortOption,
                     )
@@ -606,7 +658,7 @@ private fun DiemleafAppShell(
                             editingCalendarEventId = it
                         },
                         onOpenReminder = { editingReminderId = it },
-                        selectedTagFilter = selectedTagFilter,
+                        selectedTagFilter = integratedTagFilter,
                         searchQuery = masterSearchQuery,
                         sortOption = activeSortOption,
                     )

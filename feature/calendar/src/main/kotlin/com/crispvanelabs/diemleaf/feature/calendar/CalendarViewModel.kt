@@ -7,6 +7,7 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
+import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -113,6 +114,7 @@ class CalendarViewModel @Inject constructor(
 
         items.forEach { details ->
             val domain = details.toDomain()
+            if (!TabFilterScope.CALENDAR_ONLY.matches(domain.kind)) return@forEach
             if (activeTag != null && activeTag !in domain.tags) return@forEach
 
             val exceptions = details.exceptions.map { it.toDomain() }
@@ -160,6 +162,7 @@ class CalendarViewModel @Inject constructor(
 
         val globalMatches = allScheduled.mapNotNull { details ->
             val domain = details.toDomain()
+            if (!TabFilterScope.CALENDAR_ONLY.matches(domain.kind)) return@mapNotNull null
             if (activeTag != null && activeTag !in domain.tags) return@mapNotNull null
             val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
             if (!parsedQuery.matches(doc)) return@mapNotNull null

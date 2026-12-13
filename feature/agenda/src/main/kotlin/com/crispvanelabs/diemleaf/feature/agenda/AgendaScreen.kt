@@ -45,6 +45,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
 private val AGENDA_STAR_YELLOW = Color(0xFFFFC107)
@@ -55,6 +56,7 @@ fun AgendaScreen(
     onOpenReminder: (String) -> Unit = {},
     searchQuery: String = "",
     sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
+    scope: TabFilterScope = TabFilterScope.INTEGRATED_ALL,
     modifier: Modifier = Modifier,
     viewModel: AgendaViewModel = hiltViewModel(),
 ) {
@@ -65,6 +67,15 @@ fun AgendaScreen(
     }
     LaunchedEffect(sortOption) {
         viewModel.setSortOption(sortOption)
+    }
+    LaunchedEffect(scope) {
+        viewModel.setFilterScope(scope)
+    }
+
+    val scopeLabel = when (scope) {
+        TabFilterScope.CALENDAR_ONLY -> "Calendar Events"
+        TabFilterScope.REMINDERS_ONLY -> "Reminders"
+        TabFilterScope.INTEGRATED_ALL -> "Calendar Events & Reminders"
     }
 
     LazyColumn(
@@ -80,7 +91,7 @@ fun AgendaScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = state.dateHeader,
+                    text = "${state.dateHeader} • $scopeLabel",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

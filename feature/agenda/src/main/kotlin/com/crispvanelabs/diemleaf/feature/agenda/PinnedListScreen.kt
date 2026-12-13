@@ -1,17 +1,30 @@
 package com.crispvanelabs.diemleaf.feature.agenda
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
+import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -40,13 +53,15 @@ class PinnedListViewModel @Inject constructor(
 
     private val searchQuery = MutableStateFlow("")
     private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
+    private val filterScope = MutableStateFlow(TabFilterScope.INTEGRATED_ALL)
 
     val items: StateFlow<List<UnifiedListRowUi>> = combine(
         scheduleItemDao.observePinnedItems(),
         searchQuery,
         sortOption,
+        filterScope,
         systemClockMonitor.clockState,
-    ) { rows, activeQuery, activeSort, clock ->
+    ) { rows, activeQuery, activeSort, activeScope, clock ->
         val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
@@ -55,6 +70,7 @@ class PinnedListViewModel @Inject constructor(
 
         val matched = rows.mapIndexedNotNull { idx, details ->
             val domain = details.toDomain()
+            if (!activeScope.matches(domain.kind)) return@mapIndexedNotNull null
             val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = displayZone)
             if (!parsedQuery.matches(doc)) return@mapIndexedNotNull null
 
@@ -96,6 +112,10 @@ class PinnedListViewModel @Inject constructor(
         sortOption.value = option
     }
 
+    fun setFilterScope(scope: TabFilterScope) {
+        filterScope.value = scope
+    }
+
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
             scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
@@ -118,28 +138,80 @@ fun PinnedListScreen(
     onOpenReminder: (String) -> Unit = {},
     searchQuery: String = "",
     sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
+    scope: TabFilterScope = TabFilterScope.INTEGRATED_ALL,
     modifier: Modifier = Modifier,
     viewModel: PinnedListViewModel = hiltViewModel(),
 ) {
     val rows by viewModel.items.collectAsStateWithLifecycle()
+    var pinnedSortOption by rememberSaveable { mutableStateOf(sortOption) }
+    var pinnedSortMenuExpanded by remember { mutableStateOf(false) }
 
+    LaunchedEffect(sortOption) {
+        pinnedSortOption = sortOption
+    }
     LaunchedEffect(searchQuery) {
         viewModel.setSearchQuery(searchQuery)
     }
-    LaunchedEffect(sortOption) {
-        viewModel.setSortOption(sortOption)
+    LaunchedEffect(pinnedSortOption) {
+        viewModel.setSortOption(pinnedSortOption)
+    }
+    LaunchedEffect(scope) {
+        viewModel.setFilterScope(scope)
+    }
+
+    val scopeSubtitlePrefix = when (scope) {
+        TabFilterScope.CALENDAR_ONLY -> "Starred calendar events"
+        TabFilterScope.REMINDERS_ONLY -> "Starred reminders"
+        TabFilterScope.INTEGRATED_ALL -> "Starred calendar events and reminders"
+    }
+    val scopeEmptyTitle = when {
+        searchQuery.isNotBlank() -> "No matching pinned items"
+        scope == TabFilterScope.CALENDAR_ONLY -> "No pinned calendar events yet"
+        scope == TabFilterScope.REMINDERS_ONLY -> "No pinned reminders yet"
+        else -> "No pinned items yet"
     }
 
     UnifiedScheduleListContent(
         title = "Pinned",
-        subtitle = "Starred calendar events and reminders • ${sortOption.shortLabel}",
-        emptyTitle = if (searchQuery.isNotBlank()) "No matching pinned items" else "No pinned items yet",
-        emptyBody = "Tap Pinned inside any calendar event or reminder, or toggle Pin in Quick Add, to keep important items right here.",
+        subtitle = "$scopeSubtitlePrefix • ${pinnedSortOption.shortLabel}",
+        emptyTitle = scopeEmptyTitle,
+        emptyBody = "Tap Pinned inside any item, or toggle Pin in Quick Add, to keep important items right here.",
         rows = rows,
         onMarkCompleted = viewModel::onMarkCompleted,
         onTogglePinned = viewModel::onTogglePinned,
         onOpenCalendarEvent = onOpenCalendarEvent,
         onOpenReminder = onOpenReminder,
+        headerTrailing = {
+            Box {
+                DiemleafTapOutlinedButton(
+                    label = "Sort",
+                    selected = pinnedSortMenuExpanded,
+                    onClick = { pinnedSortMenuExpanded = true },
+                )
+                DropdownMenu(
+                    expanded = pinnedSortMenuExpanded,
+                    onDismissRequest = { pinnedSortMenuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    border = DiemleafButtonStyles.crispOutlineBorder(),
+                ) {
+                    DiemleafSortOption.entries.forEach { option ->
+                        val isOptSelected = option == pinnedSortOption
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = if (isOptSelected) "✓ ${option.menuLabel}" else option.menuLabel,
+                                    fontWeight = if (isOptSelected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
+                            onClick = {
+                                pinnedSortOption = option
+                                pinnedSortMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+        },
         modifier = modifier,
     )
 }

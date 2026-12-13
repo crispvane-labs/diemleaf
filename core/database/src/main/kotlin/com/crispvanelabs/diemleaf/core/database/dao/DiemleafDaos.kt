@@ -178,6 +178,36 @@ interface ScheduleItemDao {
     )
     fun observeAllTagSummaries(): Flow<List<TagSummaryRow>>
 
+    @Query(
+        """
+        SELECT t.name AS name,
+               COUNT(s.id) AS item_count,
+               COALESCE(MAX(s.updated_at_ms), 0) AS latest_updated_at_ms
+        FROM tags t
+        INNER JOIN schedule_item_tags ref ON t.id = ref.tag_id
+        INNER JOIN schedule_items s ON ref.item_id = s.id
+        WHERE s.status != 'CANCELLED' AND s.kind IN ('EVENT', 'TIME_BLOCK')
+        GROUP BY t.name
+        ORDER BY t.name ASC
+        """
+    )
+    fun observeCalendarTagSummaries(): Flow<List<TagSummaryRow>>
+
+    @Query(
+        """
+        SELECT t.name AS name,
+               COUNT(s.id) AS item_count,
+               COALESCE(MAX(s.updated_at_ms), 0) AS latest_updated_at_ms
+        FROM tags t
+        INNER JOIN schedule_item_tags ref ON t.id = ref.tag_id
+        INNER JOIN schedule_items s ON ref.item_id = s.id
+        WHERE s.status != 'CANCELLED' AND s.kind = 'REMINDER'
+        GROUP BY t.name
+        ORDER BY t.name ASC
+        """
+    )
+    fun observeReminderTagSummaries(): Flow<List<TagSummaryRow>>
+
     @Upsert
     suspend fun upsertTags(tags: List<TagEntity>)
 
