@@ -39,3 +39,8 @@ Diemleaf collects zero personal data from users of any age and contains no accou
 ## 6. Changes to This Policy
 
 If future versions introduce optional features that alter data handling, this policy and the Google Play Data Safety section will be updated prior to release, and any such feature will remain strictly opt-in.
+
+## Official Website & Legal Documentation
+
+- **Official Website:** [https://www.crispvanelabs.com/](https://www.crispvanelabs.com/)
+- **Privacy Policy:** [https://www.crispvanelabs.com/diemleaf-privacy](https://www.crispvanelabs.com/diemleaf-privacy)
