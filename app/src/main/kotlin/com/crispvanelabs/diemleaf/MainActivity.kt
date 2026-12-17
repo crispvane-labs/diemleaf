@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -75,15 +76,18 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.dao.TagSummaryRow
+import com.crispvanelabs.diemleaf.core.datastore.ShortcutPreferencesRepository
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.ActiveToolbarButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafShortcutKeyMatcher
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTabToolbar
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
+import com.crispvanelabs.diemleaf.core.model.shortcut.DiemleafShortcutAction
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmFiredReceiver
 import com.crispvanelabs.diemleaf.core.scheduling.AudibleAlarmPlayer
 import com.crispvanelabs.diemleaf.core.scheduling.ImmediateAlarmCoordinator
@@ -133,6 +137,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var themePreferences: ThemePreferencesRepository
+
+    @Inject
+    lateinit var shortcutPreferences: ShortcutPreferencesRepository
 
     @Inject
     lateinit var vaultSyncEngine: MarkdownVaultSyncEngine
@@ -223,6 +230,9 @@ class MainActivity : ComponentActivity() {
             val themeMode by themePreferences.themeMode.collectAsStateWithLifecycle(
                 initialValue = ThemeMode.SYSTEM,
             )
+            val shortcuts by shortcutPreferences.shortcuts.collectAsStateWithLifecycle(
+                initialValue = DiemleafShortcutAction.vanillaDefaultBindings,
+            )
             val isAlarmPlaying by AudibleAlarmPlayer.isPlayingFlow.collectAsStateWithLifecycle()
             val widgetNav by pendingWidgetNav.asStateFlow().collectAsStateWithLifecycle()
 
@@ -256,8 +266,16 @@ class MainActivity : ComponentActivity() {
                 DiemleafAppShell(
                     isDark = isDark,
                     isAlarmPlaying = isAlarmPlaying,
+                    shortcuts = shortcuts,
                     pendingWidgetNavigation = widgetNav,
                     onConsumeWidgetNavigation = { pendingWidgetNav.value = null },
+                    onToggleTheme = {
+                        lifecycleScope.launch {
+                            val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
+                            themePreferences.setThemeMode(next)
+                            vaultSyncEngine.pushSettingsToMarkdownAsync(next)
+                        }
+                    },
                     onRescheduleAlarms = {
                         lifecycleScope.launch { immediateAlarmCoordinator.rescheduleAllNow() }
                     },
@@ -289,8 +307,10 @@ private enum class FilterOverlayView {
 private fun DiemleafAppShell(
     isDark: Boolean,
     isAlarmPlaying: Boolean,
+    shortcuts: Map<DiemleafShortcutAction, String>,
     pendingWidgetNavigation: PendingWidgetNavigation?,
     onConsumeWidgetNavigation: () -> Unit,
+    onToggleTheme: () -> Unit,
     onRescheduleAlarms: () -> Unit,
     shellViewModel: MainShellViewModel = hiltViewModel(),
 ) {
@@ -397,6 +417,8 @@ private fun DiemleafAppShell(
         onConsumeWidgetNavigation()
     }
 
+    var settingsInitialSection by rememberSaveable { mutableStateOf<String?>(null) }
+
     val quickAddBlue = if (isDark) {
         DiemleafButtonStyles.MacOsBlueDark
     } else {
@@ -404,6 +426,79 @@ private fun DiemleafAppShell(
     }
 
     Scaffold(
+        modifier = Modifier.onPreviewKeyEvent { keyEvent ->
+            val matched = DiemleafShortcutKeyMatcher.findMatchingAction(shortcuts, keyEvent)
+                ?: return@onPreviewKeyEvent false
+            when (matched) {
+                DiemleafShortcutAction.TAB_CALENDAR -> {
+                    activeTab = PrimaryTab.CALENDAR
+                    activeOverlay = FilterOverlayView.NONE
+                    activeToolbarButton = ActiveToolbarButton.NONE
+                }
+                DiemleafShortcutAction.TAB_REMINDERS -> {
+                    activeTab = PrimaryTab.REMINDERS
+                    activeOverlay = FilterOverlayView.NONE
+                    activeToolbarButton = ActiveToolbarButton.NONE
+                }
+                DiemleafShortcutAction.TAB_INTEGRATED -> {
+                    activeTab = PrimaryTab.INTEGRATED
+                    activeOverlay = FilterOverlayView.NONE
+                    activeToolbarButton = ActiveToolbarButton.NONE
+                }
+                DiemleafShortcutAction.OPEN_QUICK_ADD -> {
+                    quickAddInitialText = ""
+                    quickAddSourceNoteId = null
+                    showQuickAdd = true
+                }
+                DiemleafShortcutAction.FILTER_MENU -> {
+                    activeToolbarButton = ActiveToolbarButton.FILTER
+                }
+                DiemleafShortcutAction.FILTER_TODAY -> {
+                    activeOverlay = FilterOverlayView.TODAY
+                    activeToolbarButton = ActiveToolbarButton.FILTER
+                }
+                DiemleafShortcutAction.FILTER_PINNED -> {
+                    activeOverlay = FilterOverlayView.PINNED
+                    activeToolbarButton = ActiveToolbarButton.FILTER
+                }
+                DiemleafShortcutAction.FILTER_TAGS -> {
+                    activeOverlay = FilterOverlayView.TAGS
+                    activeToolbarButton = ActiveToolbarButton.FILTER
+                }
+                DiemleafShortcutAction.FILTER_UNSCHEDULED -> {
+                    activeOverlay = FilterOverlayView.UNSCHEDULED
+                    activeToolbarButton = ActiveToolbarButton.FILTER
+                }
+                DiemleafShortcutAction.OPEN_SEARCH -> {
+                    activeOverlay = FilterOverlayView.NONE
+                    activeToolbarButton = if (activeToolbarButton == ActiveToolbarButton.SEARCH) {
+                        ActiveToolbarButton.NONE
+                    } else {
+                        ActiveToolbarButton.SEARCH
+                    }
+                }
+                DiemleafShortcutAction.OPEN_SORT -> {
+                    activeToolbarButton = ActiveToolbarButton.SORT
+                }
+                DiemleafShortcutAction.OPEN_SETTINGS -> {
+                    settingsInitialSection = null
+                    activeOverlay = FilterOverlayView.SETTINGS
+                    activeToolbarButton = ActiveToolbarButton.SETTINGS
+                }
+                DiemleafShortcutAction.OPEN_HELP -> {
+                    settingsInitialSection = "HELP"
+                    activeOverlay = FilterOverlayView.SETTINGS
+                    activeToolbarButton = ActiveToolbarButton.SETTINGS
+                }
+                DiemleafShortcutAction.TOGGLE_THEME -> {
+                    onToggleTheme()
+                }
+                DiemleafShortcutAction.STOP_ALARM -> {
+                    AudibleAlarmPlayer.stop()
+                }
+            }
+            true
+        },
         topBar = {
             Column(modifier = Modifier.statusBarsPadding()) {
                 // Inside each Calendar, Reminders, and Integrated tab:
@@ -582,9 +677,11 @@ private fun DiemleafAppShell(
             when (activeOverlay) {
                 FilterOverlayView.SETTINGS -> SettingsScreen(
                     onBack = {
+                        settingsInitialSection = null
                         activeOverlay = FilterOverlayView.NONE
                         activeToolbarButton = ActiveToolbarButton.NONE
                     },
+                    initialExpandedSection = settingsInitialSection,
                     modifier = Modifier.fillMaxSize(),
                 )
                 FilterOverlayView.TAGS -> TagsFullScreenPane(

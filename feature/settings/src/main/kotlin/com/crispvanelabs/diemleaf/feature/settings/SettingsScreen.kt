@@ -31,7 +31,9 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.SettingsBrightness
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -43,6 +45,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -64,11 +68,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafShortcutKeyMatcher
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchHelpCatalog
+import com.crispvanelabs.diemleaf.core.model.shortcut.DiemleafShortcutAction
+import com.crispvanelabs.diemleaf.core.model.shortcut.ShortcutKeyCodec
 import com.crispvanelabs.diemleaf.core.scheduling.AlarmSchedulingMode
 
 private enum class SettingsMenuSection(
@@ -82,6 +89,10 @@ private enum class SettingsMenuSection(
     ALARM_HEALTH(
         title = "Alarm & Notification Health",
         searchKeywords = "alarm notification health exact alarms five minutes volume vibration",
+    ),
+    HELP(
+        title = "Help",
+        searchKeywords = "help menu shortcut keys guide keyboard hotkeys reference alphabetical all parts",
     ),
     HOW_TO(
         title = "How To",
@@ -119,6 +130,10 @@ private enum class SettingsMenuSection(
         title = "Search Operator & Command Reference",
         searchKeywords = "search operator command reference core boolean wildcard proximity tags triage scoped fields date schedule filters and or not around prefix has:tag is:untagged tag intitle filename after before is:pinned tockslip sheafmark",
     ),
+    SHORTCUT_KEYS(
+        title = "Shortcut Keys",
+        searchKeywords = "shortcut keys keyboard hotkeys customize change bind clear reset vanilla unassigned",
+    ),
     ZERO_PII_PRIVACY(
         title = "Zero-PII Local-First Privacy",
         searchKeywords = "zero-pii local-first privacy offline zero internet permission no analytics",
@@ -129,6 +144,7 @@ private enum class SettingsMenuSection(
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit = {},
+    initialExpandedSection: String? = null,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -138,11 +154,22 @@ fun SettingsScreen(
 
     var searchSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsQuery by rememberSaveable { mutableStateOf("") }
-    var expandedSectionName by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedSectionName by rememberSaveable { mutableStateOf<String?>(initialExpandedSection) }
 
-    // Nested sub-button states inside 'How To' (sections 1..6) and 'Search Operator & Command Reference' (5 categories)
+    // Nested sub-button states inside 'Help', 'How To', and 'Search Operator & Command Reference'
+    var helpShortcutGuideExpanded by rememberSaveable { mutableStateOf(false) }
     var expandedHowToHeading by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedSearchRefCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingShortcutAction by remember { mutableStateOf<DiemleafShortcutAction?>(null) }
+
+    LaunchedEffect(initialExpandedSection) {
+        if (initialExpandedSection != null) {
+            expandedSectionName = initialExpandedSection
+            if (initialExpandedSection == SettingsMenuSection.HELP.name) {
+                helpShortcutGuideExpanded = true
+            }
+        }
+    }
 
     val searchReferenceCategories = remember {
         DiemleafSearchHelpCatalog.operators
@@ -276,6 +303,86 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 when (section) {
+                                    SettingsMenuSection.HELP -> {
+                                        NestedSettingsMenuButton(
+                                            title = "Shortcut Keys",
+                                            isSelected = helpShortcutGuideExpanded,
+                                            onClick = { helpShortcutGuideExpanded = !helpShortcutGuideExpanded },
+                                        )
+                                        if (helpShortcutGuideExpanded) {
+                                            Card(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                border = DiemleafButtonStyles.crispOutlineBorder(),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                ),
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(14.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                ) {
+                                                    Text(
+                                                        text = "Shortcut Keys Guide (Alphabetical A to Z)",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                    Text(
+                                                        text = "Default vanilla installation assigns no shortcut keys to any element. Use Settings -> Shortcut Keys to assign or change shortcut keys.",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    DiemleafShortcutAction.alphabeticalEntries.forEachIndexed { idx, action ->
+                                                        if (idx > 0) {
+                                                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                                        }
+                                                        val assigned = state.shortcuts[action]
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            Column(
+                                                                modifier = Modifier
+                                                                    .weight(1f)
+                                                                    .padding(end = 8.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                            ) {
+                                                                Text(
+                                                                    text = action.displayName,
+                                                                    style = MaterialTheme.typography.labelLarge,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                )
+                                                                Text(
+                                                                    text = "${action.area} — ${action.description}",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            }
+                                                            Text(
+                                                                text = assigned ?: "Not assigned",
+                                                                fontFamily = FontFamily.Monospace,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = if (assigned != null) FontWeight.Bold else FontWeight.Normal,
+                                                                color = if (assigned != null) {
+                                                                    MaterialTheme.colorScheme.onSurface
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                    DiemleafTapOutlinedButton(
+                                                        label = "Customize in Settings -> Shortcut Keys",
+                                                        onClick = {
+                                                            expandedSectionName = SettingsMenuSection.SHORTCUT_KEYS.name
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     // Sections 1 to 6 converted into individual nested buttons under 'How To'
                                     SettingsMenuSection.HOW_TO -> {
                                         DiemleafSearchHelpCatalog.howToGuideSections
@@ -572,9 +679,64 @@ fun SettingsScreen(
                                         )
                                     }
 
+                                    SettingsMenuSection.SHORTCUT_KEYS -> {
+                                        val assignedCount = state.shortcuts.size
+                                        val totalCount = DiemleafShortcutAction.alphabeticalEntries.size
+                                        Text(
+                                            text = "Assigned: $assignedCount of $totalCount elements. Default vanilla setup leaves all shortcut keys unassigned. Tap Change on any element to assign or update its shortcut key.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        DiemleafTapOutlinedButton(
+                                            label = "Clear All Shortcuts (Vanilla Default)",
+                                            onClick = viewModel::onClearAllShortcuts,
+                                            enabled = assignedCount > 0,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        DiemleafShortcutAction.alphabeticalEntries.forEachIndexed { idx, action ->
+                                            if (idx > 0) {
+                                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                            }
+                                            val assigned = state.shortcuts[action]
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(end = 8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                ) {
+                                                    Text(
+                                                        text = action.displayName,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                    Text(
+                                                        text = assigned ?: "Not assigned",
+                                                        fontFamily = FontFamily.Monospace,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (assigned != null) {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                    )
+                                                }
+                                                DiemleafTapOutlinedButton(
+                                                    label = "Change",
+                                                    onClick = { editingShortcutAction = action },
+                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc25)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc26)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -602,6 +764,125 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+
+    editingShortcutAction?.let { targetAction ->
+        ChangeShortcutKeyDialog(
+            action = targetAction,
+            currentShortcut = state.shortcuts[targetAction].orEmpty(),
+            allBindings = state.shortcuts,
+            onSave = { newShortcut ->
+                viewModel.onSetShortcut(targetAction, newShortcut)
+                editingShortcutAction = null
+            },
+            onClear = {
+                viewModel.onClearShortcut(targetAction)
+                editingShortcutAction = null
+            },
+            onDismiss = { editingShortcutAction = null },
+        )
+    }
+}
+
+@Composable
+private fun ChangeShortcutKeyDialog(
+    action: DiemleafShortcutAction,
+    currentShortcut: String,
+    allBindings: Map<DiemleafShortcutAction, String>,
+    onSave: (String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var inputText by remember(action.id) { mutableStateOf(currentShortcut) }
+    val normalized = ShortcutKeyCodec.normalize(inputText)
+    val isBlank = inputText.trim().isEmpty()
+    val isValid = isBlank || normalized.isNotEmpty()
+    val conflictingAction = remember(normalized, allBindings, action) {
+        if (normalized.isEmpty()) null
+        else allBindings.entries.firstOrNull { (other, bound) ->
+            other != action && bound.equals(normalized, ignoreCase = true)
+        }?.key
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Change Shortcut Key") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.onPreviewKeyEvent { keyEvent ->
+                    val captured = DiemleafShortcutKeyMatcher.toCanonicalShortcut(keyEvent)
+                    if (captured != null && (captured.contains("+") || captured.startsWith("F"))) {
+                        inputText = captured
+                        true
+                    } else {
+                        false
+                    }
+                },
+            ) {
+                Text(
+                    text = "${action.displayName} (${action.area})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = action.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = DiemleafPlainText.sanitize(it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Shortcut key (e.g. Ctrl+K, Alt+1, F2)") },
+                    placeholder = { Text("Leave blank for Not assigned") },
+                    keyboardOptions = DiemleafPlainText.commandKeyboardOptions(),
+                    isError = !isValid,
+                )
+                if (!isValid) {
+                    Text(
+                        text = "Enter a valid key or modifier combo (e.g. Ctrl+K, Alt+Shift+Q, Ctrl+1, F2), or leave blank to unassign.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (conflictingAction != null) {
+                    Text(
+                        text = "Currently assigned to ${conflictingAction.displayName}. Saving will reassign $normalized here.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (normalized.isNotEmpty()) {
+                    Text(
+                        text = "Normalized shortcut: $normalized",
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (currentShortcut.isNotEmpty()) {
+                    DiemleafTapOutlinedButton(
+                        label = "Clear",
+                        onClick = onClear,
+                    )
+                }
+                DiemleafTapOutlinedButton(
+                    label = "Save",
+                    enabled = isValid,
+                    onClick = { onSave(normalized) },
+                )
+            }
+        },
+        dismissButton = {
+            DiemleafTapOutlinedButton(
+                label = "Cancel",
+                onClick = onDismiss,
+            )
+        },
+    )
 }
 
 @Composable

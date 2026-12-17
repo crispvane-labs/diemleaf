@@ -12,8 +12,11 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toAlertEntities
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
+import com.crispvanelabs.diemleaf.core.datastore.ShortcutPreferencesRepository
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
+import com.crispvanelabs.diemleaf.core.model.shortcut.DiemleafShortcutAction
+import com.crispvanelabs.diemleaf.core.model.shortcut.ShortcutKeyCodec
 import com.crispvanelabs.diemleaf.core.interop.IcsExporter
 import com.crispvanelabs.diemleaf.core.interop.IcsImporter
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
@@ -41,6 +44,7 @@ data class SettingsUiState(
     val alarmHealth: AlarmHealthStatus,
     val clockSnapshot: SystemClockSnapshot,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val shortcuts: Map<DiemleafShortcutAction, String> = DiemleafShortcutAction.vanillaDefaultBindings,
     val vaultSync: VaultSyncState = VaultSyncState(),
     val statusMessage: String? = null,
     val isBusy: Boolean = false,
@@ -52,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     private val systemClockMonitor: SystemClockMonitor,
     private val immediateAlarmCoordinator: ImmediateAlarmCoordinator,
     private val themePreferences: ThemePreferencesRepository,
+    private val shortcutPreferences: ShortcutPreferencesRepository,
     private val vaultSyncEngine: MarkdownVaultSyncEngine,
     private val collectionDao: CollectionDao,
     private val scheduleItemDao: ScheduleItemDao,
@@ -74,6 +79,11 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            shortcutPreferences.shortcuts.collect { bindings ->
+                _uiState.update { it.copy(shortcuts = bindings) }
+            }
+        }
+        viewModelScope.launch {
             vaultSyncEngine.syncState.collect { sync ->
                 _uiState.update { it.copy(vaultSync = sync) }
             }
@@ -89,6 +99,40 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             themePreferences.setThemeMode(mode)
             vaultSyncEngine.pushSettingsToMarkdownAsync(mode)
+        }
+    }
+
+    fun onSetShortcut(action: DiemleafShortcutAction, rawShortcut: String) {
+        val normalized = ShortcutKeyCodec.normalize(rawShortcut)
+        viewModelScope.launch {
+            shortcutPreferences.setShortcut(action, normalized)
+            _uiState.update {
+                it.copy(
+                    statusMessage = if (normalized.isEmpty()) {
+                        "Cleared shortcut key for ${action.displayName}."
+                    } else {
+                        "Set shortcut key for ${action.displayName} to $normalized."
+                    }
+                )
+            }
+        }
+    }
+
+    fun onClearShortcut(action: DiemleafShortcutAction) {
+        viewModelScope.launch {
+            shortcutPreferences.clearShortcut(action)
+            _uiState.update {
+                it.copy(statusMessage = "Cleared shortcut key for ${action.displayName}.")
+            }
+        }
+    }
+
+    fun onClearAllShortcuts() {
+        viewModelScope.launch {
+            shortcutPreferences.clearAllShortcuts()
+            _uiState.update {
+                it.copy(statusMessage = "Reset all shortcut keys to vanilla default (none assigned).")
+            }
         }
     }
 
