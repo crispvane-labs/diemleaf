@@ -161,17 +161,27 @@ interface ScheduleItemDao {
     @Upsert
     suspend fun upsertException(exception: RecurrenceExceptionEntity)
 
-    @Query("SELECT DISTINCT name FROM tags ORDER BY name ASC")
+    @Query(
+        """
+        SELECT DISTINCT t.name
+        FROM tags t
+        INNER JOIN schedule_item_tags ref ON t.id = ref.tag_id
+        INNER JOIN schedule_items s ON ref.item_id = s.id
+        WHERE s.status != 'CANCELLED'
+        ORDER BY t.name ASC
+        """
+    )
     fun observeAllTagNames(): Flow<List<String>>
 
     @Query(
         """
         SELECT t.name AS name,
-               COUNT(CASE WHEN s.status != 'CANCELLED' THEN s.id END) AS item_count,
-               COALESCE(MAX(CASE WHEN s.status != 'CANCELLED' THEN s.updated_at_ms END), 0) AS latest_updated_at_ms
+               COUNT(s.id) AS item_count,
+               COALESCE(MAX(s.updated_at_ms), 0) AS latest_updated_at_ms
         FROM tags t
-        LEFT JOIN schedule_item_tags ref ON t.id = ref.tag_id
-        LEFT JOIN schedule_items s ON ref.item_id = s.id
+        INNER JOIN schedule_item_tags ref ON t.id = ref.tag_id
+        INNER JOIN schedule_items s ON ref.item_id = s.id
+        WHERE s.status != 'CANCELLED'
         GROUP BY t.name
         ORDER BY t.name ASC
         """
@@ -217,6 +227,9 @@ interface ScheduleItemDao {
     @Query("DELETE FROM schedule_item_tags WHERE item_id = :itemId")
     suspend fun deleteTagRefsForItem(itemId: String)
 
+    @Query("DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM schedule_item_tags)")
+    suspend fun pruneOrphanedTags()
+
     @Query("DELETE FROM subtasks WHERE item_id = :itemId")
     suspend fun deleteSubtasksForItem(itemId: String)
 
@@ -244,6 +257,7 @@ interface ScheduleItemDao {
             upsertTags(cleanTags.map { TagEntity(id = it, name = it) })
             upsertTagRefs(cleanTags.map { ScheduleItemTagCrossRef(itemId = item.id, tagId = it) })
         }
+        pruneOrphanedTags()
     }
 
     @Query(

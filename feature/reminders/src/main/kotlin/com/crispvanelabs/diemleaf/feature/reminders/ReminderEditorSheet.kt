@@ -616,7 +616,7 @@ fun ReminderEditorSheet(
                     value = state.newTagInput,
                     onValueChange = { viewModel.onNewTagInputChanged(com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sanitize(it)) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Add tag (e.g. school, homework)") },
+                    label = { Text("Add tag") },
                     keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
                 )
@@ -625,22 +625,20 @@ fun ReminderEditorSheet(
                     onClick = viewModel::onAddTagFromInput,
                 )
             }
-            val combinedTagPool = (state.tags + allKnownTags).distinct()
-            if (combinedTagPool.isNotEmpty()) {
+            if (state.tags.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    combinedTagPool.forEach { tag ->
-                        val isSelected = tag in state.tags
+                    state.tags.forEach { tag ->
                         DiemleafTapInputChip(
-                            selected = isSelected,
+                            selected = true,
                             onClick = { viewModel.onToggleTag(tag) },
                             modifier = Modifier.heightIn(min = 40.dp),
                             label = {
                                 Text(
-                                    text = if (isSelected) "✓ #$tag" else "#$tag",
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    text = "✓ #$tag",
+                                    fontWeight = FontWeight.Bold,
                                 )
                             },
                         )
