@@ -296,7 +296,7 @@ fun DiemleafTabToolbar(
                     keyboardOptions = DiemleafPlainText.commandKeyboardOptions(),
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchQueryChanged("") }) {
+                            DiemleafTapIconButton(onClick = { onSearchQueryChanged("") }) {
                                 Icon(Icons.Outlined.Close, contentDescription = "Clear search")
                             }
                         }
@@ -307,7 +307,7 @@ fun DiemleafTabToolbar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(DiemleafSearchHelpCatalog.quickInsertChips, key = { it.first }) { (chipLabel, template) ->
-                        AssistChip(
+                        DiemleafTapAssistChip(
                             onClick = {
                                 val next = if (searchQuery.isEmpty() || searchQuery.endsWith(" ")) {
                                     "$searchQuery$template"
@@ -316,7 +316,6 @@ fun DiemleafTabToolbar(
                                 }
                                 onSearchQueryChanged(DiemleafPlainText.sanitize(next))
                             },
-                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = {
                                 Text(
                                     text = chipLabel,

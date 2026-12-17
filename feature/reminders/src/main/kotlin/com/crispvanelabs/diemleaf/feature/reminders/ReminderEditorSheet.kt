@@ -76,6 +76,8 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapInputChip
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.AlertRule
@@ -435,7 +437,7 @@ fun ReminderEditorSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                DiemleafTapIconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.Close, contentDescription = "Close")
                 }
             }
@@ -443,24 +445,21 @@ fun ReminderEditorSheet(
             // Pinned button (yellow star when pinned)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.isPinned) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
                         onClick = viewModel::onTogglePinned,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
+                    ) { isActive ->
                         Icon(
                             imageVector = Icons.Filled.Star,
                             contentDescription = "Pinned",
-                            tint = REMINDER_STAR_YELLOW,
+                            tint = if (isActive) androidx.compose.material3.LocalContentColor.current else REMINDER_STAR_YELLOW,
                             modifier = Modifier.size(28.dp),
                         )
                     }
                 } else {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = "Pinned",
                         onClick = viewModel::onTogglePinned,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text("Pinned")
-                    }
+                    )
                 }
             }
 
@@ -494,21 +493,17 @@ fun ReminderEditorSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
                         onClick = { showDatePicker = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(state.dueDate.format(dateFormatter))
                     }
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
                         onClick = { showTimePicker = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Outlined.AccessTime, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -520,11 +515,9 @@ fun ReminderEditorSheet(
                     val inst = ZonedDateTime.of(state.dueDate, state.dueTime, state.zoneId).toInstant()
                     SystemClockMonitor.describeZoneAt(state.zoneId, inst)
                 }
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
                     onClick = viewModel::onSyncDeviceZone,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Outlined.Public, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -538,11 +531,9 @@ fun ReminderEditorSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
                         onClick = { repeatMenuExpanded = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(state.repeatOption.label, modifier = Modifier.weight(1f))
                         Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
@@ -642,11 +633,9 @@ fun ReminderEditorSheet(
                 ) {
                     combinedTagPool.forEach { tag ->
                         val isSelected = tag in state.tags
-                        InputChip(
+                        DiemleafTapInputChip(
                             selected = isSelected,
                             onClick = { viewModel.onToggleTag(tag) },
-                            colors = DiemleafButtonStyles.tagInputChipColors(),
-                            border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
                             modifier = Modifier.heightIn(min = 40.dp),
                             label = {
                                 Text(

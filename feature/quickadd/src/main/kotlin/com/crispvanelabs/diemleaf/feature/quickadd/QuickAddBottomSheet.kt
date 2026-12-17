@@ -56,6 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapAssistChip
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapFilterChip
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
@@ -138,36 +140,30 @@ fun QuickAddBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val reminderSelected = state.selectedKind == ItemKind.REMINDER
-                FilterChip(
+                DiemleafTapFilterChip(
                     selected = reminderSelected,
                     onClick = { viewModel.onKindSelected(ItemKind.REMINDER) },
-                    colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.selectableOutlineBorder(reminderSelected),
                     modifier = Modifier.heightIn(min = 48.dp),
-                    label = { Text(if (reminderSelected) "✓ Reminder" else "Reminder") },
+                    label = { isActive -> Text(if (isActive) "✓ Reminder" else "Reminder") },
                     leadingIcon = {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                     },
                 )
                 val eventSelected = state.selectedKind == ItemKind.EVENT
-                FilterChip(
+                DiemleafTapFilterChip(
                     selected = eventSelected,
                     onClick = { viewModel.onKindSelected(ItemKind.EVENT) },
-                    colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.selectableOutlineBorder(eventSelected),
                     modifier = Modifier.heightIn(min = 48.dp),
-                    label = { Text(if (eventSelected) "✓ Calendar Event" else "Calendar Event") },
+                    label = { isActive -> Text(if (isActive) "✓ Calendar Event" else "Calendar Event") },
                     leadingIcon = {
                         Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
                     },
                 )
-                FilterChip(
+                DiemleafTapFilterChip(
                     selected = state.isPinned,
                     onClick = viewModel::onTogglePinned,
-                    colors = DiemleafButtonStyles.tagFilterChipColors(),
-                    border = DiemleafButtonStyles.selectableOutlineBorder(state.isPinned),
                     modifier = Modifier.heightIn(min = 48.dp),
-                    label = { Text(if (state.isPinned) "✓ Pin" else "Pin") },
+                    label = { isActive -> Text(if (isActive) "✓ Pin" else "Pin") },
                     leadingIcon = {
                         Icon(
                             imageVector = if (state.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -203,27 +199,24 @@ fun QuickAddBottomSheet(
                             if (mins > 0) " (${formatMinutesHuman(mins)})" else ""
                         }.orEmpty()
 
-                        AssistChip(
+                        DiemleafTapAssistChip(
                             onClick = {},
-                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text("$formatted$durationSuffix") },
                             leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
                         )
                     }
 
                     draft.rrule?.let { rule ->
-                        AssistChip(
+                        DiemleafTapAssistChip(
                             onClick = {},
-                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text("Repeat: ${formatRepeatChipLabel(rule)}") },
                             leadingIcon = { Icon(Icons.Outlined.Repeat, contentDescription = null) },
                         )
                     }
 
                     if (draft.priority != Priority.NONE) {
-                        AssistChip(
+                        DiemleafTapAssistChip(
                             onClick = {},
-                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text("Priority: ${draft.priority.name}") },
                             leadingIcon = { Icon(Icons.Outlined.Flag, contentDescription = null) },
                         )
@@ -233,9 +226,8 @@ fun QuickAddBottomSheet(
                         val label = draft.alertOffsetsMinutes.joinToString(", ") {
                             "${formatMinutesHuman((-it).toLong())} before"
                         }
-                        AssistChip(
+                        DiemleafTapAssistChip(
                             onClick = {},
-                            border = DiemleafButtonStyles.crispOutlineBorder(),
                             label = { Text(label) },
                             leadingIcon = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
                         )

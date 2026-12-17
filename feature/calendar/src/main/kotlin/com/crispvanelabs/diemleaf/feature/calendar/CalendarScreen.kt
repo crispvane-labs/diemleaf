@@ -58,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -125,7 +126,7 @@ fun CalendarScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(
+                DiemleafTapIconButton(
                     onClick = viewModel::onPreviousMonth,
                     modifier = Modifier.size(48.dp),
                 ) {
@@ -160,7 +161,7 @@ fun CalendarScreen(
                     )
                 }
 
-                IconButton(
+                DiemleafTapIconButton(
                     onClick = viewModel::onNextMonth,
                     modifier = Modifier.size(48.dp),
                 ) {

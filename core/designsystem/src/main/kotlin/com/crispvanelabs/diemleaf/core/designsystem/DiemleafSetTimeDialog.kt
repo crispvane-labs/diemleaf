@@ -309,21 +309,17 @@ fun DiemleafSetTimeDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                FilterChip(
+                                DiemleafTapFilterChip(
                                     selected = !isPm,
                                     onClick = { isPm = false },
-                                    colors = DiemleafButtonStyles.tagFilterChipColors(),
-                                    border = DiemleafButtonStyles.selectableOutlineBorder(!isPm),
                                     modifier = Modifier.heightIn(min = 44.dp),
-                                    label = { Text(if (!isPm) "✓ AM" else "AM") },
+                                    label = { isActive -> Text(if (isActive) "✓ AM" else "AM") },
                                 )
-                                FilterChip(
+                                DiemleafTapFilterChip(
                                     selected = isPm,
                                     onClick = { isPm = true },
-                                    colors = DiemleafButtonStyles.tagFilterChipColors(),
-                                    border = DiemleafButtonStyles.selectableOutlineBorder(isPm),
                                     modifier = Modifier.heightIn(min = 44.dp),
-                                    label = { Text(if (isPm) "✓ PM" else "PM") },
+                                    label = { isActive -> Text(if (isActive) "✓ PM" else "PM") },
                                 )
                             }
                         }
@@ -344,7 +340,7 @@ fun DiemleafSetTimeDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(
+                    DiemleafTapIconButton(
                         onClick = { useNumberPad = !useNumberPad },
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -355,7 +351,6 @@ fun DiemleafSetTimeDialog(
                             } else {
                                 "Open number pad to type hour and minutes"
                             },
-                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
 

@@ -47,6 +47,7 @@ import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
@@ -352,17 +353,17 @@ internal fun UnifiedScheduleListContent(
                             )
                         }
 
-                        IconButton(
+                        DiemleafTapIconButton(
                             onClick = { onTogglePinned(row.id, row.isPinned) },
                             modifier = Modifier.size(48.dp),
-                        ) {
+                        ) { isPressed ->
                             Icon(
                                 imageVector = if (row.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
                                 contentDescription = if (row.isPinned) "Unpin item" else "Pin item",
-                                tint = if (row.isPinned) {
-                                    UNIFIED_STAR_YELLOW
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = when {
+                                    isPressed -> androidx.compose.material3.LocalContentColor.current
+                                    row.isPinned -> UNIFIED_STAR_YELLOW
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                             )
                         }

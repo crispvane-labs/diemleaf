@@ -523,11 +523,26 @@ private fun DiemleafAppShell(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
+                            val stopAlarmInteraction = androidx.compose.runtime.remember {
+                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                            }
+                            val stopAlarmPressed by stopAlarmInteraction.collectIsPressedAsState()
+                            val stopBg = when {
+                                stopAlarmPressed && !isDark -> Color.Black
+                                stopAlarmPressed && isDark -> Color.White
+                                else -> MaterialTheme.colorScheme.error
+                            }
+                            val stopFg = when {
+                                stopAlarmPressed && !isDark -> Color.White
+                                stopAlarmPressed && isDark -> Color.Black
+                                else -> MaterialTheme.colorScheme.onError
+                            }
                             Button(
                                 onClick = { AudibleAlarmPlayer.stop() },
+                                interactionSource = stopAlarmInteraction,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.error,
-                                    contentColor = MaterialTheme.colorScheme.onError,
+                                    containerColor = stopBg,
+                                    contentColor = stopFg,
                                 ),
                             ) {
                                 Text("Stop Alarm")
@@ -742,11 +757,26 @@ private fun DiemleafDualBottomBar(
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                val quickAddInteraction = androidx.compose.runtime.remember {
+                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                }
+                val quickAddPressed by quickAddInteraction.collectIsPressedAsState()
+                val quickAddBg = when {
+                    quickAddPressed && isLightMode -> Color.Black
+                    quickAddPressed && !isLightMode -> Color.White
+                    else -> quickAddBlue
+                }
+                val quickAddFg = when {
+                    quickAddPressed && isLightMode -> Color.White
+                    quickAddPressed && !isLightMode -> Color.Black
+                    else -> Color.White
+                }
                 Button(
                     onClick = onQuickAddClick,
+                    interactionSource = quickAddInteraction,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = quickAddBlue,
-                        contentColor = Color.White,
+                        containerColor = quickAddBg,
+                        contentColor = quickAddFg,
                     ),
                     shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
@@ -758,7 +788,7 @@ private fun DiemleafDualBottomBar(
                     Icon(
                         imageVector = Icons.Filled.Add,
                         contentDescription = stringResource(R.string.action_quick_add),
-                        tint = Color.White,
+                        tint = quickAddFg,
                         modifier = Modifier.size(28.dp),
                     )
                 }

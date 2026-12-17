@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
@@ -230,7 +231,7 @@ fun SettingsScreen(
                                 keyboardOptions = DiemleafPlainText.commandKeyboardOptions(),
                                 trailingIcon = {
                                     if (settingsQuery.isNotEmpty()) {
-                                        IconButton(onClick = { settingsQuery = "" }) {
+                                        DiemleafTapIconButton(onClick = { settingsQuery = "" }) {
                                             Icon(Icons.Outlined.Close, contentDescription = "Clear")
                                         }
                                     }
@@ -573,7 +574,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc23)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc24)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -652,15 +653,19 @@ private fun ThemeModeSelectableChip(
     isLightMode: Boolean,
     onClick: () -> Unit,
 ) {
-    val useBlackBg = if (selected) isLightMode else !isLightMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isActive = selected || isPressed
+    val useBlackBg = if (isActive) isLightMode else !isLightMode
     val bgColor = if (useBlackBg) Color.Black else Color.White
     val fgColor = if (useBlackBg) Color.White else Color.Black
     val outlineColor = if (useBlackBg) Color.White else Color.Black
-    val displayLabel = if (selected) "✓ $label" else label
+    val displayLabel = if (isActive) "✓ $label" else label
 
     FilterChip(
-        selected = selected,
+        selected = isActive,
         onClick = onClick,
+        interactionSource = interactionSource,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = bgColor,
             labelColor = fgColor,
@@ -670,7 +675,7 @@ private fun ThemeModeSelectableChip(
             selectedLeadingIconColor = fgColor,
         ),
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
+            width = if (isActive) 1.5.dp else 1.dp,
             color = outlineColor,
         ),
         modifier = Modifier.heightIn(min = 48.dp),
@@ -678,7 +683,7 @@ private fun ThemeModeSelectableChip(
             Text(
                 text = displayLabel,
                 color = fgColor,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
             )
         },
         leadingIcon = {

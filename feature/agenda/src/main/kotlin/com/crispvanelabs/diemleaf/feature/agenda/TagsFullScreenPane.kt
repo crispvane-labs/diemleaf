@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.crispvanelabs.diemleaf.core.database.dao.TagSummaryRow
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
@@ -114,7 +115,7 @@ fun TagsFullScreenPane(
                     keyboardOptions = DiemleafPlainText.commandKeyboardOptions(),
                     trailingIcon = {
                         if (tagSearchQuery.isNotEmpty()) {
-                            IconButton(onClick = { tagSearchQuery = "" }) {
+                            DiemleafTapIconButton(onClick = { tagSearchQuery = "" }) {
                                 Icon(Icons.Outlined.Close, contentDescription = "Clear tag search")
                             }
                         }
@@ -177,24 +178,21 @@ fun TagsFullScreenPane(
         // 4. All tags option + full list of tags
         item(key = "all_tags_clear_row") {
             val allSelected = selectedTagFilter == null
-            OutlinedButton(
+            DiemleafTapOutlinedButton(
                 onClick = { onSelectTagFilter(null) },
-                colors = DiemleafButtonStyles.selectableOutlinedButtonColors(allSelected),
-                border = DiemleafButtonStyles.selectableOutlineBorder(allSelected),
+                selected = allSelected,
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
+                modifier = Modifier.fillMaxWidth(),
+            ) { isActive ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (allSelected) "✓ All tags (no tag filter)" else "All tags (no tag filter)",
-                        fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Medium,
+                        text = if (isActive) "✓ All tags (no tag filter)" else "All tags (no tag filter)",
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Start,
                     )
                     Text(
@@ -241,27 +239,24 @@ fun TagsFullScreenPane(
         } else {
             items(filteredAndSortedTags, key = { it.name }) { summary ->
                 val isSelected = selectedTagFilter == summary.name
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
                     onClick = {
                         val next = if (isSelected) null else summary.name
                         onSelectTagFilter(next)
                     },
-                    colors = DiemleafButtonStyles.selectableOutlinedButtonColors(isSelected),
-                    border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
+                    selected = isSelected,
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                ) {
+                    modifier = Modifier.fillMaxWidth(),
+                ) { isActive ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = if (isSelected) "✓ #${summary.name}" else "#${summary.name}",
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            text = if (isActive) "✓ #${summary.name}" else "#${summary.name}",
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                             textAlign = TextAlign.Start,
                             modifier = Modifier.weight(1f),
                         )

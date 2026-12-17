@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -287,17 +288,17 @@ private fun AgendaEntryCard(
                 }
             }
 
-            IconButton(
+            DiemleafTapIconButton(
                 onClick = onTogglePinned,
                 modifier = Modifier.size(48.dp),
-            ) {
+            ) { isPressed ->
                 Icon(
                     imageVector = if (entry.isPinned) Icons.Filled.Star else Icons.Outlined.StarOutline,
                     contentDescription = if (entry.isPinned) "Unpin item" else "Pin item",
-                    tint = if (entry.isPinned) {
-                        AGENDA_STAR_YELLOW
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = when {
+                        isPressed -> androidx.compose.material3.LocalContentColor.current
+                        entry.isPinned -> AGENDA_STAR_YELLOW
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
             }

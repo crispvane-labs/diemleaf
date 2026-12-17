@@ -80,6 +80,9 @@ import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafDatePickerDialog
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapFilterChip
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapInputChip
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.RecurrenceRule
 import com.crispvanelabs.diemleaf.core.scheduling.SystemClockMonitor
@@ -181,7 +184,7 @@ fun CalendarEventEditorSheet(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.semantics { heading() },
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                DiemleafTapIconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.Close, contentDescription = "Close editor")
                 }
             }
@@ -193,24 +196,21 @@ fun CalendarEventEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (state.isPinned) {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
                         onClick = viewModel::onTogglePinned,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
+                    ) { isActive ->
                         Icon(
                             imageVector = Icons.Filled.Star,
                             contentDescription = "Pinned (yellow star)",
-                            tint = YELLOW_STAR_COLOR,
+                            tint = if (isActive) androidx.compose.material3.LocalContentColor.current else YELLOW_STAR_COLOR,
                             modifier = Modifier.size(28.dp),
                         )
                     }
                 } else {
-                    OutlinedButton(
+                    DiemleafTapOutlinedButton(
+                        label = "Pinned",
                         onClick = viewModel::onTogglePinned,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text("Pinned")
-                    }
+                    )
                 }
             }
 
@@ -234,21 +234,17 @@ fun CalendarEventEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
                     onClick = { activeDateTarget = ActiveDateTarget.START_DATE },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(state.startDate.format(dateFormatter))
                 }
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
                     onClick = { activeTimeTarget = ActiveTimeTarget.START_TIME },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Outlined.AccessTime, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -285,21 +281,17 @@ fun CalendarEventEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
                     onClick = { activeDateTarget = ActiveDateTarget.END_DATE },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(state.endDate.format(dateFormatter))
                 }
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
                     onClick = { activeTimeTarget = ActiveTimeTarget.END_TIME },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Outlined.AccessTime, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -317,11 +309,9 @@ fun CalendarEventEditorSheet(
                 val eventInstant = ZonedDateTime.of(state.startDate, state.startTime, state.zoneId).toInstant()
                 SystemClockMonitor.describeZoneAt(state.zoneId, eventInstant)
             }
-            OutlinedButton(
+            DiemleafTapOutlinedButton(
                 onClick = { showZonePicker = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Outlined.Public, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -406,11 +396,9 @@ fun CalendarEventEditorSheet(
                 ) {
                     combinedTagPool.forEach { tag ->
                         val isSelected = tag in state.tags
-                        InputChip(
+                        DiemleafTapInputChip(
                             selected = isSelected,
                             onClick = { viewModel.onToggleTag(tag) },
-                            colors = DiemleafButtonStyles.tagInputChipColors(),
-                            border = DiemleafButtonStyles.selectableOutlineBorder(isSelected),
                             modifier = Modifier.heightIn(min = 40.dp),
                             label = {
                                 Text(
@@ -647,26 +635,22 @@ private fun RepeatConfigurationCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val eachSelected = state.monthlySubMode == MonthlySubMode.EACH_DAY_NUMBERS
-                        FilterChip(
+                        DiemleafTapFilterChip(
                             selected = eachSelected,
                             onClick = { onMonthlySubModeSelected(MonthlySubMode.EACH_DAY_NUMBERS) },
-                            colors = DiemleafButtonStyles.tagFilterChipColors(),
-                            border = DiemleafButtonStyles.selectableOutlineBorder(eachSelected),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp),
-                            label = { Text(if (eachSelected) "✓ Calendar dates" else "Calendar dates") },
+                            label = { isActive -> Text(if (isActive) "✓ Calendar dates" else "Calendar dates") },
                         )
                         val ordinalSelected = state.monthlySubMode == MonthlySubMode.ON_THE_ORDINAL
-                        FilterChip(
+                        DiemleafTapFilterChip(
                             selected = ordinalSelected,
                             onClick = { onMonthlySubModeSelected(MonthlySubMode.ON_THE_ORDINAL) },
-                            colors = DiemleafButtonStyles.tagFilterChipColors(),
-                            border = DiemleafButtonStyles.selectableOutlineBorder(ordinalSelected),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp),
-                            label = { Text(if (ordinalSelected) "✓ Relative weekday" else "Relative weekday") },
+                            label = { isActive -> Text(if (isActive) "✓ Relative weekday" else "Relative weekday") },
                         )
                     }
 
@@ -830,12 +814,11 @@ private fun RepeatConfigurationCard(
                     onClick = { onEndModeSelected(RepeatEndMode.ON_DATE) },
                 )
                 Text("On", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
                     onClick = {
                         onEndModeSelected(RepeatEndMode.ON_DATE)
                         onOpenUntilDateWidget()
                     },
-                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -938,11 +921,9 @@ private fun <T> SimpleDropdownSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
+        DiemleafTapOutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
                 text = selectedLabel,
@@ -989,19 +970,16 @@ private fun TimeZonePickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            DiemleafTapOutlinedButton(label = "Close", onClick = onDismiss)
         },
         title = { Text("Select Region / Time Zone") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                DiemleafTapOutlinedButton(
+                    label = "Sync with Device Clock (${deviceZone.id})",
                     onClick = onSyncToDeviceZone,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp),
-                ) {
-                    Text("Sync with Device Clock (${deviceZone.id})")
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = DiemleafPlainText.sanitize(it) },

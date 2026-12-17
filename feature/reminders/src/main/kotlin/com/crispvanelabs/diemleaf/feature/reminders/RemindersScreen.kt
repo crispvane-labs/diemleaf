@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
@@ -157,14 +158,14 @@ fun RemindersScreen(
 
                         // Two-step fail-safe delete menu ("Delete" -> "Confirm Deletion")
                         Box {
-                            IconButton(
+                            DiemleafTapIconButton(
                                 onClick = { showConfirmDeleteMenu = true },
                                 modifier = Modifier.size(48.dp),
-                            ) {
+                            ) { isPressed ->
                                 Icon(
                                     imageVector = Icons.Outlined.DeleteOutline,
                                     contentDescription = "Delete reminder",
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = if (isPressed) androidx.compose.material3.LocalContentColor.current else MaterialTheme.colorScheme.error,
                                 )
                             }
                             DropdownMenu(

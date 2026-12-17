@@ -86,7 +86,7 @@ fun DiemleafDatePickerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
+                DiemleafTapIconButton(
                     onClick = { displayedMonth = displayedMonth.minusMonths(1) },
                     modifier = Modifier.size(40.dp),
                 ) {
@@ -123,7 +123,7 @@ fun DiemleafDatePickerDialog(
                     )
                 }
 
-                IconButton(
+                DiemleafTapIconButton(
                     onClick = { displayedMonth = displayedMonth.plusMonths(1) },
                     modifier = Modifier.size(40.dp),
                 ) {
