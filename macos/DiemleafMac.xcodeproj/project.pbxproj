@@ -1,0 +1,407 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA1000012D00000100000001 /* DiemleafMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000012D00000100000001 /* DiemleafMacApp.swift */; };
+		AA1000022D00000100000001 /* DiemleafMacTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000022D00000100000001 /* DiemleafMacTheme.swift */; };
+		AA1000032D00000100000001 /* MacContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000032D00000100000001 /* MacContentView.swift */; };
+		AA1000042D00000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB1000042D00000100000001 /* Assets.xcassets */; };
+		AA1000052D00000100000001 /* DiemleafPlainText.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000052D00000100000001 /* DiemleafPlainText.swift */; };
+		AA1000062D00000100000001 /* DiemleafModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000062D00000100000001 /* DiemleafModels.swift */; };
+		AA1000072D00000100000001 /* MarkdownVaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000072D00000100000001 /* MarkdownVaultStore.swift */; };
+		AA1000082D00000100000001 /* DiemleafShortcutsAndSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000082D00000100000001 /* DiemleafShortcutsAndSort.swift */; };
+		AA1000092D00000100000001 /* IcsCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000092D00000100000001 /* IcsCodec.swift */; };
+		AA10000A2D00000100000001 /* LocalNotificationScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB10000A2D00000100000001 /* LocalNotificationScheduler.swift */; };
+		AA10000B2D00000100000001 /* DiemleafMacTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB10000B2D00000100000001 /* DiemleafMacTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CC1000012D00000100000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EE1000012D00000100000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DD1000012D00000100000001;
+			remoteInfo = Diemleaf;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		BB1000012D00000100000001 /* DiemleafMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafMacApp.swift; sourceTree = "<group>"; };
+		BB1000022D00000100000001 /* DiemleafMacTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafMacTheme.swift; sourceTree = "<group>"; };
+		BB1000032D00000100000001 /* MacContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacContentView.swift; sourceTree = "<group>"; };
+		BB1000042D00000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB1000052D00000100000001 /* DiemleafPlainText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiemleafPlainText.swift; path = ../ios/Diemleaf/Core/DiemleafPlainText.swift; sourceTree = "<group>"; };
+		BB1000062D00000100000001 /* DiemleafModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiemleafModels.swift; path = ../ios/Diemleaf/Core/DiemleafModels.swift; sourceTree = "<group>"; };
+		BB1000072D00000100000001 /* MarkdownVaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkdownVaultStore.swift; path = ../ios/Diemleaf/Core/MarkdownVaultStore.swift; sourceTree = "<group>"; };
+		BB1000082D00000100000001 /* DiemleafShortcutsAndSort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiemleafShortcutsAndSort.swift; path = ../ios/Diemleaf/Core/DiemleafShortcutsAndSort.swift; sourceTree = "<group>"; };
+		BB1000092D00000100000001 /* IcsCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IcsCodec.swift; path = ../ios/Diemleaf/Core/IcsCodec.swift; sourceTree = "<group>"; };
+		BB10000A2D00000100000001 /* LocalNotificationScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalNotificationScheduler.swift; path = ../ios/Diemleaf/Core/LocalNotificationScheduler.swift; sourceTree = "<group>"; };
+		BB10000B2D00000100000001 /* DiemleafMacTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafMacTests.swift; sourceTree = "<group>"; };
+		BB10000C2D00000100000001 /* DiemleafMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DiemleafMac.entitlements; sourceTree = "<group>"; };
+		BB10000D2D00000100000001 /* Diemleaf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Diemleaf.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB10000E2D00000100000001 /* DiemleafMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DiemleafMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FF1000012D00000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FF1000022D00000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		111000012D00000100000001 = {
+			isa = PBXGroup;
+			children = (
+				111000022D00000100000001 /* DiemleafMac */,
+				111000052D00000100000001 /* SharedCore */,
+				111000062D00000100000001 /* DiemleafMacTests */,
+				111000072D00000100000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		111000022D00000100000001 /* DiemleafMac */ = {
+			isa = PBXGroup;
+			children = (
+				BB1000012D00000100000001 /* DiemleafMacApp.swift */,
+				BB1000042D00000100000001 /* Assets.xcassets */,
+				BB10000C2D00000100000001 /* DiemleafMac.entitlements */,
+				111000032D00000100000001 /* DesignSystem */,
+				111000042D00000100000001 /* UI */,
+			);
+			path = DiemleafMac;
+			sourceTree = "<group>";
+		};
+		111000032D00000100000001 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				BB1000022D00000100000001 /* DiemleafMacTheme.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		111000042D00000100000001 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				BB1000032D00000100000001 /* MacContentView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		111000052D00000100000001 /* SharedCore */ = {
+			isa = PBXGroup;
+			children = (
+				BB1000052D00000100000001 /* DiemleafPlainText.swift */,
+				BB1000062D00000100000001 /* DiemleafModels.swift */,
+				BB1000072D00000100000001 /* MarkdownVaultStore.swift */,
+				BB1000082D00000100000001 /* DiemleafShortcutsAndSort.swift */,
+				BB1000092D00000100000001 /* IcsCodec.swift */,
+				BB10000A2D00000100000001 /* LocalNotificationScheduler.swift */,
+			);
+			name = SharedCore;
+			sourceTree = "<group>";
+		};
+		111000062D00000100000001 /* DiemleafMacTests */ = {
+			isa = PBXGroup;
+			children = (
+				BB10000B2D00000100000001 /* DiemleafMacTests.swift */,
+			);
+			path = DiemleafMacTests;
+			sourceTree = "<group>";
+		};
+		111000072D00000100000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BB10000D2D00000100000001 /* Diemleaf.app */,
+				BB10000E2D00000100000001 /* DiemleafMacTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		DD1000012D00000100000001 /* Diemleaf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 221000022D00000100000001 /* Build configuration list for PBXNativeTarget "Diemleaf" */;
+			buildPhases = (
+				331000012D00000100000001 /* Sources */,
+				FF1000012D00000100000001 /* Frameworks */,
+				441000012D00000100000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Diemleaf;
+			productName = Diemleaf;
+			productReference = BB10000D2D00000100000001 /* Diemleaf.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DD1000022D00000100000001 /* DiemleafMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 221000032D00000100000001 /* Build configuration list for PBXNativeTarget "DiemleafMacTests" */;
+			buildPhases = (
+				331000022D00000100000001 /* Sources */,
+				FF1000022D00000100000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				551000012D00000100000001 /* PBXTargetDependency */,
+			);
+			name = DiemleafMacTests;
+			productName = DiemleafMacTests;
+			productReference = BB10000E2D00000100000001 /* DiemleafMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EE1000012D00000100000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					DD1000012D00000100000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					DD1000022D00000100000001 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = DD1000012D00000100000001;
+					};
+				};
+			};
+			buildConfigurationList = 221000012D00000100000001 /* Build configuration list for PBXProject "DiemleafMac" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 111000012D00000100000001;
+			productRefGroup = 111000072D00000100000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DD1000012D00000100000001 /* Diemleaf */,
+				DD1000022D00000100000001 /* DiemleafMacTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		441000012D00000100000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA1000042D00000100000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		331000012D00000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA1000012D00000100000001 /* DiemleafMacApp.swift in Sources */,
+				AA1000022D00000100000001 /* DiemleafMacTheme.swift in Sources */,
+				AA1000032D00000100000001 /* MacContentView.swift in Sources */,
+				AA1000052D00000100000001 /* DiemleafPlainText.swift in Sources */,
+				AA1000062D00000100000001 /* DiemleafModels.swift in Sources */,
+				AA1000072D00000100000001 /* MarkdownVaultStore.swift in Sources */,
+				AA1000082D00000100000001 /* DiemleafShortcutsAndSort.swift in Sources */,
+				AA1000092D00000100000001 /* IcsCodec.swift in Sources */,
+				AA10000A2D00000100000001 /* LocalNotificationScheduler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		331000022D00000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA10000B2D00000100000001 /* DiemleafMacTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		551000012D00000100000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DD1000012D00000100000001 /* Diemleaf */;
+			targetProxy = CC1000012D00000100000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		661000012D00000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		661000022D00000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		661000032D00000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = DiemleafMac/DiemleafMac.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Diemleaf;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.crispvanelabs.diemleaf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = macosx;
+			};
+			name = Debug;
+		};
+		661000042D00000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = DiemleafMac/DiemleafMac.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Diemleaf;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.crispvanelabs.diemleaf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = macosx;
+			};
+			name = Release;
+		};
+		661000052D00000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.crispvanelabs.diemleaf.mactests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Diemleaf.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Diemleaf";
+			};
+			name = Debug;
+		};
+		661000062D00000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.crispvanelabs.diemleaf.mactests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Diemleaf.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Diemleaf";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		221000012D00000100000001 /* Build configuration list for PBXProject "DiemleafMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				661000012D00000100000001 /* Debug */,
+				661000022D00000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		221000022D00000100000001 /* Build configuration list for PBXNativeTarget "Diemleaf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				661000032D00000100000001 /* Debug */,
+				661000042D00000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		221000032D00000100000001 /* Build configuration list for PBXNativeTarget "DiemleafMacTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				661000052D00000100000001 /* Debug */,
+				661000062D00000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EE1000012D00000100000001 /* Project object */;
+}
