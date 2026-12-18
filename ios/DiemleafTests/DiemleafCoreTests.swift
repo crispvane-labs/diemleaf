@@ -129,4 +129,28 @@ final class DiemleafCoreTests: XCTestCase {
         XCTAssertEqual(decoded?.repeatRule.endMode, .afterOccurrences)
         XCTAssertEqual(decoded?.repeatRule.endOccurrences, 10)
     }
+
+    func testVanillaShortcutDefaultsAreUnassignedAndAlphabetical() {
+        XCTAssertTrue(DiemleafShortcutAction.vanillaDefaultBindings.isEmpty)
+        let names = DiemleafShortcutAction.alphabeticalEntries.map(\.displayName)
+        XCTAssertEqual(names, names.sorted { $0.lowercased() < $1.lowercased() })
+        XCTAssertEqual(ShortcutKeyCodec.normalize("shift + command + k"), "Shift+Cmd+K")
+        XCTAssertEqual(ShortcutKeyCodec.normalize("ctrl + 1"), "Ctrl+1")
+        XCTAssertEqual(ShortcutKeyCodec.normalize("Ctrl+Shift"), "")
+    }
+
+    func testTimeTravelParserAndSortOptions() {
+        XCTAssertEqual(TimeTravelParser.parseMonth("March"), 3)
+        XCTAssertEqual(TimeTravelParser.parseMonth("mar"), 3)
+        XCTAssertEqual(TimeTravelParser.parseMonth("twelve"), 12)
+        XCTAssertEqual(TimeTravelParser.parseYear("2027"), 2027)
+        XCTAssertNil(TimeTravelParser.parseYear("9999"))
+
+        let a = ScheduleItem(kind: .reminder, title: "Alpha", startDate: Date(timeIntervalSince1970: 1000))
+        let z = ScheduleItem(kind: .reminder, title: "Zeta", startDate: Date(timeIntervalSince1970: 2000))
+        XCTAssertEqual(DiemleafSortOption.aToZ.sortItems([z, a]).map(\.title), ["Alpha", "Zeta"])
+        XCTAssertEqual(DiemleafSortOption.zToA.sortItems([a, z]).map(\.title), ["Zeta", "Alpha"])
+        XCTAssertEqual(DiemleafSortOption.newestToOldest.sortItems([a, z]).map(\.title), ["Zeta", "Alpha"])
+        XCTAssertEqual(DiemleafSortOption.oldestToNewest.sortItems([z, a]).map(\.title), ["Alpha", "Zeta"])
+    }
 }

@@ -9,6 +9,7 @@ import Observation
 public final class MarkdownVaultStore {
     public private(set) var items: [ScheduleItem] = []
     public private(set) var unscheduledNotes: [UnscheduledNote] = []
+    public private(set) var shortcuts: [DiemleafShortcutAction: String] = DiemleafShortcutAction.vanillaDefaultBindings
     public var themeMode: ThemeMode = .system
 
     public let rootURL: URL
@@ -54,6 +55,22 @@ public final class MarkdownVaultStore {
         let settingsFile = settingsDir.appendingPathComponent("settings.md")
         if let raw = try? String(contentsOf: settingsFile, encoding: .utf8) {
             themeMode = MarkdownItemCodec.decodeThemeMode(from: raw)
+        }
+
+        let shortcutsFile = settingsDir.appendingPathComponent("shortcuts.md")
+        if let raw = try? String(contentsOf: shortcutsFile, encoding: .utf8) {
+            var loadedShortcuts: [DiemleafShortcutAction: String] = [:]
+            for line in raw.components(separatedBy: .newlines) {
+                guard let colon = line.firstIndex(of: ":") else { continue }
+                let k = String(line[..<colon]).trimmingCharacters(in: .whitespaces)
+                let v = ShortcutKeyCodec.normalize(String(line[line.index(after: colon)...]))
+                if let action = DiemleafShortcutAction(rawValue: k), !v.isEmpty {
+                    loadedShortcuts[action] = v
+                }
+            }
+            shortcuts = loadedShortcuts
+        } else {
+            shortcuts = DiemleafShortcutAction.vanillaDefaultBindings
         }
     }
 
@@ -105,6 +122,49 @@ public final class MarkdownVaultStore {
         let fileURL = dir.appendingPathComponent("\(id).md")
         try? fileManager.removeItem(at: fileURL)
         items.removeAll { $0.id == id }
+    }
+
+    public func deleteUnscheduledNote(id: String) {
+        let fileURL = unscheduledDir.appendingPathComponent("\(id).md")
+        try? fileManager.removeItem(at: fileURL)
+        unscheduledNotes.removeAll { $0.id == id }
+    }
+
+    public func setShortcut(_ action: DiemleafShortcutAction, raw: String) {
+        let norm = ShortcutKeyCodec.normalize(raw)
+        if norm.isEmpty {
+            shortcuts.removeValue(forKey: action)
+        } else {
+            // Prevent duplicate collisions
+            for (other, bound) in shortcuts where other != action && bound.caseInsensitiveCompare(norm) == .orderedSame {
+                shortcuts.removeValue(forKey: other)
+            }
+            shortcuts[action] = norm
+        }
+        persistShortcuts()
+    }
+
+    public func clearShortcut(_ action: DiemleafShortcutAction) {
+        shortcuts.removeValue(forKey: action)
+        persistShortcuts()
+    }
+
+    public func clearAllShortcuts() {
+        shortcuts = DiemleafShortcutAction.vanillaDefaultBindings
+        persistShortcuts()
+    }
+
+    private func persistShortcuts() {
+        ensureSingleInstanceFolders()
+        let fileURL = settingsDir.appendingPathComponent("shortcuts.md")
+        var lines = ["---"]
+        for action in DiemleafShortcutAction.alphabeticalEntries {
+            if let bound = shortcuts[action], !bound.isEmpty {
+                lines.append("\(action.rawValue): \(bound)")
+            }
+        }
+        lines.append("---")
+        try? lines.joined(separator: "\n").write(to: fileURL, atomically: true, encoding: .utf8)
     }
 
     public func setThemeMode(_ mode: ThemeMode) {

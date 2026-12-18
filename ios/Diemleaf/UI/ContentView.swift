@@ -8,17 +8,57 @@ private enum ActiveToolbarItem: Equatable {
     case settings
 }
 
+private enum FilterSubView: Equatable {
+    case none
+    case today
+    case pinned
+    case tags
+    case unscheduled
+}
+
 struct ContentView: View {
     @Bindable var store: MarkdownVaultStore
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var activeTab: PrimaryTab = .calendar
     @State private var activeToolbar: ActiveToolbarItem = .none
+    @State private var activeFilterView: FilterSubView = .none
+    @State private var sortOption: DiemleafSortOption = .newestToOldest
+    @State private var pinnedSortOption: DiemleafSortOption = .newestToOldest
+    @State private var tagsSortOption: DiemleafSortOption = .aToZ
+
+    @State private var calendarTagFilter: String? = nil
+    @State private var remindersTagFilter: String? = nil
+    @State private var integratedTagFilter: String? = nil
+    @State private var tagSearchQuery: String = ""
+
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: Date())
     @State private var displayedMonth: Date = Calendar.current.startOfDay(for: Date())
     @State private var showQuickAdd: Bool = false
+    @State private var quickAddPrefill: String = ""
     @State private var editingItem: ScheduleItem? = nil
     @State private var searchQuery: String = ""
+
+    @State private var showMonthTimeTravel: Bool = false
+    @State private var showYearTimeTravel: Bool = false
+    @State private var timeTravelInput: String = ""
+    @State private var timeTravelError: String? = nil
+
+    private var activeTagFilter: String? {
+        switch activeTab {
+        case .calendar: return calendarTagFilter
+        case .reminders: return remindersTagFilter
+        case .integrated: return integratedTagFilter
+        }
+    }
+
+    private func setActiveTagFilter(_ value: String?) {
+        switch activeTab {
+        case .calendar: calendarTagFilter = value
+        case .reminders: remindersTagFilter = value
+        case .integrated: integratedTagFilter = value
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,10 +75,16 @@ struct ContentView: View {
         .background(DiemleafColors.surface(colorScheme).ignoresSafeArea())
         .foregroundStyle(DiemleafColors.onSurface(colorScheme))
         .sheet(isPresented: $showQuickAdd) {
-            QuickAddSheet(store: store)
+            QuickAddSheet(store: store, initialText: quickAddPrefill)
         }
         .sheet(item: $editingItem) { item in
             ItemEditorSheet(store: store, item: item)
+        }
+        .sheet(isPresented: $showMonthTimeTravel) {
+            timeTravelSheet(isYear: false)
+        }
+        .sheet(isPresented: $showYearTimeTravel) {
+            timeTravelSheet(isYear: true)
         }
     }
 
@@ -52,13 +98,38 @@ struct ContentView: View {
             }
             .padding(.horizontal, 12)
             .padding(.top, 8)
-            .padding(.bottom, activeToolbar == .search ? 4 : 8)
+            .padding(.bottom, (activeToolbar == .none || activeToolbar == .settings) ? 8 : 4)
 
-            if activeToolbar == .search {
+            if activeToolbar == .filter {
+                HStack(spacing: 6) {
+                    filterChip("Today", target: .today)
+                    filterChip("Pinned", target: .pinned)
+                    filterChip("Tags", target: .tags)
+                    filterChip("Unscheduled", target: .unscheduled)
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+            } else if activeToolbar == .sort {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(DiemleafSortOption.allCases) { opt in
+                            let selected = sortOption == opt
+                            Button {
+                                sortOption = opt
+                            } label: {
+                                Text(selected ? "✓ \(opt.label)" : opt.label)
+                                    .font(.caption)
+                            }
+                            .buttonStyle(DiemleafTapButtonStyle(isSelected: selected))
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                }
+                .padding(.bottom, 8)
+            } else if activeToolbar == .search {
                 HStack(spacing: 8) {
                     TextField("Search plain text...", text: $searchQuery)
                         .textInputAutocapitalization(.sentences)
-                        .autocorrectionDisabled(false)
                         .padding(10)
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -82,7 +153,17 @@ struct ContentView: View {
     private func toolbarButton(_ title: String, item: ActiveToolbarItem) -> some View {
         let isSelected = activeToolbar == item
         return Button {
-            activeToolbar = isSelected ? .none : item
+            if isSelected {
+                activeToolbar = .none
+                if item == .filter || item == .settings {
+                    activeFilterView = .none
+                }
+            } else {
+                activeToolbar = item
+                if item != .filter {
+                    activeFilterView = .none
+                }
+            }
         } label: {
             Text(isSelected ? "✓ \(title)" : title)
                 .font(.subheadline)
@@ -92,10 +173,38 @@ struct ContentView: View {
         .buttonStyle(DiemleafTapButtonStyle(isSelected: isSelected))
     }
 
+    private func filterChip(_ title: String, target: FilterSubView) -> some View {
+        let selected = activeFilterView == target
+        return Button {
+            if target == .today && activeTab == .calendar {
+                let today = Calendar.current.startOfDay(for: Date())
+                selectedDate = today
+                displayedMonth = today
+                activeFilterView = selected ? .none : .today
+            } else {
+                activeFilterView = selected ? .none : target
+            }
+        } label: {
+            Text(selected ? "✓ \(title)" : title)
+                .font(.caption)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(DiemleafTapButtonStyle(isSelected: selected))
+    }
+
     @ViewBuilder
     private var mainContent: some View {
         if activeToolbar == .settings {
-            settingsQuickPane
+            SettingsPaneView(store: store)
+        } else if activeFilterView == .pinned {
+            pinnedSectionView
+        } else if activeFilterView == .tags {
+            tagsFullScreenPane
+        } else if activeFilterView == .unscheduled {
+            unscheduledPaneView
+        } else if activeFilterView == .today && activeTab != .calendar {
+            todayFilteredView
         } else {
             switch activeTab {
             case .calendar:
@@ -108,15 +217,212 @@ struct ContentView: View {
         }
     }
 
+    private var pinnedSectionView: some View {
+        let scoped = scopedItemsForActiveTab().filter { $0.isPinned }
+        let sorted = pinnedSortOption.sortItems(scoped)
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Pinned (\(activeTab.rawValue))")
+                        .font(.headline)
+                    Spacer()
+                    Menu {
+                        ForEach(DiemleafSortOption.allCases) { opt in
+                            Button(pinnedSortOption == opt ? "✓ \(opt.label)" : opt.label) {
+                                pinnedSortOption = opt
+                            }
+                        }
+                    } label: {
+                        Text("Sort: \(pinnedSortOption.label)")
+                            .font(.caption)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle())
+                }
+
+                if sorted.isEmpty {
+                    Text("No pinned items in \(activeTab.rawValue).")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 12)
+                } else {
+                    ForEach(sorted) { item in
+                        itemRow(item)
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private var tagsFullScreenPane: some View {
+        let summaries = scopedTagSummaries()
+        let filtered = summaries.filter { summary in
+            let q = tagSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return q.isEmpty || summary.name.lowercased().contains(q)
+        }
+        let sorted: [TagSummary] = {
+            switch tagsSortOption {
+            case .aToZ: return filtered.sorted { $0.name < $1.name }
+            case .zToA: return filtered.sorted { $0.name > $1.name }
+            case .newestToOldest: return filtered.sorted { $0.latestUpdatedAt > $1.latestUpdatedAt }
+            case .oldestToNewest: return filtered.sorted { $0.latestUpdatedAt < $1.latestUpdatedAt }
+            }
+        }()
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Tags (\(activeTab.rawValue))")
+                    .font(.title3.bold())
+
+                TextField("Master Search Tags", text: $tagSearchQuery)
+                    .textInputAutocapitalization(.never)
+                    .padding(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(DiemleafColors.outline(colorScheme), lineWidth: 1)
+                    )
+                    .onChange(of: tagSearchQuery) { _, newValue in
+                        let clean = DiemleafPlainText.sanitize(newValue)
+                        if clean != newValue { tagSearchQuery = clean }
+                    }
+
+                Menu {
+                    ForEach(DiemleafSortOption.allCases) { opt in
+                        Button(tagsSortOption == opt ? "✓ \(opt.label)" : opt.label) {
+                            tagsSortOption = opt
+                        }
+                    }
+                } label: {
+                    Text("Sort: \(tagsSortOption.label)")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+
+                Button {
+                    activeFilterView = .none
+                } label: {
+                    Text("Back")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+
+                Button {
+                    setActiveTagFilter(nil)
+                } label: {
+                    HStack {
+                        Text(activeTagFilter == nil ? "✓ All tags (no tag filter)" : "All tags (no tag filter)")
+                        Spacer()
+                        Text("\(summaries.count) total")
+                            .font(.caption)
+                    }
+                }
+                .buttonStyle(DiemleafTapButtonStyle(isSelected: activeTagFilter == nil))
+
+                if sorted.isEmpty {
+                    Text("No tags in \(activeTab.rawValue) yet.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 8)
+                } else {
+                    ForEach(sorted) { summary in
+                        let selected = activeTagFilter == summary.name
+                        Button {
+                            setActiveTagFilter(selected ? nil : summary.name)
+                        } label: {
+                            HStack {
+                                Text(selected ? "✓ #\(summary.name)" : "#\(summary.name)")
+                                Spacer()
+                                Text("\(summary.count)")
+                                    .font(.caption)
+                            }
+                        }
+                        .buttonStyle(DiemleafTapButtonStyle(isSelected: selected))
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private var unscheduledPaneView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Unscheduled (\(store.unscheduledNotes.count))")
+                    .font(.headline)
+
+                if store.unscheduledNotes.isEmpty {
+                    Text("No unscheduled notes. Type plain text in Quick Add without a date or time to save here.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.unscheduledNotes) { note in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(note.text)
+                                .font(.body)
+                            HStack(spacing: 8) {
+                                Button("Send to Quick Add") {
+                                    quickAddPrefill = note.text
+                                    showQuickAdd = true
+                                }
+                                .buttonStyle(DiemleafTapButtonStyle())
+
+                                Button("Delete") {
+                                    store.deleteUnscheduledNote(id: note.id)
+                                }
+                                .buttonStyle(DiemleafTapButtonStyle(isDestructive: true))
+                            }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(DiemleafColors.outline(colorScheme), lineWidth: 1)
+                        )
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private var todayFilteredView: some View {
+        let cal = Calendar.current
+        let today = Date()
+        let items = scopedItemsForActiveTab().filter { item in
+            guard let start = item.startDate else { return false }
+            return cal.isDate(start, inSameDayAs: today)
+        }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Today (\(activeTab.rawValue))")
+                    .font(.headline)
+                if items.isEmpty {
+                    Text("Nothing scheduled for today in \(activeTab.rawValue).")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(items) { item in
+                        itemRow(item)
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+
     private var calendarTabView: some View {
         let cal = Calendar.current
         let monthTitle = displayedMonth.formatted(.dateTime.month(.wide))
         let yearTitle = displayedMonth.formatted(.dateTime.year())
-        let dayEvents = filteredItems(kind: .event).filter { item in
-            guard let start = item.startDate else { return false }
-            let dates = item.repeatRule.occurrences(startingAt: start, calendar: cal)
-            return dates.contains { cal.isDate($0, inSameDayAs: selectedDate) }
-        }
+        let events = scopedItemsForActiveTab()
+        let visibleEvents: [ScheduleItem] = activeToolbar == .search
+            ? events
+            : events.filter { item in
+                guard let start = item.startDate else { return false }
+                let dates = item.repeatRule.occurrences(startingAt: start, calendar: cal)
+                return dates.contains { cal.isDate($0, inSameDayAs: selectedDate) }
+            }
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -133,10 +439,19 @@ struct ContentView: View {
 
                         Spacer()
 
-                        Button(monthTitle) {}
-                            .buttonStyle(DiemleafTapButtonStyle())
-                        Button(yearTitle) {}
-                            .buttonStyle(DiemleafTapButtonStyle())
+                        Button(monthTitle) {
+                            timeTravelInput = ""
+                            timeTravelError = nil
+                            showMonthTimeTravel = true
+                        }
+                        .buttonStyle(DiemleafTapButtonStyle())
+
+                        Button(yearTitle) {
+                            timeTravelInput = ""
+                            timeTravelError = nil
+                            showYearTimeTravel = true
+                        }
+                        .buttonStyle(DiemleafTapButtonStyle())
 
                         Spacer()
 
@@ -153,16 +468,18 @@ struct ContentView: View {
                     monthGridView(for: displayedMonth)
                 }
 
-                Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(.headline)
+                if activeToolbar != .search {
+                    Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                        .font(.headline)
+                }
 
-                if dayEvents.isEmpty {
-                    Text("No events scheduled for this day.")
+                if visibleEvents.isEmpty {
+                    Text(activeToolbar == .search ? "No matching calendar events." : "No events scheduled for this day.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
                 } else {
-                    ForEach(dayEvents) { item in
+                    ForEach(visibleEvents) { item in
                         itemRow(item)
                     }
                 }
@@ -171,12 +488,78 @@ struct ContentView: View {
         }
     }
 
+    private func timeTravelSheet(isYear: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(isYear ? "Jump to Year" : "Jump to Month")
+                .font(.title3.bold())
+            TextField(isYear ? "e.g. 2027" : "e.g. March, Mar, or 3", text: $timeTravelInput)
+                .textInputAutocapitalization(.sentences)
+                .padding(12)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(DiemleafColors.outline(colorScheme), lineWidth: 1)
+                )
+            if let err = timeTravelError {
+                Text(err)
+                    .font(.caption)
+                    .foregroundStyle(DiemleafColors.deleteRed)
+            }
+            HStack(spacing: 10) {
+                Button {
+                    showMonthTimeTravel = false
+                    showYearTimeTravel = false
+                } label: {
+                    Text("Cancel")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+
+                Button {
+                    let cal = Calendar.current
+                    var comps = cal.dateComponents([.year, .month, .day], from: displayedMonth)
+                    comps.day = 1
+                    if isYear {
+                        if let year = TimeTravelParser.parseYear(timeTravelInput) {
+                            comps.year = year
+                            if let target = cal.date(from: comps) {
+                                displayedMonth = target
+                                selectedDate = target
+                            }
+                            showYearTimeTravel = false
+                        } else {
+                            timeTravelError = "Enter a valid year between 1900 and 2300."
+                        }
+                    } else {
+                        if let month = TimeTravelParser.parseMonth(timeTravelInput) {
+                            comps.month = month
+                            if let target = cal.date(from: comps) {
+                                displayedMonth = target
+                                selectedDate = target
+                            }
+                            showMonthTimeTravel = false
+                        } else {
+                            timeTravelError = "Enter a month name or number (e.g. March, Mar, or 3)."
+                        }
+                    }
+                } label: {
+                    Text("Time Travel")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+            }
+            Spacer()
+        }
+        .padding(20)
+        .background(DiemleafColors.surface(colorScheme).ignoresSafeArea())
+        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
+    }
+
     private func monthGridView(for month: Date) -> some View {
         let cal = Calendar.current
         let range = cal.range(of: .day, in: .month, for: month) ?? 1..<31
         let firstOfMonth = cal.date(from: cal.dateComponents([.year, .month], from: month)) ?? month
         let weekdayOfFirst = cal.component(.weekday, from: firstOfMonth)
-        let leadingBlanks = (weekdayOfFirst + 5) % 7 // Monday-first
+        let leadingBlanks = (weekdayOfFirst + 5) % 7
         let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
 
@@ -211,7 +594,7 @@ struct ContentView: View {
     }
 
     private var remindersTabView: some View {
-        let reminders = filteredItems(kind: .reminder)
+        let reminders = scopedItemsForActiveTab()
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if reminders.isEmpty {
@@ -224,31 +607,16 @@ struct ContentView: View {
                         itemRow(item)
                     }
                 }
-
-                if !store.unscheduledNotes.isEmpty {
-                    Text("Unscheduled (\(store.unscheduledNotes.count))")
-                        .font(.headline)
-                        .padding(.top, 12)
-                    ForEach(store.unscheduledNotes) { note in
-                        Text(note.text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(DiemleafColors.outline(colorScheme), lineWidth: 1)
-                            )
-                    }
-                }
             }
             .padding(16)
         }
     }
 
     private var integratedTabView: some View {
-        let allScheduled = filteredItems(kind: nil)
+        let allScheduled = scopedItemsForActiveTab()
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("All scheduled calendar events and reminders")
+                Text("All scheduled calendar events and reminders • \(sortOption.label)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -262,46 +630,6 @@ struct ContentView: View {
                         itemRow(item)
                     }
                 }
-            }
-            .padding(16)
-        }
-    }
-
-    private var settingsQuickPane: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Settings")
-                    .font(.title2.bold())
-
-                Text("Light or Dark Mode")
-                    .font(.headline)
-
-                HStack(spacing: 8) {
-                    ForEach(ThemeMode.allCases) { mode in
-                        let isSelected = store.themeMode == mode
-                        Button {
-                            store.setThemeMode(mode)
-                        } label: {
-                            Text(isSelected ? "✓ \(mode.label)" : mode.label)
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(DiemleafTapButtonStyle(isSelected: isSelected))
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Single-Instance Markdown Vault")
-                        .font(.headline)
-                    Text("Folders: Calendar_Diemleaf, Reminders_Diemleaf, Unscheduled_Diemleaf, Settings_Diemleaf (100% offline, zero-PII).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(DiemleafColors.outline(colorScheme), lineWidth: 1)
-                )
             }
             .padding(16)
         }
@@ -358,6 +686,7 @@ struct ContentView: View {
 
             // Centered ergonomic blue '+' Quick Add button (no divider below it)
             Button {
+                quickAddPrefill = ""
                 showQuickAdd = true
             } label: {
                 Image(systemName: "plus")
@@ -373,6 +702,7 @@ struct ContentView: View {
                     let isSelected = activeTab == tab
                     Button {
                         activeTab = tab
+                        activeFilterView = .none
                         if activeToolbar == .settings {
                             activeToolbar = .none
                         }
@@ -395,23 +725,60 @@ struct ContentView: View {
         .background(DiemleafColors.surface(colorScheme))
     }
 
-    private func filteredItems(kind: ItemKind?) -> [ScheduleItem] {
-        let base = kind == nil ? store.items : store.items.filter { $0.kind == kind }
+    private func scopedItemsForActiveTab() -> [ScheduleItem] {
+        let base: [ScheduleItem] = {
+            switch activeTab {
+            case .calendar: return store.items.filter { $0.kind == .event }
+            case .reminders: return store.items.filter { $0.kind == .reminder }
+            case .integrated: return store.items
+            }
+        }()
+        let tagFiltered = activeTagFilter.map { tag in
+            base.filter { $0.tags.contains(tag) }
+        } ?? base
+
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return base }
-        return base.filter { $0.title.lowercased().contains(q) }
+        let searched = q.isEmpty ? tagFiltered : tagFiltered.filter {
+            $0.title.lowercased().contains(q) || $0.tags.contains(where: { $0.contains(q) })
+        }
+        return sortOption.sortItems(searched)
+    }
+
+    private func scopedTagSummaries() -> [TagSummary] {
+        let base: [ScheduleItem] = {
+            switch activeTab {
+            case .calendar: return store.items.filter { $0.kind == .event }
+            case .reminders: return store.items.filter { $0.kind == .reminder }
+            case .integrated: return store.items
+            }
+        }()
+        var counts: [String: (Int, Date)] = [:]
+        for item in base {
+            for tag in item.tags {
+                let prev = counts[tag]
+                counts[tag] = ((prev?.0 ?? 0) + 1, max(prev?.1 ?? .distantPast, item.updatedAt))
+            }
+        }
+        return counts.map { TagSummary(name: $0.key, count: $0.value.0, latestUpdatedAt: $0.value.1) }
     }
 }
 
 struct QuickAddSheet: View {
     @Bindable var store: MarkdownVaultStore
+    let initialText: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var inputText: String = ""
+    @State private var inputText: String
     @State private var selectedKind: ItemKind = .reminder
     @State private var isPinned: Bool = false
     @State private var alertMode: AlertDeliveryMode = .notifyNoAlarm
+
+    init(store: MarkdownVaultStore, initialText: String = "") {
+        self.store = store
+        self.initialText = initialText
+        _inputText = State(initialValue: initialText)
+    }
 
     var body: some View {
         let draft = DiemleafPlainText.parseQuickAdd(inputText)

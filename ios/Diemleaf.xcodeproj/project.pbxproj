@@ -11,6 +11,8 @@
 		AA0000022D00000100000001 /* DiemleafPlainText.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000022D00000100000001 /* DiemleafPlainText.swift */; };
 		AA0000032D00000100000001 /* DiemleafModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000032D00000100000001 /* DiemleafModels.swift */; };
 		AA0000042D00000100000001 /* MarkdownVaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000042D00000100000001 /* MarkdownVaultStore.swift */; };
+		AA00000A2D00000100000001 /* DiemleafShortcutsAndSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000C2D00000100000001 /* DiemleafShortcutsAndSort.swift */; };
+		AA00000B2D00000100000001 /* SettingsPaneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000D2D00000100000001 /* SettingsPaneView.swift */; };
 		AA0000052D00000100000001 /* DiemleafTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000052D00000100000001 /* DiemleafTheme.swift */; };
 		AA0000062D00000100000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000062D00000100000001 /* ContentView.swift */; };
 		AA0000092D00000100000001 /* ItemEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000B2D00000100000001 /* ItemEditorSheet.swift */; };
@@ -36,6 +38,8 @@
 		BB0000052D00000100000001 /* DiemleafTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafTheme.swift; sourceTree = "<group>"; };
 		BB0000062D00000100000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		BB00000B2D00000100000001 /* ItemEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemEditorSheet.swift; sourceTree = "<group>"; };
+		BB00000C2D00000100000001 /* DiemleafShortcutsAndSort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafShortcutsAndSort.swift; sourceTree = "<group>"; };
+		BB00000D2D00000100000001 /* SettingsPaneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPaneView.swift; sourceTree = "<group>"; };
 		BB0000072D00000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB0000082D00000100000001 /* DiemleafCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafCoreTests.swift; sourceTree = "<group>"; };
 		BB0000092D00000100000001 /* Diemleaf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Diemleaf.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -87,6 +91,7 @@
 				BB0000022D00000100000001 /* DiemleafPlainText.swift */,
 				BB0000032D00000100000001 /* DiemleafModels.swift */,
 				BB0000042D00000100000001 /* MarkdownVaultStore.swift */,
+				BB00000C2D00000100000001 /* DiemleafShortcutsAndSort.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -104,6 +109,7 @@
 			children = (
 				BB0000062D00000100000001 /* ContentView.swift */,
 				BB00000B2D00000100000001 /* ItemEditorSheet.swift */,
+				BB00000D2D00000100000001 /* SettingsPaneView.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -223,6 +229,8 @@
 				AA0000052D00000100000001 /* DiemleafTheme.swift in Sources */,
 				AA0000062D00000100000001 /* ContentView.swift in Sources */,
 				AA0000092D00000100000001 /* ItemEditorSheet.swift in Sources */,
+				AA00000A2D00000100000001 /* DiemleafShortcutsAndSort.swift in Sources */,
+				AA00000B2D00000100000001 /* SettingsPaneView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
