@@ -1,0 +1,85 @@
+import XCTest
+@testable import Diemleaf
+
+final class DiemleafCoreTests: XCTestCase {
+
+    func testPlainTextSanitizerStripsEmojisAndEmoticons() {
+        let raw = "Math study :) 😀🔥 https://example.org/notes"
+        let clean = DiemleafPlainText.sanitize(raw)
+        XCTAssertFalse(clean.contains("😀"))
+        XCTAssertFalse(clean.contains("🔥"))
+        XCTAssertFalse(clean.contains(":)"))
+        XCTAssertTrue(clean.contains("Math study"))
+    }
+
+    func testEnglishWordTimeAndDurationParsing() {
+        let time = DiemleafPlainText.parseTimeOfDay(from: "Meet at two thirty pm")
+        XCTAssertEqual(time?.hour, 14)
+        XCTAssertEqual(time?.minute, 30)
+
+        XCTAssertEqual(DiemleafPlainText.parseDurationMinutes(from: "forty five minutes"), 45)
+        XCTAssertEqual(DiemleafPlainText.parseDurationMinutes(from: "fourty five minutes"), 45)
+        XCTAssertEqual(DiemleafPlainText.parseDurationMinutes(from: "two hours"), 120)
+    }
+
+    func testQuickAddRoutesUntimedNoteToUnscheduled() {
+        let draft = DiemleafPlainText.parseQuickAdd("Buy replacement guitar strings")
+        XCTAssertFalse(draft.hasExplicitSchedule)
+        XCTAssertNil(draft.startDate)
+    }
+
+    func testQuickAddRecognizesThuAndThursday() {
+        let thu = DiemleafPlainText.parseQuickAdd("Lab report Thu two thirty pm")
+        XCTAssertTrue(thu.hasExplicitSchedule)
+        XCTAssertNotNil(thu.startDate)
+
+        let thursday = DiemleafPlainText.parseQuickAdd("Lab report Thursday two thirty pm")
+        XCTAssertTrue(thursday.hasExplicitSchedule)
+        XCTAssertNotNil(thursday.startDate)
+    }
+
+    func testMarkdownRoundTripAndSingleInstanceFolders() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("diemleaf_ios_test_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = await MainActor.run { MarkdownVaultStore(rootURL: tempRoot) }
+        await MainActor.run {
+            store.ensureSingleInstanceFolders()
+            store.ensureSingleInstanceFolders()
+            store.saveItem(
+                ScheduleItem(
+                    id: "evt-1",
+                    kind: .event,
+                    title: "Physics Seminar",
+                    startDate: Date(timeIntervalSince1970: 1_797_600_000),
+                    endDate: Date(timeIntervalSince1970: 1_797_603_600),
+                    isPinned: true,
+                    alertMode: .notifyWithAlarmAndVibration,
+                    tags: ["school"]
+                )
+            )
+            store.saveUnscheduledNote("Pack charger")
+            store.setThemeMode(.dark)
+        }
+
+        let reloaded = await MainActor.run { MarkdownVaultStore(rootURL: tempRoot) }
+        let items = await MainActor.run { reloaded.items }
+        let unscheduled = await MainActor.run { reloaded.unscheduledNotes }
+        let theme = await MainActor.run { reloaded.themeMode }
+
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.title, "Physics Seminar")
+        XCTAssertEqual(items.first?.isPinned, true)
+        XCTAssertEqual(items.first?.alertMode, .notifyWithAlarmAndVibration)
+        XCTAssertEqual(unscheduled.count, 1)
+        XCTAssertEqual(unscheduled.first?.text, "Pack charger")
+        XCTAssertEqual(theme, .dark)
+
+        let topEntries = try FileManager.default.contentsOfDirectory(atPath: tempRoot.path).sorted()
+        XCTAssertEqual(
+            topEntries,
+            ["Calendar_Diemleaf", "Reminders_Diemleaf", "Settings_Diemleaf", "Unscheduled_Diemleaf"]
+        )
+    }
+}
