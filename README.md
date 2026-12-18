@@ -41,3 +41,8 @@ Requires JDK 17+ (verified with JDK 21) and Android SDK 36:
 - [Trademark Notice](TRADEMARK_NOTICE.md)
 - [License](LICENSE)
 - [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+
+## Official Website & Legal Documentation
+
+- **Official Website:** [https://www.crispvanelabs.com/](https://www.crispvanelabs.com/)
+- **Privacy Policy:** [https://www.crispvanelabs.com/diemleaf-privacy](https://www.crispvanelabs.com/diemleaf-privacy)
