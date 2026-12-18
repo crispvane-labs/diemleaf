@@ -14,9 +14,15 @@ public final class MarkdownVaultStore {
 
     public let rootURL: URL
     private let fileManager: FileManager
+    private let enableSystemNotifications: Bool
 
-    public init(rootURL: URL? = nil, fileManager: FileManager = .default) {
+    public init(
+        rootURL: URL? = nil,
+        fileManager: FileManager = .default,
+        enableSystemNotifications: Bool = true
+    ) {
         self.fileManager = fileManager
+        self.enableSystemNotifications = enableSystemNotifications
         if let rootURL {
             self.rootURL = rootURL
         } else {
@@ -92,6 +98,10 @@ public final class MarkdownVaultStore {
             items.append(clean)
         }
         items.sort { ($0.startDate ?? .distantFuture) < ($1.startDate ?? .distantFuture) }
+        if enableSystemNotifications {
+            let snapshot = clean
+            Task { await LocalNotificationScheduler.shared.schedule(for: snapshot) }
+        }
     }
 
     public func saveUnscheduledNote(_ rawText: String) {
@@ -122,6 +132,9 @@ public final class MarkdownVaultStore {
         let fileURL = dir.appendingPathComponent("\(id).md")
         try? fileManager.removeItem(at: fileURL)
         items.removeAll { $0.id == id }
+        if enableSystemNotifications {
+            Task { await LocalNotificationScheduler.shared.cancel(id: id) }
+        }
     }
 
     public func deleteUnscheduledNote(id: String) {

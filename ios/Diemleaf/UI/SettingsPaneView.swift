@@ -1,11 +1,14 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 private enum SettingsSection: String, CaseIterable, Identifiable {
     case about = "About"
+    case alarmHealth = "Alarm & Notification Health"
     case help = "Help"
     case howTo = "How To"
     case lightDarkMode = "Light or Dark Mode"
     case markdownVault = "Markdown Notes Folder & Live Sync"
+    case offlinePortability = "Offline Data Portability"
     case privacySecurity = "Privacy & Security"
     case shortcutKeys = "Shortcut Keys"
     case zeroPii = "Zero-PII Local-First Privacy"
@@ -22,6 +25,11 @@ struct SettingsPaneView: View {
     @State private var expandedSection: SettingsSection? = nil
     @State private var helpShortcutGuideExpanded: Bool = false
     @State private var editingShortcutAction: DiemleafShortcutAction? = nil
+    @State private var notificationStatus: String = "Checking..."
+    @State private var showIcsExporter: Bool = false
+    @State private var showIcsImporter: Bool = false
+    @State private var exportDocument: IcsDocument = IcsDocument(text: "")
+    @State private var portabilityStatus: String? = nil
 
     private var visibleSections: [SettingsSection] {
         let sorted = SettingsSection.allCases.sorted { $0.rawValue.lowercased() < $1.rawValue.lowercased() }
@@ -79,6 +87,46 @@ struct SettingsPaneView: View {
         .sheet(item: $editingShortcutAction) { action in
             ChangeShortcutSheet(store: store, action: action)
         }
+        .task {
+            notificationStatus = await LocalNotificationScheduler.shared.authorizationStatusLabel()
+        }
+        .fileExporter(
+            isPresented: $showIcsExporter,
+            document: exportDocument,
+            contentType: UTType(filenameExtension: "ics") ?? .plainText,
+            defaultFilename: "diemleaf-backup.ics"
+        ) { result in
+            switch result {
+            case .success:
+                portabilityStatus = "Exported \(store.items.count) items to .ics"
+            case .failure(let err):
+                portabilityStatus = "Export failed: \(err.localizedDescription)"
+            }
+        }
+        .fileImporter(
+            isPresented: $showIcsImporter,
+            allowedContentTypes: [UTType(filenameExtension: "ics") ?? .plainText, .plainText],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    let raw = try String(contentsOf: url, encoding: .utf8)
+                    let imported = try IcsCodec.importIcs(raw)
+                    for item in imported {
+                        store.saveItem(item)
+                    }
+                    portabilityStatus = "Imported \(imported.count) items from .ics"
+                } catch {
+                    portabilityStatus = "Import failed: \(error.localizedDescription)"
+                }
+            case .failure(let err):
+                portabilityStatus = "Import cancelled: \(err.localizedDescription)"
+            }
+        }
     }
 
     private func sectionButton(title: String, isExpanded: Bool, onTap: @escaping () -> Void) -> some View {
@@ -97,8 +145,22 @@ struct SettingsPaneView: View {
     private func sectionBody(for section: SettingsSection) -> some View {
         switch section {
         case .about:
-            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (iPhone)\nVersion: 1.0.0 (Build ios-f3)\nBundle: com.crispvanelabs.diemleaf\nStorage: Single-Instance Markdown Vault\nNetwork: None (100% Offline Local-First)")
+            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (iPhone)\nVersion: 1.0.0 (Build ios-f4)\nBundle: com.crispvanelabs.diemleaf\nStorage: Single-Instance Markdown Vault\nNetwork: None (100% Offline Local-First)")
                 .font(.caption)
+
+        case .alarmHealth:
+            Text("Local Notification Status: \(notificationStatus)")
+                .font(.caption)
+            Button {
+                Task {
+                    _ = await LocalNotificationScheduler.shared.requestAuthorization()
+                    notificationStatus = await LocalNotificationScheduler.shared.authorizationStatusLabel()
+                }
+            } label: {
+                Text("Request / Refresh Notification Permission")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(DiemleafTapButtonStyle())
 
         case .help:
             sectionButton(title: "Shortcut Keys", isExpanded: helpShortcutGuideExpanded) {
@@ -169,6 +231,33 @@ struct SettingsPaneView: View {
         case .markdownVault:
             Text("Single-instance folders: Calendar_Diemleaf/, Reminders_Diemleaf/, Unscheduled_Diemleaf/, Settings_Diemleaf/settings.md.\nChecks and reuses existing folders without duplicating.")
                 .font(.caption)
+
+        case .offlinePortability:
+            Text("Export or import RFC 5545 .ics calendar & reminder backups completely offline (10 MB / 2,000-item safety bounds).")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Button {
+                    exportDocument = IcsDocument(text: IcsCodec.export(store.items))
+                    showIcsExporter = true
+                } label: {
+                    Text("Export .ics")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+
+                Button {
+                    showIcsImporter = true
+                } label: {
+                    Text("Import .ics")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+            }
+            if let status = portabilityStatus {
+                Text(status)
+                    .font(.caption)
+            }
 
         case .privacySecurity:
             Text("100% offline local-first architecture with zero network calls, zero analytics, zero telemetry, and plain-text-only input hardening (no auto-URL linkification, no emoji/emoticon conversion).")

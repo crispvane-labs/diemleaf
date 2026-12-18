@@ -43,7 +43,7 @@ final class DiemleafCoreTests: XCTestCase {
             .appendingPathComponent("diemleaf_ios_test_\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
-        let store = await MainActor.run { MarkdownVaultStore(rootURL: tempRoot) }
+        let store = await MainActor.run { MarkdownVaultStore(rootURL: tempRoot, enableSystemNotifications: false) }
         await MainActor.run {
             store.ensureSingleInstanceFolders()
             store.ensureSingleInstanceFolders()
@@ -63,7 +63,7 @@ final class DiemleafCoreTests: XCTestCase {
             store.setThemeMode(.dark)
         }
 
-        let reloaded = await MainActor.run { MarkdownVaultStore(rootURL: tempRoot) }
+        let reloaded = await MainActor.run { MarkdownVaultStore(rootURL: tempRoot, enableSystemNotifications: false) }
         let items = await MainActor.run { reloaded.items }
         let unscheduled = await MainActor.run { reloaded.unscheduledNotes }
         let theme = await MainActor.run { reloaded.themeMode }
@@ -152,5 +152,36 @@ final class DiemleafCoreTests: XCTestCase {
         XCTAssertEqual(DiemleafSortOption.zToA.sortItems([a, z]).map(\.title), ["Zeta", "Alpha"])
         XCTAssertEqual(DiemleafSortOption.newestToOldest.sortItems([a, z]).map(\.title), ["Zeta", "Alpha"])
         XCTAssertEqual(DiemleafSortOption.oldestToNewest.sortItems([z, a]).map(\.title), ["Alpha", "Zeta"])
+    }
+
+    func testIcsExportAndImportRoundTripWithSanitization() throws {
+        let evt = ScheduleItem(
+            id: "ics-evt-1",
+            kind: .event,
+            title: "Chemistry Lecture 😀",
+            startDate: Date(timeIntervalSince1970: 1_797_600_000),
+            endDate: Date(timeIntervalSince1970: 1_797_603_600),
+            tags: ["science"]
+        )
+        let rem = ScheduleItem(
+            id: "ics-rem-1",
+            kind: .reminder,
+            title: "Submit worksheet",
+            startDate: Date(timeIntervalSince1970: 1_797_610_000),
+            tags: ["homework"]
+        )
+        let exported = IcsCodec.export([evt, rem])
+        XCTAssertTrue(exported.contains("BEGIN:VEVENT"))
+        XCTAssertTrue(exported.contains("BEGIN:VTODO"))
+        XCTAssertFalse(exported.contains("😀"))
+
+        let imported = try IcsCodec.importIcs(exported)
+        XCTAssertEqual(imported.count, 2)
+        XCTAssertEqual(imported[0].kind, .event)
+        XCTAssertEqual(imported[0].title, "Chemistry Lecture")
+        XCTAssertEqual(imported[1].kind, .reminder)
+        XCTAssertEqual(imported[1].title, "Submit worksheet")
+
+        XCTAssertThrowsError(try IcsCodec.importIcs("   "))
     }
 }
