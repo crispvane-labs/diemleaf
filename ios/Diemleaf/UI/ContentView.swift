@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: Date())
     @State private var displayedMonth: Date = Calendar.current.startOfDay(for: Date())
     @State private var showQuickAdd: Bool = false
+    @State private var editingItem: ScheduleItem? = nil
     @State private var searchQuery: String = ""
 
     var body: some View {
@@ -35,6 +36,9 @@ struct ContentView: View {
         .foregroundStyle(DiemleafColors.onSurface(colorScheme))
         .sheet(isPresented: $showQuickAdd) {
             QuickAddSheet(store: store)
+        }
+        .sheet(item: $editingItem) { item in
+            ItemEditorSheet(store: store, item: item)
         }
     }
 
@@ -110,7 +114,8 @@ struct ContentView: View {
         let yearTitle = displayedMonth.formatted(.dateTime.year())
         let dayEvents = filteredItems(kind: .event).filter { item in
             guard let start = item.startDate else { return false }
-            return cal.isDate(start, inSameDayAs: selectedDate)
+            let dates = item.repeatRule.occurrences(startingAt: start, calendar: cal)
+            return dates.contains { cal.isDate($0, inSameDayAs: selectedDate) }
         }
 
         return ScrollView {
@@ -314,17 +319,22 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title)
-                    .font(.body.weight(.medium))
-                    .strikethrough(item.isCompleted)
-                if let start = item.startDate {
-                    Text(start.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            Button {
+                editingItem = item
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.title)
+                        .font(.body.weight(.medium))
+                        .strikethrough(item.isCompleted)
+                    if let start = item.startDate {
+                        Text(start.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
 
             Button {
                 store.togglePin(id: item.id)

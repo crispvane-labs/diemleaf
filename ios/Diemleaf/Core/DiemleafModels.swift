@@ -55,12 +55,159 @@ public enum PrimaryTab: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum RepeatFrequency: String, Codable, CaseIterable, Identifiable, Sendable {
+    case none = "NONE"
+    case daily = "DAILY"
+    case weekly = "WEEKLY"
+    case monthly = "MONTHLY"
+    case yearly = "YEARLY"
+    case custom = "CUSTOM"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .none: return "Does not repeat"
+        case .daily: return "Repeat everyday"
+        case .weekly: return "Repeat every week"
+        case .monthly: return "Repeat every month"
+        case .yearly: return "Repeat every year"
+        case .custom: return "Custom repeat"
+        }
+    }
+}
+
+public enum CustomRepeatUnit: String, Codable, CaseIterable, Identifiable, Sendable {
+    case day = "DAY"
+    case week = "WEEK"
+    case month = "MONTH"
+    case year = "YEAR"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .day: return "day"
+        case .week: return "week"
+        case .month: return "month"
+        case .year: return "year"
+        }
+    }
+}
+
+public enum RepeatEndMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case never = "NEVER"
+    case onDate = "ON_DATE"
+    case afterOccurrences = "AFTER_OCCURRENCES"
+
+    public var id: String { rawValue }
+}
+
+public struct RepeatRule: Equatable, Sendable {
+    /// Max ceiling: daily over 150 years (matching Android Diemleaf `MAX_USER_OCCURRENCE_COUNT`).
+    public static let maxOccurrences: Int = 54_788
+
+    public var frequency: RepeatFrequency
+    public var interval: Int
+    public var customUnit: CustomRepeatUnit
+    /// 1 = Sunday ... 7 = Saturday
+    public var weekdays: Set<Int>
+    public var endMode: RepeatEndMode
+    public var endUntilDate: Date?
+    public var endOccurrences: Int?
+
+    public init(
+        frequency: RepeatFrequency = .none,
+        interval: Int = 1,
+        customUnit: CustomRepeatUnit = .day,
+        weekdays: Set<Int> = [],
+        endMode: RepeatEndMode = .never,
+        endUntilDate: Date? = nil,
+        endOccurrences: Int? = nil
+    ) {
+        self.frequency = frequency
+        self.interval = max(1, interval)
+        self.customUnit = customUnit
+        self.weekdays = weekdays
+        self.endMode = endMode
+        self.endUntilDate = endUntilDate
+        self.endOccurrences = endOccurrences
+    }
+
+    public static func parseOccurrenceCount(from raw: String) -> Int? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if trimmed.isEmpty { return nil }
+        if let n = Int(trimmed) { return n }
+        let words: [String: Int] = [
+            "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+            "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20,
+            "thirty": 30, "forty": 40, "fourty": 40, "fifty": 50,
+            "sixty": 60, "ninety": 90, "hundred": 100
+        ]
+        return words[trimmed]
+    }
+
+    /// Generates bounded occurrence dates up to `windowLimit` (strictly honoring `afterOccurrences` and `onDate`).
+    public func occurrences(
+        startingAt start: Date,
+        calendar: Calendar = .current,
+        windowLimit: Int = 365
+    ) -> [Date] {
+        guard frequency != .none else { return [start] }
+        let hardMax: Int
+        if endMode == .afterOccurrences, let count = endOccurrences, count >= 1 {
+            hardMax = min(count, min(RepeatRule.maxOccurrences, windowLimit))
+        } else {
+            hardMax = min(RepeatRule.maxOccurrences, windowLimit)
+        }
+
+        let stepUnit: Calendar.Component
+        let stepValue: Int
+        switch frequency {
+        case .none: return [start]
+        case .daily:
+            stepUnit = .day; stepValue = 1
+        case .weekly:
+            stepUnit = .weekOfYear; stepValue = 1
+        case .monthly:
+            stepUnit = .month; stepValue = 1
+        case .yearly:
+            stepUnit = .year; stepValue = 1
+        case .custom:
+            stepValue = max(1, interval)
+            switch customUnit {
+            case .day: stepUnit = .day
+            case .week: stepUnit = .weekOfYear
+            case .month: stepUnit = .month
+            case .year: stepUnit = .year
+            }
+        }
+
+        var results: [Date] = []
+        var cursor = start
+        while results.count < hardMax {
+            if endMode == .onDate, let until = endUntilDate {
+                if calendar.startOfDay(for: cursor) > calendar.startOfDay(for: until) {
+                    break
+                }
+            }
+            results.append(cursor)
+            guard let next = calendar.date(byAdding: stepUnit, value: stepValue, to: cursor) else { break }
+            cursor = next
+        }
+        return results
+    }
+}
+
 public struct ScheduleItem: Identifiable, Equatable, Sendable {
     public let id: String
     public var kind: ItemKind
     public var title: String
     public var startDate: Date?
     public var endDate: Date?
+    public var timeZoneIdentifier: String
+    public var repeatRule: RepeatRule
     public var isPinned: Bool
     public var isCompleted: Bool
     public var alertMode: AlertDeliveryMode
@@ -73,6 +220,8 @@ public struct ScheduleItem: Identifiable, Equatable, Sendable {
         title: String,
         startDate: Date? = nil,
         endDate: Date? = nil,
+        timeZoneIdentifier: String = TimeZone.current.identifier,
+        repeatRule: RepeatRule = RepeatRule(),
         isPinned: Bool = false,
         isCompleted: Bool = false,
         alertMode: AlertDeliveryMode = .notifyNoAlarm,
@@ -84,6 +233,8 @@ public struct ScheduleItem: Identifiable, Equatable, Sendable {
         self.title = DiemleafPlainText.sanitize(title)
         self.startDate = startDate
         self.endDate = endDate
+        self.timeZoneIdentifier = timeZoneIdentifier
+        self.repeatRule = repeatRule
         self.isPinned = isPinned
         self.isCompleted = isCompleted
         self.alertMode = alertMode
@@ -138,6 +289,23 @@ public enum MarkdownItemCodec {
         if let end = item.endDate {
             lines.append("end: \(formatISO(end))")
         }
+        lines.append("timezone: \(item.timeZoneIdentifier)")
+        lines.append("repeat_freq: \(item.repeatRule.frequency.rawValue)")
+        if item.repeatRule.frequency != .none {
+            lines.append("repeat_interval: \(item.repeatRule.interval)")
+            lines.append("repeat_unit: \(item.repeatRule.customUnit.rawValue)")
+            if !item.repeatRule.weekdays.isEmpty {
+                let w = item.repeatRule.weekdays.sorted().map(String.init).joined(separator: ",")
+                lines.append("repeat_weekdays: \(w)")
+            }
+            lines.append("repeat_end_mode: \(item.repeatRule.endMode.rawValue)")
+            if let until = item.repeatRule.endUntilDate {
+                lines.append("repeat_end_until: \(formatISO(until))")
+            }
+            if let count = item.repeatRule.endOccurrences {
+                lines.append("repeat_end_count: \(count)")
+            }
+        }
         lines.append("pinned: \(item.isPinned)")
         lines.append("completed: \(item.isCompleted)")
         lines.append("alert_mode: \(item.alertMode.rawValue)")
@@ -159,6 +327,23 @@ public enum MarkdownItemCodec {
         let title = meta["title"] ?? "Untitled"
         let start = meta["start"].flatMap { parseISO($0) }
         let end = meta["end"].flatMap { parseISO($0) }
+        let tzId = meta["timezone"]?.isEmpty == false ? meta["timezone"]! : TimeZone.current.identifier
+        let rFreq = meta["repeat_freq"].flatMap(RepeatFrequency.init(rawValue:)) ?? .none
+        let rInterval = meta["repeat_interval"].flatMap(Int.init) ?? 1
+        let rUnit = meta["repeat_unit"].flatMap(CustomRepeatUnit.init(rawValue:)) ?? .day
+        let rWeekdays = Set((meta["repeat_weekdays"] ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) })
+        let rEndMode = meta["repeat_end_mode"].flatMap(RepeatEndMode.init(rawValue:)) ?? .never
+        let rEndUntil = meta["repeat_end_until"].flatMap { parseISO($0) }
+        let rEndCount = meta["repeat_end_count"].flatMap(Int.init)
+        let repeatRule = RepeatRule(
+            frequency: rFreq,
+            interval: rInterval,
+            customUnit: rUnit,
+            weekdays: rWeekdays,
+            endMode: rEndMode,
+            endUntilDate: rEndUntil,
+            endOccurrences: rEndCount
+        )
         let pinned = (meta["pinned"] ?? "false").lowercased() == "true"
         let completed = (meta["completed"] ?? "false").lowercased() == "true"
         let alert = meta["alert_mode"].flatMap(AlertDeliveryMode.init(rawValue:)) ?? .notifyNoAlarm
@@ -174,6 +359,8 @@ public enum MarkdownItemCodec {
             title: title,
             startDate: start,
             endDate: end,
+            timeZoneIdentifier: tzId,
+            repeatRule: repeatRule,
             isPinned: pinned,
             isCompleted: completed,
             alertMode: alert,

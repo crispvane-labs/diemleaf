@@ -82,4 +82,51 @@ final class DiemleafCoreTests: XCTestCase {
             ["Calendar_Diemleaf", "Reminders_Diemleaf", "Settings_Diemleaf", "Unscheduled_Diemleaf"]
         )
     }
+
+    func testRepeatRuleStopsStrictlyAtFiveOccurrencesAndParsesEnglishWords() {
+        XCTAssertEqual(RepeatRule.parseOccurrenceCount(from: "five"), 5)
+        XCTAssertEqual(RepeatRule.parseOccurrenceCount(from: "5"), 5)
+        XCTAssertEqual(RepeatRule.maxOccurrences, 54_788)
+
+        let rule = RepeatRule(
+            frequency: .daily,
+            endMode: .afterOccurrences,
+            endOccurrences: 5
+        )
+        let start = Date(timeIntervalSince1970: 1_797_600_000)
+        let dates = rule.occurrences(startingAt: start)
+        XCTAssertEqual(dates.count, 5)
+    }
+
+    func testMarkdownRoundTripPreservesTimeZoneAndRepeatRule() {
+        let rule = RepeatRule(
+            frequency: .custom,
+            interval: 2,
+            customUnit: .week,
+            weekdays: [2, 4, 6],
+            endMode: .afterOccurrences,
+            endOccurrences: 10
+        )
+        let item = ScheduleItem(
+            id: "evt-repeat-1",
+            kind: .event,
+            title: "Chemistry Lab",
+            startDate: Date(timeIntervalSince1970: 1_797_600_000),
+            endDate: Date(timeIntervalSince1970: 1_797_603_600),
+            timeZoneIdentifier: "Australia/Sydney",
+            repeatRule: rule,
+            isPinned: true,
+            alertMode: .notifyWithAlarm,
+            tags: ["chemistry"]
+        )
+        let md = MarkdownItemCodec.encode(item)
+        let decoded = MarkdownItemCodec.decodeItem(from: md, fallbackKind: .event)
+        XCTAssertEqual(decoded?.timeZoneIdentifier, "Australia/Sydney")
+        XCTAssertEqual(decoded?.repeatRule.frequency, .custom)
+        XCTAssertEqual(decoded?.repeatRule.interval, 2)
+        XCTAssertEqual(decoded?.repeatRule.customUnit, .week)
+        XCTAssertEqual(decoded?.repeatRule.weekdays, [2, 4, 6])
+        XCTAssertEqual(decoded?.repeatRule.endMode, .afterOccurrences)
+        XCTAssertEqual(decoded?.repeatRule.endOccurrences, 10)
+    }
 }
