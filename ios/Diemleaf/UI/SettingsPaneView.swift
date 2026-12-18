@@ -145,7 +145,7 @@ struct SettingsPaneView: View {
     private func sectionBody(for section: SettingsSection) -> some View {
         switch section {
         case .about:
-            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (iPhone)\nVersion: 1.0.0 (Build ios-f4)\nBundle: com.crispvanelabs.diemleaf\nStorage: Single-Instance Markdown Vault\nNetwork: None (100% Offline Local-First)")
+            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (iPhone)\nVersion: 1.0.0 (Build ios-f5)\nBundle: com.crispvanelabs.diemleaf\nStorage: Single-Instance Markdown Vault\nNetwork: None (100% Offline Local-First)")
                 .font(.caption)
 
         case .alarmHealth:

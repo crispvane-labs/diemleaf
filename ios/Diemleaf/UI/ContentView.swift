@@ -86,6 +86,32 @@ struct ContentView: View {
         .sheet(isPresented: $showYearTimeTravel) {
             timeTravelSheet(isYear: true)
         }
+        .onOpenURL { url in
+            guard let link = DiemleafDeepLink.parse(url) else { return }
+            switch link {
+            case .quickAdd:
+                quickAddPrefill = ""
+                showQuickAdd = true
+            case .calendar:
+                activeTab = .calendar
+                activeFilterView = .none
+                activeToolbar = .none
+            case .reminders:
+                activeTab = .reminders
+                activeFilterView = .none
+                activeToolbar = .none
+            case .integrated:
+                activeTab = .integrated
+                activeFilterView = .none
+                activeToolbar = .none
+            case .unscheduled:
+                activeToolbar = .filter
+                activeFilterView = .unscheduled
+            case .pinned:
+                activeToolbar = .filter
+                activeFilterView = .pinned
+            }
+        }
     }
 
     private var topToolbar: some View {

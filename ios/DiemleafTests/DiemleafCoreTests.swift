@@ -184,4 +184,11 @@ final class DiemleafCoreTests: XCTestCase {
 
         XCTAssertThrowsError(try IcsCodec.importIcs("   "))
     }
+
+    func testWidgetDeepLinksRoundTripAllSixDestinations() {
+        for link in DiemleafDeepLink.allCases {
+            XCTAssertEqual(DiemleafDeepLink.parse(link.url), link)
+        }
+        XCTAssertNil(DiemleafDeepLink.parse(URL(string: "https://example.com")!))
+    }
 }
