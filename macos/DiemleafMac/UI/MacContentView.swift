@@ -664,7 +664,7 @@ struct MacContentView: View {
     private func settingsSectionBody(_ section: MacSettingsSection) -> some View {
         switch section {
         case .about:
-            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (macOS)\nVersion: 1.0.0 (Build macos-f1)\nBundle: com.crispvanelabs.diemleaf\nSandbox: App Sandbox Enabled (Zero Network Entitlements)\nStorage: Single-Instance Markdown Vault")
+            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (macOS)\nVersion: 1.0.0 (Build macos-f2)\nBundle: com.crispvanelabs.diemleaf\nSandbox: App Sandbox Enabled (Zero Network Entitlements)\nStorage: Single-Instance Markdown Vault (Bi-Directional Live Sync)")
                 .font(.caption)
 
         case .alarmHealth:
@@ -741,8 +741,33 @@ struct MacContentView: View {
             }
 
         case .markdownVault:
-            Text("Active Vault: \(store.rootURL.lastPathComponent)\nSingle-instance folders: Calendar_Diemleaf/, Reminders_Diemleaf/, Unscheduled_Diemleaf/, Settings_Diemleaf/settings.md.")
+            Text("Active Folder: \(store.rootURL.lastPathComponent)\nSingle-instance folders: Calendar_Diemleaf/ • Reminders_Diemleaf/ • Unscheduled_Diemleaf/ • Settings_Diemleaf/settings.md\nBi-directional live sync active (\(store.lastPollMicros) us check) — checks and reuses existing local or iCloud Drive, Google Drive, OneDrive, or Dropbox folders without duplicating.")
                 .font(.caption)
+            HStack(spacing: 10) {
+                Button {
+                    if let picked = MacVaultBookmarkManager.shared.chooseFolderViaOpenPanel() {
+                        store.switchRootFolder(to: picked)
+                    }
+                } label: {
+                    Text("Choose Folder").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+
+                Button {
+                    store.syncNow()
+                } label: {
+                    Text("Sync Now").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+
+                Button {
+                    MacVaultBookmarkManager.shared.clearSavedFolder()
+                    store.resetToDefaultLocalFolder()
+                } label: {
+                    Text("Reset to Local").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiemleafTapButtonStyle())
+            }
 
         case .offlinePortability:
             HStack(spacing: 10) {

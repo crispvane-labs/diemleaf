@@ -14,6 +14,15 @@ struct DiemleafMacApp: App {
             MacContentView(store: store)
                 .frame(minWidth: 880, minHeight: 620)
                 .preferredColorScheme(preferredScheme(for: store.themeMode))
+                .onAppear {
+                    if let saved = MacVaultBookmarkManager.shared.restoreSavedFolder() {
+                        store.switchRootFolder(to: saved)
+                    }
+                    store.startLiveSync()
+                }
+                .onDisappear {
+                    store.stopLiveSync()
+                }
         }
         .defaultSize(width: 1020, height: 740)
         .commands {

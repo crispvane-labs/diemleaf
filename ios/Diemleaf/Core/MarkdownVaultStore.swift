@@ -10,11 +10,14 @@ public final class MarkdownVaultStore {
     public private(set) var items: [ScheduleItem] = []
     public private(set) var unscheduledNotes: [UnscheduledNote] = []
     public private(set) var shortcuts: [DiemleafShortcutAction: String] = DiemleafShortcutAction.vanillaDefaultBindings
+    public private(set) var lastPollMicros: Int64 = 0
     public var themeMode: ThemeMode = .system
 
-    public let rootURL: URL
+    public private(set) var rootURL: URL
+    public let defaultRootURL: URL
     private let fileManager: FileManager
     private let enableSystemNotifications: Bool
+    private var liveSyncTask: Task<Void, Never>?
 
     public init(
         rootURL: URL? = nil,
@@ -23,15 +26,48 @@ public final class MarkdownVaultStore {
     ) {
         self.fileManager = fileManager
         self.enableSystemNotifications = enableSystemNotifications
-        if let rootURL {
-            self.rootURL = rootURL
-        } else {
-            let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
-                ?? URL(fileURLWithPath: NSTemporaryDirectory())
-            self.rootURL = docs.appendingPathComponent("DiemleafVault", isDirectory: true)
-        }
+        let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let fallbackDefault = docs.appendingPathComponent("DiemleafVault", isDirectory: true)
+        self.defaultRootURL = fallbackDefault
+        self.rootURL = rootURL ?? fallbackDefault
         ensureSingleInstanceFolders()
         reloadAll()
+    }
+
+    public func switchRootFolder(to newRoot: URL) {
+        rootURL = newRoot
+        ensureSingleInstanceFolders()
+        syncNow()
+    }
+
+    public func resetToDefaultLocalFolder() {
+        rootURL = defaultRootURL
+        ensureSingleInstanceFolders()
+        syncNow()
+    }
+
+    public func syncNow() {
+        let t0 = DispatchTime.now().uptimeNanoseconds
+        reloadAll()
+        let elapsedNs = DispatchTime.now().uptimeNanoseconds &- t0
+        lastPollMicros = Int64(elapsedNs / 1_000)
+    }
+
+    public func startLiveSync(intervalSeconds: UInt64 = 3) {
+        liveSyncTask?.cancel()
+        liveSyncTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: intervalSeconds * 1_000_000_000)
+                guard !Task.isCancelled else { break }
+                self?.syncNow()
+            }
+        }
+    }
+
+    public func stopLiveSync() {
+        liveSyncTask?.cancel()
+        liveSyncTask = nil
     }
 
     public var calendarDir: URL { rootURL.appendingPathComponent(MarkdownItemCodec.folderCalendar, isDirectory: true) }

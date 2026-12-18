@@ -17,6 +17,7 @@
 		AA1000082D00000100000001 /* DiemleafShortcutsAndSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000082D00000100000001 /* DiemleafShortcutsAndSort.swift */; };
 		AA1000092D00000100000001 /* IcsCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000092D00000100000001 /* IcsCodec.swift */; };
 		AA10000A2D00000100000001 /* LocalNotificationScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB10000A2D00000100000001 /* LocalNotificationScheduler.swift */; };
+		AA10000C2D00000100000001 /* MacVaultBookmarkManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB10000F2D00000100000001 /* MacVaultBookmarkManager.swift */; };
 		AA10000B2D00000100000001 /* DiemleafMacTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB10000B2D00000100000001 /* DiemleafMacTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -43,6 +44,7 @@
 		BB10000A2D00000100000001 /* LocalNotificationScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalNotificationScheduler.swift; path = ../ios/Diemleaf/Core/LocalNotificationScheduler.swift; sourceTree = "<group>"; };
 		BB10000B2D00000100000001 /* DiemleafMacTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafMacTests.swift; sourceTree = "<group>"; };
 		BB10000C2D00000100000001 /* DiemleafMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DiemleafMac.entitlements; sourceTree = "<group>"; };
+		BB10000F2D00000100000001 /* MacVaultBookmarkManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVaultBookmarkManager.swift; sourceTree = "<group>"; };
 		BB10000D2D00000100000001 /* Diemleaf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Diemleaf.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB10000E2D00000100000001 /* DiemleafMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DiemleafMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -81,6 +83,7 @@
 				BB1000012D00000100000001 /* DiemleafMacApp.swift */,
 				BB1000042D00000100000001 /* Assets.xcassets */,
 				BB10000C2D00000100000001 /* DiemleafMac.entitlements */,
+				111000082D00000100000001 /* Core */,
 				111000032D00000100000001 /* DesignSystem */,
 				111000042D00000100000001 /* UI */,
 			);
@@ -101,6 +104,14 @@
 				BB1000032D00000100000001 /* MacContentView.swift */,
 			);
 			path = UI;
+			sourceTree = "<group>";
+		};
+		111000082D00000100000001 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				BB10000F2D00000100000001 /* MacVaultBookmarkManager.swift */,
+			);
+			path = Core;
 			sourceTree = "<group>";
 		};
 		111000052D00000100000001 /* SharedCore */ = {
@@ -233,6 +244,7 @@
 				AA1000082D00000100000001 /* DiemleafShortcutsAndSort.swift in Sources */,
 				AA1000092D00000100000001 /* IcsCodec.swift in Sources */,
 				AA10000A2D00000100000001 /* LocalNotificationScheduler.swift in Sources */,
+				AA10000C2D00000100000001 /* MacVaultBookmarkManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

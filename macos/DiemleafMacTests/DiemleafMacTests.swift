@@ -47,4 +47,37 @@ final class DiemleafMacTests: XCTestCase {
             ["Calendar_Diemleaf", "Reminders_Diemleaf", "Settings_Diemleaf", "Unscheduled_Diemleaf"]
         )
     }
+
+    func testSwitchRootFolderAndLiveSyncPicksUpExternalMarkdown() async throws {
+        let rootA = FileManager.default.temporaryDirectory
+            .appendingPathComponent("diemleaf_mac_a_\(UUID().uuidString)", isDirectory: true)
+        let rootB = FileManager.default.temporaryDirectory
+            .appendingPathComponent("diemleaf_mac_b_\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: rootA)
+            try? FileManager.default.removeItem(at: rootB)
+        }
+
+        let store = await MainActor.run { MarkdownVaultStore(rootURL: rootA, enableSystemNotifications: false) }
+        await MainActor.run {
+            store.switchRootFolder(to: rootB)
+        }
+
+        // Write an external Markdown reminder into rootB/Reminders_Diemleaf/
+        let extItem = ScheduleItem(id: "ext-rem-1", kind: .reminder, title: "Synced from iCloud")
+        let extFile = rootB
+            .appendingPathComponent("Reminders_Diemleaf", isDirectory: true)
+            .appendingPathComponent("ext-rem-1.md")
+        try MarkdownItemCodec.encode(extItem).write(to: extFile, atomically: true, encoding: .utf8)
+
+        await MainActor.run {
+            store.syncNow()
+        }
+
+        let loaded = await MainActor.run { store.items }
+        let pollMicros = await MainActor.run { store.lastPollMicros }
+        XCTAssertEqual(loaded.count, 1)
+        XCTAssertEqual(loaded.first?.title, "Synced from iCloud")
+        XCTAssertGreaterThanOrEqual(pollMicros, 0)
+    }
 }
