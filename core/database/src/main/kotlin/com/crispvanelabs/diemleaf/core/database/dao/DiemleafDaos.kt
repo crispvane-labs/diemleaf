@@ -272,6 +272,42 @@ interface ScheduleItemDao {
     @Query(
         """
         UPDATE schedule_items
+        SET updated_at_ms = :updatedAtMs
+        WHERE id = :id
+        """
+    )
+    suspend fun touchUpdatedAt(id: String, updatedAtMs: Long)
+
+    /**
+     * Completes a non-recurring item, or records a COMPLETED exception for one
+     * occurrence of a recurring series so later occurrences keep firing.
+     */
+    @Transaction
+    suspend fun completeItemOrOccurrence(
+        id: String,
+        completedAtMs: Long,
+        occurrenceEpochMs: Long? = null,
+    ) {
+        val details = getById(id) ?: return
+        val rrule = details.item.rrule
+        if (!rrule.isNullOrBlank() && occurrenceEpochMs != null) {
+            upsertException(
+                RecurrenceExceptionEntity(
+                    id = "$id-completed-$occurrenceEpochMs",
+                    itemId = id,
+                    originalOccurrenceEpochMs = occurrenceEpochMs,
+                    exceptionType = "COMPLETED",
+                ),
+            )
+            touchUpdatedAt(id, completedAtMs)
+        } else {
+            markCompleted(id, completedAtMs)
+        }
+    }
+
+    @Query(
+        """
+        UPDATE schedule_items
         SET is_flagged = :isPinned, updated_at_ms = :updatedAtMs
         WHERE id = :id
         """
@@ -315,6 +351,9 @@ interface AlarmTriggerDao {
 
     @Query("SELECT * FROM alarm_triggers WHERE item_id = :itemId AND state = 'SCHEDULED'")
     suspend fun getScheduledForItem(itemId: String): List<AlarmTriggerEntity>
+
+    @Query("SELECT * FROM alarm_triggers WHERE trigger_id = :triggerId LIMIT 1")
+    suspend fun getById(triggerId: Long): AlarmTriggerEntity?
 
     @Query("SELECT * FROM alarm_triggers WHERE state != 'SCHEDULED' AND fire_at_epoch_ms >= :sinceEpochMs")
     suspend fun getHandledSince(sinceEpochMs: Long): List<AlarmTriggerEntity>

@@ -13,6 +13,32 @@ data class VaultFileMeta(
     val sizeBytes: Long,
 )
 
+private val allowedVaultFolders = setOf(
+    MarkdownItemCodec.FOLDER_CALENDAR,
+    MarkdownItemCodec.FOLDER_REMINDERS,
+    MarkdownItemCodec.FOLDER_UNSCHEDULED,
+    MarkdownItemCodec.FOLDER_SETTINGS,
+    MarkdownItemCodec.LEGACY_FOLDER_CALENDAR,
+    MarkdownItemCodec.LEGACY_FOLDER_REMINDERS,
+    MarkdownItemCodec.LEGACY_FOLDER_SETTINGS,
+)
+
+private fun requireVaultFolderName(folderName: String) {
+    require(folderName in allowedVaultFolders) { "Unsupported vault folder" }
+}
+
+private fun requireVaultFileName(fileName: String) {
+    require(
+        fileName.isNotBlank() &&
+            fileName != "." &&
+            fileName != ".." &&
+            '/' !in fileName &&
+            '\\' !in fileName &&
+            '\u0000' !in fileName &&
+            fileName.length <= 255
+    ) { "Invalid vault file name" }
+}
+
 /**
  * Storage abstraction unifying local filesystem folders and Android SAF DocumentFile trees
  * (Google Drive, OneDrive, Dropbox, iCloud Drive sync providers, or user-chosen local folders).
@@ -90,6 +116,8 @@ class LocalFileVaultStorage(
     }
 
     private fun resolveOrCreateSubdir(canonicalName: String, legacyName: String? = null): File {
+        requireVaultFolderName(canonicalName)
+        if (legacyName != null) requireVaultFolderName(legacyName)
         synchronized(LOCK) {
             if (!localRootDir.exists()) {
                 localRootDir.mkdirs()
@@ -131,12 +159,14 @@ class LocalFileVaultStorage(
     }
 
     private fun findExistingSubdir(folderName: String): File? {
+        requireVaultFolderName(folderName)
         if (!localRootDir.exists() || !localRootDir.isDirectory) return null
         return localRootDir.listFiles()
             ?.firstOrNull { it.isDirectory && it.name.equals(folderName, ignoreCase = true) }
     }
 
     override fun listMarkdownFiles(folderName: String): List<VaultFileMeta> {
+        requireVaultFolderName(folderName)
         val dir = findExistingSubdir(folderName) ?: return emptyList()
         return dir.listFiles()
             ?.filter { it.isFile && it.name.endsWith(".md", ignoreCase = true) }
@@ -152,6 +182,8 @@ class LocalFileVaultStorage(
     }
 
     override fun readText(folderName: String, fileName: String): String? {
+        requireVaultFolderName(folderName)
+        requireVaultFileName(fileName)
         val dir = findExistingSubdir(folderName) ?: return null
         val file = dir.listFiles()?.firstOrNull {
             it.isFile && it.name.equals(fileName, ignoreCase = true)
@@ -160,6 +192,8 @@ class LocalFileVaultStorage(
     }
 
     override fun writeText(folderName: String, fileName: String, content: String) {
+        requireVaultFolderName(folderName)
+        requireVaultFileName(fileName)
         val dir = resolveOrCreateSubdir(folderName)
         val existingMatch = dir.listFiles()?.firstOrNull {
             it.isFile && it.name.equals(fileName, ignoreCase = true)
@@ -174,6 +208,8 @@ class LocalFileVaultStorage(
     }
 
     override fun deleteFile(folderName: String, fileName: String) {
+        requireVaultFolderName(folderName)
+        requireVaultFileName(fileName)
         val dir = findExistingSubdir(folderName) ?: return
         dir.listFiles()
             ?.filter { it.isFile && it.name.equals(fileName, ignoreCase = true) }
@@ -215,6 +251,8 @@ class SafTreeVaultStorage(
      * - Migrates legacy `Calendar` / `Reminders` / `Settings` folders into `*_Diemleaf` if found.
      */
     private fun getOrCreateSingleDir(folderName: String, legacyName: String? = null): DocumentFile? {
+        requireVaultFolderName(folderName)
+        if (legacyName != null) requireVaultFolderName(legacyName)
         synchronized(SAF_DIR_LOCK) {
             val root = rootDoc()?.takeIf { it.exists() && it.isDirectory } ?: return null
             val key = cacheKey(folderName)
@@ -292,6 +330,7 @@ class SafTreeVaultStorage(
     }
 
     private fun findExistingSingleDir(folderName: String): DocumentFile? {
+        requireVaultFolderName(folderName)
         synchronized(SAF_DIR_LOCK) {
             val root = rootDoc()?.takeIf { it.exists() && it.isDirectory } ?: return null
             val matches = runCatching { root.listFiles().toList() }
@@ -329,6 +368,7 @@ class SafTreeVaultStorage(
     }
 
     override fun listMarkdownFiles(folderName: String): List<VaultFileMeta> {
+        requireVaultFolderName(folderName)
         val dir = findExistingSingleDir(folderName) ?: return emptyList()
         return runCatching { dir.listFiles().toList() }
             .getOrDefault(emptyList())
@@ -345,6 +385,8 @@ class SafTreeVaultStorage(
     }
 
     override fun readText(folderName: String, fileName: String): String? {
+        requireVaultFolderName(folderName)
+        requireVaultFileName(fileName)
         val dir = findExistingSingleDir(folderName) ?: return null
         val file = dir.listFiles().firstOrNull {
             it.isFile && it.name.equals(fileName, ignoreCase = true)
@@ -357,6 +399,8 @@ class SafTreeVaultStorage(
     }
 
     override fun writeText(folderName: String, fileName: String, content: String) {
+        requireVaultFolderName(folderName)
+        requireVaultFileName(fileName)
         synchronized(SAF_DIR_LOCK) {
             val dir = getOrCreateSingleDir(folderName) ?: return
             val matchingFiles = dir.listFiles().filter {
@@ -375,6 +419,8 @@ class SafTreeVaultStorage(
     }
 
     override fun deleteFile(folderName: String, fileName: String) {
+        requireVaultFolderName(folderName)
+        requireVaultFileName(fileName)
         synchronized(SAF_DIR_LOCK) {
             val dir = findExistingSingleDir(folderName) ?: return
             dir.listFiles()

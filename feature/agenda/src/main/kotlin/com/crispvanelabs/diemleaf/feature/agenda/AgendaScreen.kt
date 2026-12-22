@@ -49,7 +49,7 @@ import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
-private val AGENDA_STAR_YELLOW = Color(0xFFFFC107)
+private val AGENDA_STAR_YELLOW = Color(0xFF8A6A00)
 
 @Composable
 fun AgendaScreen(
@@ -140,11 +140,11 @@ fun AgendaScreen(
             }
             items(
                 items = state.scheduledEntries,
-                key = { "sched-${it.itemId}-${it.timeLabel}" },
+                key = { "sched-${it.itemId}-${it.sortEpochMs}" },
             ) { entry ->
                 AgendaEntryCard(
                     entry = entry,
-                    onComplete = { viewModel.onMarkCompleted(entry.itemId) },
+                    onComplete = { viewModel.onMarkCompleted(entry.itemId, entry.sortEpochMs) },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                     onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
                     onOpenReminder = { onOpenReminder(entry.itemId) },
@@ -169,7 +169,7 @@ fun AgendaScreen(
             ) { entry ->
                 AgendaEntryCard(
                     entry = entry,
-                    onComplete = { viewModel.onMarkCompleted(entry.itemId) },
+                    onComplete = { viewModel.onMarkCompleted(entry.itemId, entry.sortEpochMs) },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                     onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
                     onOpenReminder = { onOpenReminder(entry.itemId) },

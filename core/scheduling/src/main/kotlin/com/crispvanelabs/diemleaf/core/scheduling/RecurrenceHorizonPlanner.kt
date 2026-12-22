@@ -44,7 +44,13 @@ object RecurrenceHorizonPlanner {
                 .ifEmpty { listOf(0) }
                 .distinct()
 
-            val expansionEnd = windowEnd.plus(Duration.ofDays(2))
+            // Expand far enough past the fire horizon to include occurrences whose
+            // pre-alerts (negative offsets, NLP allows hundreds of days) still fire
+            // inside the 14-day AlarmManager window.
+            val maxLeadMinutes = offsetsMinutes.minOrNull()?.coerceAtMost(0)?.let { -it } ?: 0
+            val expansionEnd = windowEnd
+                .plus(Duration.ofMinutes(maxLeadMinutes.toLong()))
+                .plus(Duration.ofDays(1))
             val occurrences = RecurrenceExpander.expand(
                 item = item,
                 windowStart = earliestAllowed,

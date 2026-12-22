@@ -49,23 +49,35 @@ enum class DiemleafSortOption(
         items: List<T>,
         titleSelector: (T) -> String,
         epochMillisSelector: (T) -> Long,
-    ): List<T> = when (this) {
-        DATE_TIME_ASCENDING, OLDEST_TO_NEWEST -> items.sortedWith(
-            compareBy<T> { epochMillisSelector(it) }
-                .thenBy { titleSelector(it).trim().lowercase(Locale.ROOT) },
-        )
-        DATE_TIME_DESCENDING, NEWEST_TO_OLDEST -> items.sortedWith(
-            compareByDescending<T> { epochMillisSelector(it) }
-                .thenBy { titleSelector(it).trim().lowercase(Locale.ROOT) },
-        )
-        A_TO_Z -> items.sortedWith(
-            compareBy<T> { titleSelector(it).trim().lowercase(Locale.ROOT) }
-                .thenBy { epochMillisSelector(it) },
-        )
-        Z_TO_A -> items.sortedWith(
-            compareByDescending<T> { titleSelector(it).trim().lowercase(Locale.ROOT) }
-                .thenByDescending { epochMillisSelector(it) },
-        )
+    ): List<T> {
+        val titleKey = { item: T -> titleSelector(item).trim().lowercase(Locale.ROOT) }
+        val epochKey = { item: T -> epochMillisSelector(item) }
+        val undatedLast = compareBy<T> { epochKey(it) >= UNDATED_SORT_EPOCH_MS }
+        return when (this) {
+            DATE_TIME_ASCENDING, OLDEST_TO_NEWEST -> items.sortedWith(
+                undatedLast
+                    .thenBy(epochKey)
+                    .thenBy(titleKey),
+            )
+            DATE_TIME_DESCENDING, NEWEST_TO_OLDEST -> items.sortedWith(
+                undatedLast
+                    .thenByDescending(epochKey)
+                    .thenBy(titleKey),
+            )
+            A_TO_Z -> items.sortedWith(
+                compareBy<T> { titleKey(it) }
+                    .thenBy(epochKey),
+            )
+            Z_TO_A -> items.sortedWith(
+                compareByDescending<T> { titleKey(it) }
+                    .thenByDescending(epochKey),
+            )
+        }
+    }
+
+    companion object {
+        /** Sentinel used by list ViewModels for items with no scheduled instant (year 2100+). */
+        const val UNDATED_SORT_EPOCH_MS: Long = 4_102_444_800_000L
     }
 }
 
@@ -1044,7 +1056,7 @@ object DiemleafSearchHelpCatalog {
             "Every Calendar, Reminders, and Integrated tab provides Filter, Search, Sort, and Settings buttons at the top:\n" +
             "- Filter: Access Today, Pinned, Tags (full-screen pane), and Unscheduled in one tap.\n" +
             "- Search: Run offline Tockslip and Sheafmark Boolean and Master Search commands in volatile memory with zero search-history logging.\n" +
-            "- Sort: Order items alphabetically (A to Z or Z to A) or by date/recency (Oldest to Newest or Newest to Oldest).\n" +
+            "- Sort: Order items by Date/Time Ascending or Date/Time Descending, alphabetically (A to Z or Z to A), or by date/recency (Oldest to Newest or Newest to Oldest). Undated items stay at the end of date/time sorts.\n" +
             "- Settings: Open app preferences, How To guides, and the Search Operator & Command Reference.",
         "Navigation & Dual Bottom Bar" to
             "Use the bottom row to switch between Calendar, Reminders, and Integrated list view. Tap the centered macOS-blue Quick Add button in the row directly above the bottom tabs to capture events, reminders, or unscheduled notes from anywhere. Selected buttons always display a plain-text tick symbol before the first character.",

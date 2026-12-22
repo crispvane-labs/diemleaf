@@ -47,7 +47,7 @@ import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchHelpCatalog
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
-private val FILTER_STAR_YELLOW = Color(0xFFFFC107)
+private val FILTER_STAR_YELLOW = Color(0xFF8A6A00)
 
 /**
  * Strictly exclusive toolbar selection state:

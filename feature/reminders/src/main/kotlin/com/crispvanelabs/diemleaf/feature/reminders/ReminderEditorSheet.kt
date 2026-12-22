@@ -108,7 +108,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
-private val REMINDER_STAR_YELLOW = Color(0xFFFFC107)
+private val REMINDER_STAR_YELLOW = Color(0xFF8A6A00)
 
 enum class ReminderAlertOption(val label: String, val deliveryMode: DeliveryMode) {
     NO_ALERT("No alert", DeliveryMode.NONE),
@@ -394,7 +394,7 @@ class ReminderEditorViewModel @Inject constructor(
 fun ReminderEditorSheet(
     reminderId: String,
     onDismiss: () -> Unit,
-    viewModel: ReminderEditorViewModel = hiltViewModel(),
+    viewModel: ReminderEditorViewModel = hiltViewModel(key = reminderId),
 ) {
     LaunchedEffect(reminderId) {
         viewModel.loadReminder(reminderId)

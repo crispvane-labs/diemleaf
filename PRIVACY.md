@@ -3,14 +3,15 @@
 **Effective Date:** 12 December 2026  
 **Application:** Diemleaf (`com.crispvanelabs.diemleaf`)
 
-## 1. Summary: Zero Data Collection
+## 1. Summary: Local-First, No Direct App Networking
 
-Diemleaf is built with a **strict zero-PII, local-first, offline-first architecture**:
+Diemleaf is built with a **local-first, offline-first architecture**:
 
-- **No Personal Data Collected:** Diemleaf does **not** collect, transmit, sell, rent, or share any personal information, calendar events, reminders, contacts, location data, advertising IDs, or usage analytics.
-- **No `INTERNET` Permission:** The v1.0 Android application omits `android.permission.INTERNET` entirely, providing OS-enforced assurance that your schedules remain exclusively on your device.
-- **No User Accounts or Cloud Servers:** All events, reminders, subtasks, and alarm schedules are stored locally in your device's private application sandbox.
-- **Cloud Backup Excluded:** Unencrypted Android cloud backup of the local schedule database is disabled (`android:allowBackup="false"`).
+- **No Diemleaf account or service:** Diemleaf has no account system, advertising, analytics, or Diemleaf-operated cloud server.
+- **No direct Android networking:** The Android app omits `android.permission.INTERNET`; it does not itself send schedule data to a Diemleaf server.
+- **Local by default:** Events, reminders, subtasks, settings, and alarm schedules are stored in the app's local database and private storage by default. Android cloud backup of app data is disabled (`android:allowBackup="false"`).
+- **Optional provider-backed files:** On Android, a user-selected Storage Access Framework folder can be backed by Google Drive, OneDrive, Dropbox, iCloud Drive, or another document provider. On Apple platforms, user-selected files/folders or the macOS vault folder may also be provider-backed. Diemleaf reads and writes files through the operating system's file APIs; the provider may sync or store them remotely under its own account, terms, and privacy policy. This is separate from Diemleaf's direct networking and means your data is not necessarily device-exclusive.
+- **No sale or advertising use:** Diemleaf does not sell schedule data or use it for advertising.
 
 ## 2. Permissions Used
 
@@ -27,10 +28,10 @@ Diemleaf requests only the minimum permissions required for core Calendar and Re
 
 ## 4. Data Portability & Deletion (GDPR / UK GDPR / CCPA / APPs)
 
-Because all data resides solely on your device, you retain complete control at all times:
+You can export schedules using **Settings → Export .ics**. Imported files are read through Android's Storage Access Framework. Your selected Markdown vault may be local or provider-backed:
 
-- **Export:** Export your schedules to standard RFC 5545 `.ics` files at any time via **Settings → Export .ics** using Android's Storage Access Framework.
-- **Delete:** Delete individual items inside the app, clear app storage in Android Settings, or uninstall Diemleaf to permanently remove all local data immediately.
+- **Delete:** Delete items in Diemleaf or remove the app's local data using Android Settings. Uninstalling or clearing local app storage does not necessarily delete files already written to a provider-backed vault; manage those files with the selected provider.
+- **Provider access:** You can switch back to the local vault in Settings. Provider account access, synchronization, retention, and deletion are governed by that provider.
 
 ## 5. Children's Privacy
 
@@ -38,7 +39,7 @@ Diemleaf collects zero personal data from users of any age and contains no accou
 
 ## 6. Changes to This Policy
 
-If future versions introduce optional features that alter data handling, this policy and the Google Play Data Safety section will be updated prior to release, and any such feature will remain strictly opt-in.
+Any change to data handling, including provider-backed storage, will be reflected in this policy and the applicable Google Play Data Safety disclosures before release.
 
 ## Official Website & Legal Documentation
 

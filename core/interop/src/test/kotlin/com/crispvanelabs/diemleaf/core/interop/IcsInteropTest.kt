@@ -9,6 +9,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
+import java.io.ByteArrayInputStream
 
 class IcsInteropTest {
 
@@ -71,6 +72,41 @@ class IcsInteropTest {
         assertFalse(result.items[0].title.contains("<script>"))
         assertEquals("alert(1)Team Sync", result.items[0].title)
         assertEquals("Agenda: review plan", result.items[0].notes)
+    }
+
+    @Test
+    fun importedUidCannotBecomeAPathAndTzidPreservesItsLocalTime() {
+        val result = IcsImporter.import(
+            """
+                BEGIN:VCALENDAR
+                BEGIN:VEVENT
+                UID:../../outside@evil
+                SUMMARY:Appointment
+                DTSTART;TZID=America/Los_Angeles:20261215T090000
+                END:VEVENT
+                END:VCALENDAR
+            """.trimIndent(),
+            zoneId = ZoneId.of("UTC"),
+        )
+
+        val item = result.items.single()
+        assertEquals(true, item.id.matches(Regex("""[0-9a-f-]{36}""")))
+        assertEquals(
+            Instant.parse("2026-12-15T17:00:00Z"),
+            item.startInstant,
+        )
+    }
+
+    @Test
+    fun boundedReaderAcceptsTheLimitAndRejectsOneExtraByte() {
+        assertEquals(
+            "1234",
+            IcsImporter.readBounded(ByteArrayInputStream("1234".toByteArray()), maxBytes = 4)
+                .toString(Charsets.UTF_8),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            IcsImporter.readBounded(ByteArrayInputStream("12345".toByteArray()), maxBytes = 4)
+        }
     }
 
     @Test

@@ -69,7 +69,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
-private val UNIFIED_STAR_YELLOW = Color(0xFFFFC107)
+private val UNIFIED_STAR_YELLOW = Color(0xFF8A6A00)
 
 data class UnifiedListRowUi(
     val id: String,
@@ -156,7 +156,7 @@ class IntegratedListViewModel @Inject constructor(
 
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
-            scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+            scheduleItemDao.completeItemOrOccurrence(itemId, Instant.now().toEpochMilli())
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
             immediateAlarmCoordinator.rescheduleAllNow()
         }

@@ -22,6 +22,7 @@
 		AA0000062D00000100000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000062D00000100000001 /* ContentView.swift */; };
 		AA0000092D00000100000001 /* ItemEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000B2D00000100000001 /* ItemEditorSheet.swift */; };
 		AA0000072D00000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000072D00000100000001 /* Assets.xcassets */; };
+		AA0000112D00000100000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BB0000142D00000100000001 /* PrivacyInfo.xcprivacy */; };
 		AA0000082D00000100000001 /* DiemleafCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000082D00000100000001 /* DiemleafCoreTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -73,6 +74,7 @@
 		BB0000122D00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB0000132D00000100000001 /* DiemleafWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DiemleafWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB0000072D00000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB0000142D00000100000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BB0000082D00000100000001 /* DiemleafCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafCoreTests.swift; sourceTree = "<group>"; };
 		BB0000092D00000100000001 /* Diemleaf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Diemleaf.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB00000A2D00000100000001 /* DiemleafTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DiemleafTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -118,6 +120,7 @@
 			children = (
 				BB0000012D00000100000001 /* DiemleafApp.swift */,
 				BB0000072D00000100000001 /* Assets.xcassets */,
+				BB0000142D00000100000001 /* PrivacyInfo.xcprivacy */,
 				110000032D00000100000001 /* Core */,
 				110000042D00000100000001 /* DesignSystem */,
 				110000052D00000100000001 /* UI */,
@@ -284,6 +287,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000072D00000100000001 /* Assets.xcassets in Resources */,
+				AA0000112D00000100000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -312,13 +312,13 @@ fun DiemleafSetTimeDialog(
                                 DiemleafTapFilterChip(
                                     selected = !isPm,
                                     onClick = { isPm = false },
-                                    modifier = Modifier.heightIn(min = 44.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     label = { isActive -> Text(if (isActive) "✓ AM" else "AM") },
                                 )
                                 DiemleafTapFilterChip(
                                     selected = isPm,
                                     onClick = { isPm = true },
-                                    modifier = Modifier.heightIn(min = 44.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     label = { isActive -> Text(if (isActive) "✓ PM" else "PM") },
                                 )
                             }

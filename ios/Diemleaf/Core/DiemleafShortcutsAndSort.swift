@@ -1,15 +1,19 @@
 import Foundation
 
 public enum DiemleafSortOption: String, CaseIterable, Identifiable, Sendable {
+    case dateTimeAscending = "DATE_TIME_ASCENDING"
+    case dateTimeDescending = "DATE_TIME_DESCENDING"
+    case oldestToNewest = "OLDEST_TO_NEWEST"
+    case newestToOldest = "NEWEST_TO_OLDEST"
     case aToZ = "A_TO_Z"
     case zToA = "Z_TO_A"
-    case newestToOldest = "NEWEST_TO_OLDEST"
-    case oldestToNewest = "OLDEST_TO_NEWEST"
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
+        case .dateTimeAscending: return "Date/Time Ascending"
+        case .dateTimeDescending: return "Date/Time Descending"
         case .aToZ: return "A to Z"
         case .zToA: return "Z to A"
         case .newestToOldest: return "Newest to Oldest"
@@ -23,10 +27,24 @@ public enum DiemleafSortOption: String, CaseIterable, Identifiable, Sendable {
             return items.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         case .zToA:
             return items.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
-        case .newestToOldest:
-            return items.sorted { ($0.startDate ?? $0.updatedAt) > ($1.startDate ?? $1.updatedAt) }
-        case .oldestToNewest:
-            return items.sorted { ($0.startDate ?? $0.updatedAt) < ($1.startDate ?? $1.updatedAt) }
+        case .dateTimeDescending, .newestToOldest:
+            return items.sorted { lhs, rhs in
+                switch (lhs.startDate, rhs.startDate) {
+                case let (l?, r?): return l > r
+                case (nil, _?): return false
+                case (_?, nil): return true
+                case (nil, nil): return lhs.updatedAt > rhs.updatedAt
+                }
+            }
+        case .dateTimeAscending, .oldestToNewest:
+            return items.sorted { lhs, rhs in
+                switch (lhs.startDate, rhs.startDate) {
+                case let (l?, r?): return l < r
+                case (nil, _?): return false
+                case (_?, nil): return true
+                case (nil, nil): return lhs.updatedAt < rhs.updatedAt
+                }
+            }
         }
     }
 }
@@ -102,7 +120,7 @@ public enum DiemleafShortcutAction: String, CaseIterable, Identifiable, Sendable
         case .openQuickAdd: return "Open the Quick Add pane to create a new Calendar event, Reminder, or Unscheduled note."
         case .openSearch: return "Toggle the Master Search bar on the active tab."
         case .openSettings: return "Open the Settings pane."
-        case .openSort: return "Open the Sort menu (A to Z, Z to A, Newest to Oldest, Oldest to Newest)."
+        case .openSort: return "Open the Sort menu (Date/Time Ascending, Date/Time Descending, A to Z, Z to A, Newest to Oldest, Oldest to Newest)."
         case .stopAlarm: return "Stop an active ringing alarm immediately."
         case .tabCalendar: return "Switch to the Calendar tab."
         case .tabIntegrated: return "Switch to the Integrated tab (scheduled Calendar events and Reminders)."

@@ -32,6 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -88,7 +93,7 @@ fun DiemleafDatePickerDialog(
             ) {
                 DiemleafTapIconButton(
                     onClick = { displayedMonth = displayedMonth.minusMonths(1) },
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
@@ -125,7 +130,7 @@ fun DiemleafDatePickerDialog(
 
                 DiemleafTapIconButton(
                     onClick = { displayedMonth = displayedMonth.plusMonths(1) },
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.KeyboardArrowRight,
@@ -142,7 +147,11 @@ fun DiemleafDatePickerDialog(
                             text = dow.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
                             style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics {
+                                    contentDescription = dow.getDisplayName(TextStyle.FULL, Locale.getDefault())
+                                },
                         )
                     }
                 }
@@ -167,7 +176,7 @@ fun DiemleafDatePickerDialog(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(40.dp)
+                                        .heightIn(min = 48.dp)
                                         .clip(shape)
                                         .background(
                                             if (isSelected) MaterialTheme.colorScheme.primaryContainer
@@ -180,7 +189,14 @@ fun DiemleafDatePickerDialog(
                                                 else -> Modifier
                                             }
                                         )
-                                        .clickable { onDateSelected(date) },
+                                        .semantics {
+                                            contentDescription = date.format(
+                                                DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+                                            )
+                                            role = Role.Button
+                                            selected = isSelected
+                                        }
+                                        .clickable(role = Role.Button) { onDateSelected(date) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -191,7 +207,7 @@ fun DiemleafDatePickerDialog(
                                     )
                                 }
                             } else {
-                                Spacer(modifier = Modifier.weight(1f).height(40.dp))
+                                Spacer(modifier = Modifier.weight(1f).height(48.dp))
                             }
                         }
                     }

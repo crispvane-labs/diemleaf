@@ -81,6 +81,23 @@ class MarkdownItemCodecTest {
     }
 
     @Test
+    fun filenamesRemainSingleSafePathComponentsForUntrustedIds() {
+        val item = ScheduleItem(
+            id = "../../outside",
+            collectionId = "personal",
+            kind = ItemKind.EVENT,
+            title = "Appointment",
+            zoneId = ZoneId.of("UTC"),
+        )
+
+        val fileName = MarkdownItemCodec.fileNameFor(item)
+
+        assertTrue('/' !in fileName)
+        assertTrue('\\' !in fileName)
+        assertTrue(fileName.endsWith(".md"))
+    }
+
+    @Test
     fun roundTripsSettingsAndDedicatedUnscheduledDiemleafNoteFile() {
         val ts = Instant.parse("2026-12-12T02:00:00Z").toEpochMilli()
         val md = MarkdownItemCodec.serializeSettings(ThemeMode.DARK, ts)

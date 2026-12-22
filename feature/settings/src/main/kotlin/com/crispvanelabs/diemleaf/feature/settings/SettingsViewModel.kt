@@ -227,10 +227,23 @@ class SettingsViewModel @Inject constructor(
                 )
                 val nowMs = Instant.now().toEpochMilli()
                 parsed.items.forEach { item ->
+                    val withAlerts = if (item.alerts.isEmpty()) {
+                        item.copy(
+                            alerts = listOf(
+                                com.crispvanelabs.diemleaf.core.model.AlertRule(
+                                    id = "${item.id}-alert-0",
+                                    offsetMinutes = 0,
+                                    deliveryMode = com.crispvanelabs.diemleaf.core.model.DeliveryMode.SILENT_POPUP,
+                                ),
+                            ),
+                        )
+                    } else {
+                        item
+                    }
                     scheduleItemDao.upsertItemWithDetails(
-                        item = item.toEntity(createdAtMs = nowMs, updatedAtMs = nowMs),
-                        subtasks = item.toSubtaskEntities(),
-                        alerts = item.toAlertEntities(),
+                        item = withAlerts.toEntity(createdAtMs = nowMs, updatedAtMs = nowMs),
+                        subtasks = withAlerts.toSubtaskEntities(),
+                        alerts = withAlerts.toAlertEntities(),
                     )
                 }
                 vaultSyncEngine.triggerImmediateSync()

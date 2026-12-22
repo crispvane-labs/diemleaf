@@ -5,11 +5,13 @@ import UniformTypeIdentifiers
 public enum IcsImportError: Error, LocalizedError, Equatable {
     case exceedsSizeLimit
     case emptyContent
+    case invalidEncoding
 
     public var errorDescription: String? {
         switch self {
         case .exceedsSizeLimit: return "File exceeds 10 MB safety limit."
         case .emptyContent: return "Selected .ics file is empty."
+        case .invalidEncoding: return "Selected .ics file is not valid UTF-8."
         }
     }
 }
@@ -30,13 +32,25 @@ public enum IcsCodec {
         return f.string(from: date)
     }
 
-    private static func parseIcsDate(_ raw: String) -> Date? {
+    private static func parseIcsDate(_ raw: String, parameters: String = "") -> Date? {
         let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tzid = parameters.split(separator: ";").compactMap { parameter -> String? in
+            let parts = parameter.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2,
+                  parts[0].trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("TZID") == .orderedSame
+            else {
+                return nil
+            }
+            return String(parts[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+        }.first
+        let parameterTimeZone = tzid.flatMap(TimeZone.init(identifier:))
         let formats = ["yyyyMMdd'T'HHmmss'Z'", "yyyyMMdd'T'HHmmss", "yyyyMMdd"]
         for fmt in formats {
             let f = DateFormatter()
             f.locale = Locale(identifier: "en_US_POSIX")
-            f.timeZone = cleaned.hasSuffix("Z") ? TimeZone(secondsFromGMT: 0) : TimeZone.current
+            f.timeZone = cleaned.hasSuffix("Z")
+                ? TimeZone(secondsFromGMT: 0)
+                : (parameterTimeZone ?? TimeZone.current)
             f.dateFormat = fmt
             if let d = f.date(from: cleaned) { return d }
         }
@@ -108,7 +122,6 @@ public enum IcsCodec {
         var results: [ScheduleItem] = []
 
         var currentKind: ItemKind? = nil
-        var uid: String? = nil
         var summary: String? = nil
         var startDate: Date? = nil
         var endDate: Date? = nil
@@ -118,14 +131,13 @@ public enum IcsCodec {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             if line == "BEGIN:VEVENT" {
                 currentKind = .event
-                uid = nil; summary = nil; startDate = nil; endDate = nil; tags = []
+                summary = nil; startDate = nil; endDate = nil; tags = []
             } else if line == "BEGIN:VTODO" {
                 currentKind = .reminder
-                uid = nil; summary = nil; startDate = nil; endDate = nil; tags = []
+                summary = nil; startDate = nil; endDate = nil; tags = []
             } else if (line == "END:VEVENT" || line == "END:VTODO"), let kind = currentKind {
                 if results.count < maxItems, let title = summary, !title.isEmpty {
-                    let cleanId = (uid?.components(separatedBy: "@").first?.trimmingCharacters(in: .whitespacesAndNewlines))
-                        .flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString.lowercased()
+                    let cleanId = UUID().uuidString.lowercased()
                     results.append(
                         ScheduleItem(
                             id: cleanId,
@@ -141,12 +153,15 @@ public enum IcsCodec {
             } else if currentKind != nil, let colon = line.firstIndex(of: ":") {
                 let rawKey = String(line[..<colon]).uppercased()
                 let key = rawKey.split(separator: ";").first.map(String.init) ?? rawKey
+                let parameters = String(line[..<colon]).split(separator: ";", maxSplits: 1)
+                    .dropFirst()
+                    .first
+                    .map(String.init) ?? ""
                 let value = String(line[line.index(after: colon)...])
                 switch key {
-                case "UID": uid = value
                 case "SUMMARY": summary = unescapeText(value)
-                case "DTSTART": startDate = parseIcsDate(value)
-                case "DTEND", "DUE": endDate = parseIcsDate(value)
+                case "DTSTART": startDate = parseIcsDate(value, parameters: parameters)
+                case "DTEND", "DUE": endDate = parseIcsDate(value, parameters: parameters)
                 case "CATEGORIES":
                     tags = value.split(separator: ",")
                         .map { unescapeText(String($0)).lowercased() }
@@ -156,6 +171,17 @@ public enum IcsCodec {
             }
         }
         return results
+    }
+
+    public static func importIcs(from url: URL) throws -> [ScheduleItem] {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
+        guard data.count <= maxBytes else { throw IcsImportError.exceedsSizeLimit }
+        guard let raw = String(data: data, encoding: .utf8) else {
+            throw IcsImportError.invalidEncoding
+        }
+        return try importIcs(raw)
     }
 }
 

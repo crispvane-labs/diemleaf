@@ -169,7 +169,7 @@ public struct RepeatRule: Equatable, Sendable {
         case .daily:
             stepUnit = .day; stepValue = 1
         case .weekly:
-            stepUnit = .weekOfYear; stepValue = 1
+            stepUnit = .day; stepValue = 1
         case .monthly:
             stepUnit = .month; stepValue = 1
         case .yearly:
@@ -186,14 +186,38 @@ public struct RepeatRule: Equatable, Sendable {
 
         var results: [Date] = []
         var cursor = start
-        while results.count < hardMax {
+        let weeklyDays: Set<Int> = {
+            if frequency == .weekly || (frequency == .custom && customUnit == .week) {
+                return weekdays.isEmpty ? [calendar.component(.weekday, from: start)] : weekdays
+            }
+            return []
+        }()
+        var safety = 0
+        while results.count < hardMax && safety < RepeatRule.maxOccurrences * 8 {
+            safety += 1
             if endMode == .onDate, let until = endUntilDate {
                 if calendar.startOfDay(for: cursor) > calendar.startOfDay(for: until) {
                     break
                 }
             }
-            results.append(cursor)
-            guard let next = calendar.date(byAdding: stepUnit, value: stepValue, to: cursor) else { break }
+            let include: Bool
+            if !weeklyDays.isEmpty {
+                let startWeek = calendar.dateInterval(of: .weekOfYear, for: start)?.start ?? start
+                let cursorWeek = calendar.dateInterval(of: .weekOfYear, for: cursor)?.start ?? cursor
+                let weekDelta = calendar.dateComponents([.weekOfYear], from: startWeek, to: cursorWeek).weekOfYear ?? 0
+                let weekInterval = (frequency == .custom && customUnit == .week) ? max(1, interval) : 1
+                include = weeklyDays.contains(calendar.component(.weekday, from: cursor))
+                    && weekDelta >= 0
+                    && weekDelta % weekInterval == 0
+            } else {
+                include = true
+            }
+            if include {
+                results.append(cursor)
+            }
+            let advanceBy = weeklyDays.isEmpty ? stepValue : 1
+            let advanceUnit: Calendar.Component = weeklyDays.isEmpty ? stepUnit : .day
+            guard let next = calendar.date(byAdding: advanceUnit, value: advanceBy, to: cursor) else { break }
             cursor = next
         }
         return results
@@ -256,15 +280,41 @@ public struct UnscheduledNote: Identifiable, Equatable, Sendable {
 }
 
 /// Cross-platform Markdown codec matching Android Diemleaf single-instance folder schema:
-/// - Calendar_Diemleaf/<id>.md
-/// - Reminders_Diemleaf/<id>.md
-/// - Unscheduled_Diemleaf/<id>.md
+/// - Calendar_Diemleaf/<slug>-<shortId>.md
+/// - Reminders_Diemleaf/<slug>-<shortId>.md
+/// - Unscheduled_Diemleaf/<slug>-<id>.md
 /// - Settings_Diemleaf/settings.md
 public enum MarkdownItemCodec {
     public static let folderCalendar = "Calendar_Diemleaf"
     public static let folderReminders = "Reminders_Diemleaf"
     public static let folderUnscheduled = "Unscheduled_Diemleaf"
     public static let folderSettings = "Settings_Diemleaf"
+
+    public static func fileName(for item: ScheduleItem) -> String {
+        let slug = slugify(item.title, fallback: "item")
+        let shortId = String(item.id.replacingOccurrences(of: "-", with: "").prefix(8))
+        let safeShort = shortId.isEmpty ? "00000000" : shortId
+        return "\(slug)-\(safeShort).md"
+    }
+
+    public static func fileName(for note: UnscheduledNote) -> String {
+        let slug = slugify(note.text, fallback: "unscheduled")
+        let cleanId = String(note.id.replacingOccurrences(of: "-", with: "").prefix(10))
+        let safeId = cleanId.isEmpty ? "0000000000" : cleanId
+        return "\(slug)-\(safeId).md"
+    }
+
+    private static func slugify(_ raw: String, fallback: String) -> String {
+        let lowered = raw.lowercased()
+        let mapped = lowered.map { ch -> Character in
+            ch.isLetter || ch.isNumber ? ch : "-"
+        }
+        let collapsed = String(mapped)
+            .split(separator: "-", omittingEmptySubsequences: true)
+            .joined(separator: "-")
+        let trimmed = String(collapsed.prefix(36))
+        return trimmed.isEmpty ? fallback : trimmed
+    }
 
     private static func formatISO(_ date: Date) -> String {
         let f = ISO8601DateFormatter()

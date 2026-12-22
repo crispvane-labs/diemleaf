@@ -6,7 +6,7 @@
 > **Neutral Git Identity:** `Diemleaf Contributors <contributors@users.noreply.github.com>`  
 > **Baseline Verification Date:** 12 December 2026  
 > **Target Platform:** Android (Phones, Foldables, Tablets) — Google Play Store  
-> **Architecture Style:** Zero-PII, Local-First, Offline-First Clean Architecture (Kotlin + Jetpack Compose + Room + On-Device AI)
+> **Architecture Style:** Local-First, Offline-First Clean Architecture (Kotlin + Jetpack Compose + Room + On-Device AI)
 
 ---
 
@@ -14,11 +14,11 @@
 
 Most mobile productivity workflows force users to split their time across two disconnected apps: a **Calendar** for fixed appointments and a **Reminders / To-Do** app for tasks. That split breaks daily planning, hides task overload from time blocks, and creates duplicate notifications.
 
-This blueprint defines a **single, integrated Android Reminders & Calendar application** built on a **unified temporal data model**, **zero-PII local-first storage**, **reliable exact/inexact alarm scheduling**, and **100% on-device natural-language capture**.
+This blueprint defines a **single, integrated Android Reminders & Calendar application** built on a **unified temporal data model**, **local-first storage**, **reliable exact/inexact alarm scheduling**, and **on-device natural-language capture**.
 
 ### Core Architectural Pillars
 1. **Single Unified Engine (Not Two Bolted-Together Apps):** Events, floating reminders, time-pinned reminders, and time-blocked tasks share one normalized local database and one unified timeline UI—allowing any reminder to be dragged onto the calendar without duplicating data.
-2. **Zero-PII Local-First by Design:** No user accounts, no cloud servers, no telemetry SDKs, no ad trackers, and no cloud LLM transmission of personal schedules. All user data remains strictly on-device, with standard RFC 5545 (`.ics`) import/export for user-controlled portability.
+2. **Local-First by Design:** No user accounts, Diemleaf-operated cloud servers, telemetry SDKs, ad trackers, or cloud LLM transmission of personal schedules. Data is stored on-device by default. Users may choose a folder supplied by Android's Storage Access Framework for the Markdown vault or ICS files; a cloud-backed document provider may synchronize those files remotely under its own terms and privacy policy.
 3. **Android 16 (API 36) Native Excellence:** Built with 100% Kotlin, Jetpack Compose (Material 3 Adaptive), Edge-to-Edge, Predictive Back, Jetpack Glance widgets, and strict compliance with Google Play's **1 February 2027** 16 KB page-size mandate and **15 February 2027** Memory P90 and DEX optimization mandates.
 4. **Offline-First Two-Tier Local AI:** Instant deterministic Kotlin NLP parsing on 100% of Android devices, seamlessly enhanced by **ML Kit GenAI / Gemini Nano via AICore** on supported hardware—adding **0 MB** to the `.aab` bundle and incurring **\$0** cloud cost.
 5. **Global Legal, Store & Security Compliance by Design:** Engineered from day one for OWASP MASVS v2.1, WCAG 2.2 AA accessibility, Australian Privacy Act 1988 (including 10 Dec 2026 APP 1.7–1.9 ADM transparency), GDPR, EU AI Act Art. 50, EU CRA Art. 14, and Google Play Developer Program Policies.
@@ -37,23 +37,23 @@ This blueprint defines a **single, integrated Android Reminders & Calendar appli
 | **DEX Code Optimization (`>= 25%`)** | **15 February 2027** | Enable R8 full mode (`isMinifyEnabled = true`, `isShrinkResources = true`) across all release builds; verify `>= 25%` optimization/shrinking/obfuscation in Play Console App Bundle Explorer. |
 | **AAB Download Size Budget** | Active | Target compressed `.aab` base download **< 15 MB** (well under Google Play's 200 MB base cap); measure every RC with `bundletool get-size total`. |
 | **Exact Alarm Policy (`USE_EXACT_ALARM` vs. `SCHEDULE_EXACT_ALARM`)** | Active (Strict Enforcement) | Google Play restricts `USE_EXACT_ALARM` strictly to **Alarm Clock** and **Calendar** apps, requiring a Play Console **Permissions Declaration**. Because core Calendar event alerts are a primary function, the app qualifies for `USE_EXACT_ALARM`—**and** the `AlarmScheduler` abstraction includes a clean fallback path to `SCHEDULE_EXACT_ALARM` + `canScheduleExactAlarms()` / inexact `WorkManager` alerts if permissions are restricted or policy shifts. Block accidental third-party manifest injection via `tools:node="remove"` checks. |
-| **Play Age Signals API** | **1 Jan 2027** (CA AB 1043 / TX SB 2420) | Zero-PII local utility with no accounts, UGC, ads, or social features avoids collecting DOB/ID PII; maintain an isolated `AgeComplianceGate` seam if age-gated features are ever introduced. |
+| **Play Age Signals API** | **1 Jan 2027** (CA AB 1043 / TX SB 2420) | Local-first utility with no accounts, UGC, ads, or social features; maintain an isolated `AgeComplianceGate` seam if age-gated features are ever introduced. |
 | **Personal Account Closed Testing** | Active | Plan **16–20 opted-in active testers** (buffer above mandatory 12) for **14 continuous days** in Google Play Closed Testing prior to Production Access application. |
 
 ### 2.2 Global Legal & Alphabet Ecosystem Compliance Matrix
 
 - **Australian Law:**
-  - *Privacy Act 1988 & APPs (including 10 Dec 2026 APP 1.7–1.9 Automated Decision-Making disclosures):* Zero personal data collected or transmitted to external servers. Explicitly state in `PRIVACY.md` and the live Privacy Policy that on-device NLP parsing is user-confirmed assistive parsing, not automated decision-making with legal or similarly significant effects.
+  - *Privacy Act 1988 & APPs (including 10 Dec 2026 APP 1.7–1.9 Automated Decision-Making disclosures):* Disclose the local-first default and optional provider-backed folder storage accurately. State in `PRIVACY.md` and the live Privacy Policy that on-device NLP parsing is user-confirmed assistive parsing, not automated decision-making with legal or similarly significant effects.
   - *Australian Consumer Law (ACL):* Non-excludable consumer guarantees respected; truthful store descriptions and screenshots.
   - *Copyright & Trade Marks:* Original code, icons, and assets; mandatory pre-code IP Australia TM Checker + ATMS Nice Class 9 & 42 clearance before finalizing brand name.
 - **International Law:**
-  - *GDPR / UK GDPR & CCPA/CPRA:* Data minimization achieved maximally via zero-PII local-first design; user can export (`.ics`/JSON) or wipe all local data in one tap.
+  - *GDPR / UK GDPR & CCPA/CPRA:* Minimize data by default; explain that clearing local app data or uninstalling does not necessarily remove files already written to a provider-backed folder.
   - *EU AI Act Art. 50:* Visible in-UI indicator (`"Parsed on-device"`) whenever Gemini Nano / local AI assists with natural-language parsing or agenda summaries.
   - *EU Cyber Resilience Act (CRA) Art. 14 (active 11 Sept 2026; full compliance 11 Dec 2027):* Generate CycloneDX/SPDX SBOM per release, publish `SECURITY.md` with vulnerability intake process, and maintain 24h/72h ENISA patch readiness.
   - *European Accessibility Act (EAA) / WCAG 2.2 AA:* Full TalkBack support, `>= 48x48 dp` touch targets, `>= 4.5:1` text contrast, and 200% font-scaling resilience.
   - *EU DSA:* Verify Trader/Non-Trader status in Google Play Console.
 - **Alphabet & Google Play Policies:**
-  - Data Safety form accurately declares **"No data collected"** and **"No data shared with third parties"** (zero analytics/crash SDKs that harvest device IDs).
+  - Reassess Google Play Data Safety answers for optional user-selected provider-backed files; do not make a blanket “No data collected/shared” claim solely because the app omits `INTERNET` or analytics SDKs.
   - Zero government seals or deceptive UI elements (10 Dec 2026 Deceptive Behavior update).
   - Zero personal developer PII, local filesystem paths, or signing secrets in Git/GitHub repositories.
 
@@ -119,7 +119,7 @@ flowchart TD
 | `:feature:reminders` | Smart lists (Inbox, Today, Scheduled, Flagged, Completed), custom lists, priority badges, nested subtasks. | `:core:model`, `:core:designsystem` |
 | `:feature:quickadd` | Natural-language omnibox bottom sheet with live editable chips and on-device AI provenance badge. | `:core:model`, `:core:nlp`, `:core:designsystem` |
 | `:feature:widgets` | Jetpack Glance home-screen widgets (Unified Today Agenda + Quick-Add shortcut). | `:core:model`, `:core:database`, Glance |
-| `:feature:settings` | Zero-PII Privacy Dashboard, `.ics` Import/Export, Alarm & Notification Health diagnostic panel, Accessibility & Theme controls. | `:core:datastore`, `:core:interop`, `:core:scheduling` |
+| `:feature:settings` | Local-first privacy information, `.ics` Import/Export, Alarm & Notification Health diagnostic panel, Accessibility & Theme controls. | `:core:datastore`, `:core:interop`, `:core:scheduling` |
 
 ---
 
@@ -211,7 +211,7 @@ erDiagram
 - **Seamless Reminder-to-Calendar Time-Blocking:** Dragging a `REMINDER` onto a 2:00–3:00 PM calendar slot simply populates `start_epoch_ms`, `end_epoch_ms`, and updates `kind = TIME_BLOCK`. Completing it marks it done in both the Calendar and Reminders views simultaneously.
 - **DST-Safe Recurrence Handling:** Every scheduled item stores both UTC epoch milliseconds (for fast SQL range indexing and `AlarmManager` triggers) and its original IANA `zone_id` (e.g., `Australia/Sydney`). When expanding an `RRULE`, `ZonedDateTime.ofInstant(..., ZoneId.of(zoneId))` computes wall-clock occurrences so a daily 9:00 AM reminder stays at 9:00 AM across Daylight Saving Time transitions.
 - **FTS5 Instant Search:** A Room `@Fts4` / `@Fts5` shadow table indexes `title`, `notes`, and `location_text` for sub-10ms offline search without loading full tables into RAM.
-- **Zero-PII Location Field:** `location_text` is a plain user-typed string. The app requests **zero** location permissions (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` are omitted completely).
+- **User-Provided Location Field:** `location_text` is a plain user-typed string. The app requests **zero** location permissions (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` are omitted completely).
 
 ---
 
@@ -235,7 +235,7 @@ Android's Doze mode, App Standby Buckets, reboots, and OEM battery managers freq
 
 ---
 
-## 6. Two-Tier On-Device AI & Natural Language Pipeline (Zero-PII)
+## 6. Two-Tier On-Device AI & Natural Language Pipeline
 
 Users should be able to type or dictate *"Dentist next Thu 2:30pm for 45m, remind me 2h before"* and get a structured Calendar Event + Reminder in one tap—without ever sending their private life to a cloud server.
 
@@ -284,9 +284,9 @@ Users should be able to type or dictate *"Dentist next Thu 2:30pm for 45m, remin
 - `POST_NOTIFICATIONS` (runtime, requested contextually when user creates their first timed reminder/event)
 - `USE_EXACT_ALARM` (declared in Play Console for core Calendar alerts; with `SCHEDULE_EXACT_ALARM` fallback architecture)
 - `RECEIVE_BOOT_COMPLETED` (reschedule local alarms after device reboot)
-- **Explicitly Omitted (Zero-PII Least Privilege):** `INTERNET` (MVP requires **zero** internet permission—ultimate verifiable proof of zero cloud PII exfiltration!), `ACCESS_FINE_LOCATION`, `READ_CONTACTS`, `READ_EXTERNAL_STORAGE`, `AD_ID`.
+- **Explicitly Omitted:** `INTERNET` (the Android app does not directly make network requests), `ACCESS_FINE_LOCATION`, `READ_CONTACTS`, `READ_EXTERNAL_STORAGE`, `AD_ID`.
 
-> **Architectural Highlight — Zero `INTERNET` Permission in MVP:** By omitting `android.permission.INTERNET` entirely in MVP (since Room, Tier 1 NLP, Tier 2 AICore, and SAF `.ics` export all operate 100% offline), the app provides cryptographic-grade, OS-enforced proof to users and Play reviewers that personal schedules can never leave the device.
+> **Architectural Highlight — No Direct `INTERNET` Permission:** Omitting `android.permission.INTERNET` prevents the Android app from making ordinary network requests, but is not proof that data stays exclusively on-device: a user-selected document provider can sync files written through the Storage Access Framework. Disclose that distinction to users and in store materials.
 
 ---
 
@@ -325,4 +325,4 @@ Users should be able to type or dictate *"Dentist next Thu 2:30pm for 45m, remin
 - **v1.1+ Post-MVP (Strictly Opt-In Enhancements):**
   - Optional Android `CalendarContract` read/write bridge (opt-in runtime permissions).
   - Optional Wear OS companion tile/app.
-  - Optional end-to-end encrypted CalDAV / self-hosted sync (only if user explicitly opts in, preserving zero-PII default).
+  - Optional end-to-end encrypted CalDAV / self-hosted sync (only if user explicitly opts in, preserving the local-first default).

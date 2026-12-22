@@ -1,11 +1,11 @@
 # Diemleaf
 
-**Diemleaf** is a zero-PII, local-first, offline-first Android application that unifies **Calendar Events** and **Reminders** into a single cohesive timeline.
+**Diemleaf** is a local-first, offline-first Android application that unifies **Calendar Events** and **Reminders** into a single cohesive timeline.
 
 ## Key Capabilities
 
 - **Single Unified Temporal Engine:** Calendar events, floating reminders, time-pinned reminders, and time-blocked tasks live in one local Room + FTS4 database—converting a reminder into a calendar time-block never duplicates records.
-- **Zero-`INTERNET` Privacy by Design:** Version 1.0 omits `android.permission.INTERNET` entirely. No accounts, no cloud servers, no analytics SDKs, and no ad trackers.
+- **No Direct App Networking:** Version 1.0 omits `android.permission.INTERNET`; there are no Diemleaf accounts, cloud servers, analytics SDKs, or ad trackers. An optional Markdown vault can use a folder supplied by Android's Storage Access Framework; if that folder is backed by a cloud document provider, that provider may sync the files remotely under its own terms.
 - **Offline Natural-Language Quick-Add:** Instant pure-Kotlin deterministic parsing (`"Dentist next Thu 2:30pm for 45m, remind me 2h before"`) with human-in-the-loop editable chips before saving.
 - **DST-Safe RFC 5545 Recurrence & Reliable Alarms:** Preserves local wall-clock time across Daylight Saving Time transitions, with dual-mode `USE_EXACT_ALARM` / inexact fallback scheduling, reboot/timezone recovery, and lockscreen-private notifications (`Complete`, `Snooze 15m`, `Snooze 1h`).
 - **Offline Data Portability (`.ics`):** Security-hardened RFC 5545 `VEVENT` + `VTODO` import and export via Android Storage Access Framework (`<= 10 MB` cap, HTML/script stripping).
@@ -19,7 +19,7 @@
 - `:core:datastore` — Local Preferences DataStore
 - `:core:scheduling` — Dual-mode `AlarmScheduler`, 14-day `RecurrenceHorizonWorker`, recovery receivers
 - `:core:nlp` — Tier 1 deterministic offline NLP parser
-- `:core:interop` — Security-hardened RFC 5545 `.ics` importer/exporter
+- `:core:interop` — Security-hardened RFC 5545 `.ics` importer/exporter and optional local/provider-backed Markdown vault
 - `:core:designsystem` — Material 3 theme & WCAG 2.2 AA tokens
 - `:feature:agenda`, `:feature:calendar`, `:feature:reminders`, `:feature:quickadd`, `:feature:widgets`, `:feature:settings`
 

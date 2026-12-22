@@ -152,6 +152,34 @@ final class DiemleafCoreTests: XCTestCase {
         XCTAssertEqual(DiemleafSortOption.zToA.sortItems([a, z]).map(\.title), ["Zeta", "Alpha"])
         XCTAssertEqual(DiemleafSortOption.newestToOldest.sortItems([a, z]).map(\.title), ["Zeta", "Alpha"])
         XCTAssertEqual(DiemleafSortOption.oldestToNewest.sortItems([z, a]).map(\.title), ["Alpha", "Zeta"])
+        XCTAssertEqual(DiemleafSortOption.dateTimeAscending.sortItems([z, a]).map(\.title), ["Alpha", "Zeta"])
+        XCTAssertEqual(DiemleafSortOption.dateTimeDescending.sortItems([a, z]).map(\.title), ["Zeta", "Alpha"])
+        let undated = ScheduleItem(kind: .reminder, title: "Floating")
+        XCTAssertEqual(
+            DiemleafSortOption.dateTimeDescending.sortItems([undated, a, z]).map(\.title),
+            ["Zeta", "Alpha", "Floating"]
+        )
+    }
+
+    func testWeeklyRepeatHonorsSelectedWeekdays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        // 2026-12-14 is a Monday (weekday 2 in Gregorian).
+        let start = Date(timeIntervalSince1970: 1_797_206_400)
+        let rule = RepeatRule(
+            frequency: .weekly,
+            weekdays: [2, 4],
+            endMode: .afterOccurrences,
+            endOccurrences: 4
+        )
+        let dates = rule.occurrences(startingAt: start, calendar: calendar)
+        XCTAssertEqual(dates.count, 4)
+        XCTAssertEqual(dates.map { calendar.component(.weekday, from: $0) }, [2, 4, 2, 4])
+    }
+
+    func testMarkdownFileNamesMatchAndroidSlugShortIdSchema() {
+        let item = ScheduleItem(id: "evt-1abc-def0", kind: .event, title: "Physics Seminar")
+        XCTAssertEqual(MarkdownItemCodec.fileName(for: item), "physics-seminar-evt1abcd.md")
     }
 
     func testIcsExportAndImportRoundTripWithSanitization() throws {

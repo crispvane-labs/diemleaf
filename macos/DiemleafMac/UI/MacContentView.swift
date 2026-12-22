@@ -51,6 +51,7 @@ struct MacContentView: View {
 
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: Date())
     @State private var displayedMonth: Date = Calendar.current.startOfDay(for: Date())
+    @State private var isCalendarListView: Bool = false
     @State private var searchQuery: String = ""
 
     @State private var showQuickAdd: Bool = false
@@ -295,7 +296,7 @@ struct MacContentView: View {
         let monthTitle = displayedMonth.formatted(.dateTime.month(.wide))
         let yearTitle = displayedMonth.formatted(.dateTime.year())
         let events = scopedItemsForActiveTab()
-        let visibleEvents: [ScheduleItem] = activeToolbar == .search
+        let visibleEvents: [ScheduleItem] = activeToolbar == .search || isCalendarListView
             ? events
             : events.filter { item in
                 guard let start = item.startDate else { return false }
@@ -306,6 +307,19 @@ struct MacContentView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if activeToolbar != .search {
+                    Button {
+                        isCalendarListView.toggle()
+                    } label: {
+                        Text(isCalendarListView ? "✓ Calendar List" : "Calendar List")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle(isSelected: isCalendarListView))
+                    .accessibilityLabel("Calendar List")
+
+                    if isCalendarListView {
+                        Text("All Calendar Events (\(visibleEvents.count)) • \(sortOption.label)")
+                            .font(.headline)
+                    } else {
                     HStack(spacing: 10) {
                         Button {
                             if let prev = cal.date(byAdding: .month, value: -1, to: displayedMonth) {
@@ -348,10 +362,11 @@ struct MacContentView: View {
 
                     Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                         .font(.headline)
+                    }
                 }
 
                 if visibleEvents.isEmpty {
-                    Text(activeToolbar == .search ? "No matching calendar events." : "No events scheduled for this day.")
+                    Text(activeToolbar == .search || isCalendarListView ? "No matching calendar events." : "No events scheduled for this day.")
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
                 } else {
@@ -392,9 +407,11 @@ struct MacContentView: View {
                             selectedDate = cellDate
                         } label: {
                             Text("\(day)")
-                                .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(DiemleafTapButtonStyle(isSelected: isSelected, cornerRadius: 8))
+                        .accessibilityLabel(cellDate.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 }
             }
@@ -481,8 +498,8 @@ struct MacContentView: View {
             switch tagsSortOption {
             case .aToZ: return filtered.sorted { $0.name < $1.name }
             case .zToA: return filtered.sorted { $0.name > $1.name }
-            case .newestToOldest: return filtered.sorted { $0.latestUpdatedAt > $1.latestUpdatedAt }
-            case .oldestToNewest: return filtered.sorted { $0.latestUpdatedAt < $1.latestUpdatedAt }
+            case .newestToOldest, .dateTimeDescending: return filtered.sorted { $0.latestUpdatedAt > $1.latestUpdatedAt }
+            case .oldestToNewest, .dateTimeAscending: return filtered.sorted { $0.latestUpdatedAt < $1.latestUpdatedAt }
             }
         }()
 
@@ -976,8 +993,10 @@ struct MacContentView: View {
             base.filter { $0.tags.contains(tag) }
         } ?? base
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let searched = q.isEmpty ? tagFiltered : tagFiltered.filter {
-            $0.title.lowercased().contains(q) || $0.tags.contains(where: { $0.contains(q) })
+        let tokens = q.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let searched = q.isEmpty ? tagFiltered : tagFiltered.filter { item in
+            let haystack = ([item.title] + item.tags).joined(separator: " ").lowercased()
+            return tokens.allSatisfy { haystack.contains($0) }
         }
         return sortOption.sortItems(searched)
     }
@@ -1103,7 +1122,7 @@ private struct MacQuickAddSheet: View {
                     }
                     dismiss()
                 } label: {
-                    Text("Save to Diemleaf").frame(maxWidth: .infinity)
+                    Text("Save").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(DiemleafTapButtonStyle())
                 .disabled(trimmed.isEmpty)

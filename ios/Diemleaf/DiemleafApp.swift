@@ -8,6 +8,13 @@ struct DiemleafApp: App {
         WindowGroup {
             ContentView(store: store)
                 .preferredColorScheme(preferredScheme(for: store.themeMode))
+                .task {
+                    store.startLiveSync()
+                    _ = await LocalNotificationScheduler.shared.requestAuthorization()
+                    for item in store.items {
+                        await LocalNotificationScheduler.shared.schedule(for: item)
+                    }
+                }
         }
     }
 

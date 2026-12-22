@@ -119,7 +119,7 @@ class RemindersViewModel @Inject constructor(
 
     fun onMarkCompleted(itemId: String) {
         viewModelScope.launch {
-            scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+            scheduleItemDao.completeItemOrOccurrence(itemId, Instant.now().toEpochMilli())
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
             immediateAlarmCoordinator.rescheduleAllNow()
         }

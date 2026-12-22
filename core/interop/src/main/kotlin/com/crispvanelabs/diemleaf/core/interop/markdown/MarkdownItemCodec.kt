@@ -38,6 +38,7 @@ object MarkdownItemCodec {
     const val LEGACY_UNSCHEDULED_FILENAME = "unscheduled.md"
 
     private val NON_SLUG_REGEX = Regex("""[^a-z0-9]+""")
+    private val SAFE_ID_REGEX = Regex("""[A-Za-z0-9_-]{1,128}""")
     private val SUBTASK_REGEX = Regex("""^-\s+\[([ xX])\]\s+(.+)$""")
     private val UNSCHEDULED_LINE_REGEX = Regex("""^-\s+\[id:([a-zA-Z0-9_-]+)\|ts:(\d+)\]\s+(.+)$""")
 
@@ -56,7 +57,7 @@ object MarkdownItemCodec {
             .trim('-')
             .take(36)
             .ifBlank { "item" }
-        val shortId = item.id.replace("-", "").take(8).ifBlank { "00000000" }
+        val shortId = safeShortId(item.id)
         return "$slug-$shortId.md"
     }
 
@@ -66,8 +67,15 @@ object MarkdownItemCodec {
             .trim('-')
             .take(36)
             .ifBlank { "unscheduled" }
-        val cleanId = note.id.replace("-", "").take(10).ifBlank { "0000000000" }
+        val cleanId = safeShortId(note.id, length = 10)
         return "$slug-$cleanId.md"
+    }
+
+    private fun safeShortId(id: String, length: Int = 8): String {
+        val normalized = if (SAFE_ID_REGEX.matches(id)) id else {
+            UUID.nameUUIDFromBytes(id.toByteArray(Charsets.UTF_8)).toString()
+        }
+        return normalized.replace("-", "").take(length).ifBlank { "00000000".take(length) }
     }
 
     fun serializeSingleUnscheduledNote(note: UnscheduledDraftNote): String = buildString {

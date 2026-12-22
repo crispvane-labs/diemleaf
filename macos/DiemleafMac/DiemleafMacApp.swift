@@ -19,6 +19,12 @@ struct DiemleafMacApp: App {
                         store.switchRootFolder(to: saved)
                     }
                     store.startLiveSync()
+                    Task {
+                        _ = await LocalNotificationScheduler.shared.requestAuthorization()
+                        for item in store.items {
+                            await LocalNotificationScheduler.shared.schedule(for: item)
+                        }
+                    }
                 }
                 .onDisappear {
                     store.stopLiveSync()

@@ -191,15 +191,15 @@ class MarkdownVaultSyncEngine @Inject constructor(
             deletedShortIdTombstones.add(shortId)
         }
 
-        // Immediate local SQLite delete (no syncMutex wait, no Google Drive IPC wait)
+        // Cancel scheduled OS alarms BEFORE deleting from Room (avoid cascade dropping trigger IDs first)
         withContext(Dispatchers.IO) {
+            runCatching { immediateAlarmCoordinator.cancelAllForItem(itemId) }
             scheduleItemDao.deleteById(itemId)
         }
 
-        // Non-blocking background alarm cancellation + cloud/local .md file deletion
+        // Non-blocking background alarm reschedule + cloud/local .md file deletion
         engineScope.launch {
             runCatching {
-                immediateAlarmCoordinator.cancelAllForItem(itemId)
                 immediateAlarmCoordinator.rescheduleAllNow()
                 RecurrenceHorizonWorker.enqueueImmediate(appContext)
             }

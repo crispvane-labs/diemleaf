@@ -111,6 +111,24 @@ class DiemleafMasterSearchEngineTest {
     }
 
     @Test
+    fun dateTimeSortKeepsUndatedItemsLastInBothDirections() {
+        val undated = DiemleafSortOption.UNDATED_SORT_EPOCH_MS
+        val rows = listOf(
+            "Floating" to undated,
+            "Morning" to 100L,
+            "Evening" to 300L,
+        )
+        assertEquals(
+            listOf("Morning", "Evening", "Floating"),
+            DiemleafSortOption.DATE_TIME_ASCENDING.sortList(rows, { it.first }, { it.second }).map { it.first },
+        )
+        assertEquals(
+            listOf("Evening", "Morning", "Floating"),
+            DiemleafSortOption.DATE_TIME_DESCENDING.sortList(rows, { it.first }, { it.second }).map { it.first },
+        )
+    }
+
+    @Test
     fun plainTextSanitizerStripsVisualEmojiButPreservesAsciiAndUrlsAsLiteralText() {
         val input = "Study https://example.org/notes :) \uD83D\uDE00\uD83D\uDD25 ❤\uFE0F #school"
         val clean = PlainTextSanitizer.sanitize(input)

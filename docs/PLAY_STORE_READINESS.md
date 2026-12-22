@@ -2,7 +2,7 @@
 
 > **Baseline Date:** 12 December 2026  
 > **Application ID:** `com.crispvanelabs.diemleaf`  
-> **Verified RC Build:** `app-release.aab` (`4.42 MB`, `targetSdk = 36`, `minSdk = 26`, R8 full mode DEX `2.69 MB` uncompressed / `1.27 MB` compressed, 16 KB ELF alignment 100% verified, zero `INTERNET` permission)
+> **Source-only audit note:** The audit archive contains no release `.aab`; size, DEX, 16 KB alignment, signing, target SDK, and manifest claims must be reverified against the final signed artifact before submission.
 
 ---
 
@@ -12,7 +12,7 @@
 
 - **Eligible Category:** Calendar app showing event notifications.
 - **Copy-Ready Reviewer Justification:**
-  > Diemleaf is an integrated Calendar and Reminders application. Its core user-facing functionality is displaying a monthly/daily calendar and firing precise, user-scheduled notifications for Calendar Events and time-blocked tasks at the exact minute selected by the user (including pre-event alerts such as 15 minutes or 2 hours before an appointment). All scheduling is 100% local and user-initiated; the app has no `INTERNET` permission and performs no background network polling. If exact alarm scheduling is ever restricted by the OS, Diemleaf degrades gracefully to inexact alarms without crashing and surfaces status in **Settings → Alarm & Notification Health**.
+  > Diemleaf is an integrated Calendar and Reminders application. Its core user-facing functionality is displaying a monthly/daily calendar and firing precise, user-scheduled notifications for Calendar Events and time-blocked tasks at the exact minute selected by the user (including pre-event alerts such as 15 minutes or 2 hours before an appointment). The Android app has no `INTERNET` permission and does not directly send schedule data to a Diemleaf server. Users may optionally select a folder through Android's Storage Access Framework; a cloud-backed document provider may synchronize files in that folder under the provider's own terms. If exact alarm scheduling is ever restricted by the OS, Diemleaf degrades gracefully to inexact alarms without crashing and surfaces status in **Settings → Alarm & Notification Health**.
 
 ---
 
@@ -22,9 +22,9 @@
 
 | Question | Answer | Technical Proof |
 | :--- | :--- | :--- |
-| Does your app collect or share any of the required user data types? | **No** | `android.permission.INTERNET` is omitted from the merged release manifest; zero analytics, crash-reporting, or ad SDKs are included. |
-| Is all of the user data collected by your app encrypted in transit? | **N/A (No data collected)** | 100% offline local Room storage (`android:allowBackup="false"`). |
-| Do you provide a way for users to request that their data is deleted? | **N/A (No accounts / No off-device data)** | Users can delete items in-app, clear storage, or uninstall at any time. |
+| Does your app collect or share any of the required user data types? | **Re-evaluate before submission** | The app has no `INTERNET` permission or analytics SDKs, but users can choose provider-backed SAF folders containing schedule data. Assess the exact Data Safety definitions and provider behavior before claiming “No”; do not infer a blanket exemption from the missing permission. |
+| Is all of the user data collected by your app encrypted in transit? | **Complete according to the final Data Safety assessment** | Local Room storage is not network transport. Any provider-managed transfer is controlled by the selected document provider; verify its behavior and the applicable Play definitions. |
+| Do you provide a way for users to request that their data is deleted? | **Review local and provider-backed storage separately** | Users can delete local items in-app, but uninstalling or clearing local app storage does not necessarily remove provider-backed files. |
 | Privacy Policy URL | `<live-public-https-privacy-policy-url>` | Host `PRIVACY.md` content on a live HTTPS static page before upload. |
 
 ---
@@ -36,7 +36,7 @@
   > `Private offline calendar & reminders in one unified timeline. Zero accounts.` *(76 chars)*
 - **Full Description Highlights:**
   - Unifies Calendar Events, Reminders, and Time-Blocked tasks in one clean timeline.
-  - 100% offline with zero accounts, zero tracking, and zero `INTERNET` permission.
+  - No Diemleaf accounts, tracking, or direct Internet permission; optional user-selected document-provider folders may sync Markdown files remotely.
   - Natural-language Quick-Add (`"Dentist next Thu 2:30pm for 45m, 2h before"`) parsed locally on-device.
   - DST-safe recurring schedules, reliable local notifications with inline Complete/Snooze actions, Jetpack Glance Today widget, and standard `.ics` import/export.
   - Designed for Android 16 phones, foldables, and tablets with Material 3 Adaptive UI and WCAG 2.2 AA accessibility.

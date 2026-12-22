@@ -125,4 +125,26 @@ class RecurrenceHorizonPlannerTest {
         assertEquals(1, triggers.size)
         assertEquals("rem-vib", triggers[0].itemId)
     }
+
+    @Test
+    fun preEventAlertInsideHorizonIsPlannedEvenWhenEventStartsAfterHorizon() {
+        val now = Instant.parse("2026-12-12T08:00:00Z")
+        val eventStart = Instant.parse("2027-01-01T09:00:00Z") // 20 days later
+        val item = ScheduleItem(
+            id = "evt-lead",
+            collectionId = "personal",
+            kind = ItemKind.EVENT,
+            title = "Conference",
+            startInstant = eventStart,
+            zoneId = ZoneId.of("UTC"),
+            alerts = listOf(AlertRule("a-lead", -10080)), // 7 days before -> 25 Dec, inside 14-day horizon
+        )
+
+        val triggers = RecurrenceHorizonPlanner.planTriggers(
+            itemsWithExceptions = listOf(item to emptyList()),
+            now = now,
+        )
+        assertEquals(1, triggers.size)
+        assertEquals(Instant.parse("2026-12-25T09:00:00Z").toEpochMilli(), triggers[0].fireAtEpochMs)
+    }
 }

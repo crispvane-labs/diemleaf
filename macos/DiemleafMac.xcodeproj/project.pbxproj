@@ -11,6 +11,7 @@
 		AA1000022D00000100000001 /* DiemleafMacTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000022D00000100000001 /* DiemleafMacTheme.swift */; };
 		AA1000032D00000100000001 /* MacContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000032D00000100000001 /* MacContentView.swift */; };
 		AA1000042D00000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB1000042D00000100000001 /* Assets.xcassets */; };
+		AA10000D2D00000100000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BB1000102D00000100000001 /* PrivacyInfo.xcprivacy */; };
 		AA1000052D00000100000001 /* DiemleafPlainText.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000052D00000100000001 /* DiemleafPlainText.swift */; };
 		AA1000062D00000100000001 /* DiemleafModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000062D00000100000001 /* DiemleafModels.swift */; };
 		AA1000072D00000100000001 /* MarkdownVaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000072D00000100000001 /* MarkdownVaultStore.swift */; };
@@ -36,6 +37,7 @@
 		BB1000022D00000100000001 /* DiemleafMacTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiemleafMacTheme.swift; sourceTree = "<group>"; };
 		BB1000032D00000100000001 /* MacContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacContentView.swift; sourceTree = "<group>"; };
 		BB1000042D00000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB1000102D00000100000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BB1000052D00000100000001 /* DiemleafPlainText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiemleafPlainText.swift; path = ../ios/Diemleaf/Core/DiemleafPlainText.swift; sourceTree = "<group>"; };
 		BB1000062D00000100000001 /* DiemleafModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DiemleafModels.swift; path = ../ios/Diemleaf/Core/DiemleafModels.swift; sourceTree = "<group>"; };
 		BB1000072D00000100000001 /* MarkdownVaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkdownVaultStore.swift; path = ../ios/Diemleaf/Core/MarkdownVaultStore.swift; sourceTree = "<group>"; };
@@ -82,6 +84,7 @@
 			children = (
 				BB1000012D00000100000001 /* DiemleafMacApp.swift */,
 				BB1000042D00000100000001 /* Assets.xcassets */,
+				BB1000102D00000100000001 /* PrivacyInfo.xcprivacy */,
 				BB10000C2D00000100000001 /* DiemleafMac.entitlements */,
 				111000082D00000100000001 /* Core */,
 				111000032D00000100000001 /* DesignSystem */,
@@ -225,6 +228,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA1000042D00000100000001 /* Assets.xcassets in Resources */,
+				AA10000D2D00000100000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

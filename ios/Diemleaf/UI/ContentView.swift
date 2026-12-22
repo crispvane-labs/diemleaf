@@ -34,6 +34,7 @@ struct ContentView: View {
 
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: Date())
     @State private var displayedMonth: Date = Calendar.current.startOfDay(for: Date())
+    @State private var isCalendarListView: Bool = false
     @State private var showQuickAdd: Bool = false
     @State private var quickAddPrefill: String = ""
     @State private var editingItem: ScheduleItem? = nil
@@ -291,8 +292,8 @@ struct ContentView: View {
             switch tagsSortOption {
             case .aToZ: return filtered.sorted { $0.name < $1.name }
             case .zToA: return filtered.sorted { $0.name > $1.name }
-            case .newestToOldest: return filtered.sorted { $0.latestUpdatedAt > $1.latestUpdatedAt }
-            case .oldestToNewest: return filtered.sorted { $0.latestUpdatedAt < $1.latestUpdatedAt }
+            case .newestToOldest, .dateTimeDescending: return filtered.sorted { $0.latestUpdatedAt > $1.latestUpdatedAt }
+            case .oldestToNewest, .dateTimeAscending: return filtered.sorted { $0.latestUpdatedAt < $1.latestUpdatedAt }
             }
         }()
 
@@ -442,7 +443,7 @@ struct ContentView: View {
         let monthTitle = displayedMonth.formatted(.dateTime.month(.wide))
         let yearTitle = displayedMonth.formatted(.dateTime.year())
         let events = scopedItemsForActiveTab()
-        let visibleEvents: [ScheduleItem] = activeToolbar == .search
+        let visibleEvents: [ScheduleItem] = activeToolbar == .search || isCalendarListView
             ? events
             : events.filter { item in
                 guard let start = item.startDate else { return false }
@@ -453,6 +454,19 @@ struct ContentView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if activeToolbar != .search {
+                    Button {
+                        isCalendarListView.toggle()
+                    } label: {
+                        Text(isCalendarListView ? "✓ Calendar List" : "Calendar List")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle(isSelected: isCalendarListView))
+                    .accessibilityLabel("Calendar List")
+
+                    if isCalendarListView {
+                        Text("All Calendar Events (\(visibleEvents.count)) • \(sortOption.label)")
+                            .font(.headline)
+                    } else {
                     HStack(spacing: 8) {
                         Button {
                             if let prev = cal.date(byAdding: .month, value: -1, to: displayedMonth) {
@@ -492,15 +506,16 @@ struct ContentView: View {
                     }
 
                     monthGridView(for: displayedMonth)
+                    }
                 }
 
-                if activeToolbar != .search {
+                if activeToolbar != .search && !isCalendarListView {
                     Text(selectedDate.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                         .font(.headline)
                 }
 
                 if visibleEvents.isEmpty {
-                    Text(activeToolbar == .search ? "No matching calendar events." : "No events scheduled for this day.")
+                    Text(activeToolbar == .search || isCalendarListView ? "No matching calendar events." : "No events scheduled for this day.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
@@ -600,7 +615,7 @@ struct ContentView: View {
 
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(0..<leadingBlanks, id: \.self) { _ in
-                    Color.clear.frame(height: 40)
+                    Color.clear.frame(height: 44)
                 }
                 ForEach(Array(range), id: \.self) { day in
                     if let cellDate = cal.date(byAdding: .day, value: day - 1, to: firstOfMonth) {
@@ -610,9 +625,11 @@ struct ContentView: View {
                         } label: {
                             Text("\(day)")
                                 .font(.subheadline)
-                                .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(DiemleafTapButtonStyle(isSelected: isSelected, cornerRadius: 8))
+                        .accessibilityLabel(cellDate.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 }
             }
@@ -764,8 +781,10 @@ struct ContentView: View {
         } ?? base
 
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let searched = q.isEmpty ? tagFiltered : tagFiltered.filter {
-            $0.title.lowercased().contains(q) || $0.tags.contains(where: { $0.contains(q) })
+        let tokens = q.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let searched = q.isEmpty ? tagFiltered : tagFiltered.filter { item in
+            let haystack = ([item.title] + item.tags).joined(separator: " ").lowercased()
+            return tokens.allSatisfy { haystack.contains($0) }
         }
         return sortOption.sortItems(searched)
     }
@@ -904,7 +923,7 @@ struct QuickAddSheet: View {
                     }
                     dismiss()
                 } label: {
-                    Text("Save to Diemleaf")
+                    Text("Save")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(DiemleafTapButtonStyle())

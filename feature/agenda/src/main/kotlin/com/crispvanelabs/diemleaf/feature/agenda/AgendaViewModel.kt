@@ -173,9 +173,13 @@ class AgendaViewModel @Inject constructor(
         filterScope.value = scope
     }
 
-    fun onMarkCompleted(itemId: String) {
+    fun onMarkCompleted(itemId: String, occurrenceEpochMs: Long? = null) {
         viewModelScope.launch {
-            scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+            scheduleItemDao.completeItemOrOccurrence(
+                id = itemId,
+                completedAtMs = Instant.now().toEpochMilli(),
+                occurrenceEpochMs = occurrenceEpochMs,
+            )
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
             immediateAlarmCoordinator.rescheduleAllNow()
         }

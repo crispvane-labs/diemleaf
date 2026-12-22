@@ -8,7 +8,6 @@ import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.Priority
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -38,6 +37,10 @@ class ImmediateAlarmCoordinator @Inject constructor(
         }
     }
 
+    companion object {
+        const val MAX_REGISTERED_ALARMS = 256
+    }
+
     suspend fun rescheduleAllNow() = withContext(Dispatchers.IO) {
         mutex.withLock {
             NotificationChannels.ensureCreated(appContext)
@@ -56,10 +59,10 @@ class ImmediateAlarmCoordinator @Inject constructor(
                 .map { it.itemId to it.fireAtEpochMs }
                 .toSet()
 
-            // 3. Plan fresh triggers across Calendar Events, Reminders, and Time-Blocks
-            val itemsWithDetails = scheduleItemDao
-                .observeItemsForWindow(windowStartMs, windowEnd.toEpochMilli())
-                .first()
+            // 3. Plan fresh triggers across Calendar Events, Reminders, and Time-Blocks.
+            // Load every non-cancelled item so pre-alerts (e.g. "2 days before") still
+            // schedule even when the parent event starts after the 14-day fire horizon.
+            val itemsWithDetails = scheduleItemDao.getAllNonCancelledSnapshot()
 
             val domainPairs = itemsWithDetails.map { details ->
                 details.toDomain() to details.exceptions.map { it.toDomain() }
@@ -77,7 +80,7 @@ class ImmediateAlarmCoordinator @Inject constructor(
             }
 
             // 4. Register the nearest upcoming triggers directly with Android AlarmManager
-            val upcoming = alarmTriggerDao.getUpcomingScheduled(windowStartMs, limit = 32)
+            val upcoming = alarmTriggerDao.getUpcomingScheduled(windowStartMs, limit = MAX_REGISTERED_ALARMS)
             val itemMap = itemsWithDetails.associateBy { it.item.id }
             for (trigger in upcoming) {
                 val details = itemMap[trigger.itemId] ?: continue

@@ -13,6 +13,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.util.UUID
 
 data class IcsImportResult(
@@ -163,7 +165,7 @@ object IcsImporter {
                             val value = line.substring(colonIdx + 1)
                             val semiIdx = header.indexOf(';')
                             val key = (if (semiIdx > 0) header.substring(0, semiIdx) else header).uppercase()
-                            val params = if (semiIdx > 0) header.substring(semiIdx + 1).uppercase() else ""
+                            val params = if (semiIdx > 0) header.substring(semiIdx + 1) else ""
                             props[key] = params to value
                         }
                     }
@@ -183,7 +185,12 @@ object IcsImporter {
         val summary = sanitizeText(unescapeText(props["SUMMARY"]?.second.orEmpty())).take(200)
         if (summary.isBlank()) return null
 
-        val uid = sanitizeText(props["UID"]?.second.orEmpty()).ifBlank { UUID.randomUUID().toString() }
+        val sourceUid = props["UID"]?.second.orEmpty().trim()
+        val uid = if (sourceUid.isBlank()) {
+            UUID.randomUUID().toString()
+        } else {
+            UUID.nameUUIDFromBytes("diemleaf-ics:$sourceUid".toByteArray(Charsets.UTF_8)).toString()
+        }
         val notes = sanitizeText(unescapeText(props["DESCRIPTION"]?.second.orEmpty())).take(4000)
         val location = sanitizeText(unescapeText(props["LOCATION"]?.second.orEmpty())).take(300)
 
@@ -240,18 +247,30 @@ object IcsImporter {
         val value = raw.trim()
         return runCatching {
             when {
-                params.contains("VALUE=DATE") || value.length == 8 -> {
+                params.contains("VALUE=DATE", ignoreCase = true) || value.length == 8 -> {
                     val date = LocalDate.parse(value.take(8), DATE_FORMAT)
-                    ZonedDateTime.of(date, LocalTime.MIDNIGHT, zoneId).toInstant() to true
+                    ZonedDateTime.of(date, LocalTime.MIDNIGHT, zoneForParams(params, zoneId)).toInstant() to true
                 }
                 value.endsWith("Z") -> {
                     LocalDateTime.parse(value, UTC_FORMAT).toInstant(ZoneOffset.UTC) to false
                 }
                 else -> {
-                    LocalDateTime.parse(value, LOCAL_DT_FORMAT).atZone(zoneId).toInstant() to false
+                    LocalDateTime.parse(value, LOCAL_DT_FORMAT).atZone(zoneForParams(params, zoneId)).toInstant() to false
                 }
             }
         }.getOrElse { null to false }
+    }
+
+    private fun zoneForParams(params: String, defaultZone: ZoneId): ZoneId {
+        val zoneName = params.split(';')
+            .firstNotNullOfOrNull { parameter ->
+                parameter.takeIf { it.startsWith("TZID=", ignoreCase = true) }
+                    ?.substringAfter('=')
+                    ?.trim()
+                    ?.removeSurrounding("\"")
+                    ?.takeIf { it.isNotBlank() }
+            }
+        return zoneName?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone
     }
 
     private fun unfoldLines(raw: String): List<String> {
@@ -278,4 +297,22 @@ object IcsImporter {
         .replace(HTML_TAG_REGEX, "")
         .replace(CONTROL_CHARS_REGEX, "")
         .trim()
+
+    fun readBounded(input: InputStream, maxBytes: Int = MAX_ICS_BYTES): ByteArray {
+        require(maxBytes >= 0) { "Maximum byte count must not be negative" }
+        val output = ByteArrayOutputStream(minOf(maxBytes, 8_192))
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val remainingWithSentinel = maxBytes - total + 1
+            val read = input.read(buffer, 0, minOf(buffer.size, remainingWithSentinel))
+            if (read < 0) break
+            total += read
+            require(total <= maxBytes) {
+                "Input exceeds maximum safe size of $maxBytes bytes"
+            }
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
+    }
 }

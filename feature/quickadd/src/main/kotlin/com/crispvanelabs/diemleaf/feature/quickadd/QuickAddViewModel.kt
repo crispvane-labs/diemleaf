@@ -15,6 +15,7 @@ import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ScheduleItem
+import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.util.PlainTextSanitizer
 import com.crispvanelabs.diemleaf.core.nlp.DeterministicNaturalLanguageParser
 import com.crispvanelabs.diemleaf.core.nlp.NaturalLanguageParser
@@ -73,9 +74,15 @@ class QuickAddViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(QuickAddUiState())
     val uiState: StateFlow<QuickAddUiState> = _uiState.asStateFlow()
+    private var parseRequestId = 0L
 
     fun preloadFromUnscheduled(noteId: String?, text: String) {
-        if (text.isEmpty() && noteId == null) return
+        if (text.isEmpty() && noteId == null) {
+            if (_uiState.value.sourceUnscheduledNoteId != null) {
+                _uiState.update { it.copy(sourceUnscheduledNoteId = null) }
+            }
+            return
+        }
         _uiState.update {
             QuickAddUiState(
                 input = text,
@@ -87,14 +94,17 @@ class QuickAddViewModel @Inject constructor(
 
     fun onInputChanged(raw: String) {
         val bounded = PlainTextSanitizer.sanitize(raw).take(DeterministicNaturalLanguageParser.MAX_INPUT_LENGTH)
-        _uiState.update { it.copy(input = bounded) }
+        val reqId = ++parseRequestId
+        _uiState.update { it.copy(input = bounded, draft = null) }
         if (bounded.isBlank()) {
             _uiState.update { it.copy(draft = null, userOverrodeKind = false) }
             return
         }
         viewModelScope.launch {
             val parsed = parser.parse(bounded, ZonedDateTime.now())
+            if (reqId != parseRequestId) return@launch
             _uiState.update { current ->
+                if (current.input != bounded) return@update current
                 current.copy(
                     draft = parsed,
                     selectedKind = if (current.userOverrodeKind) current.selectedKind else parsed.kind,
@@ -133,13 +143,15 @@ class QuickAddViewModel @Inject constructor(
                     ?: parser.parse(trimmedInput, ZonedDateTime.now())
 
                 if (!draft.hasExplicitDateOrTime) {
-                    state.sourceUnscheduledNoteId?.let { oldId ->
-                        vaultSyncEngine.deleteUnscheduledNoteFast(oldId)
-                    }
                     val targetKind = if (state.selectedKind == ItemKind.EVENT) "EVENT" else "REMINDER"
                     val created = unscheduledNotesRepository.addNote(trimmedInput, targetKind = targetKind)
                     if (created != null) {
                         vaultSyncEngine.pushUnscheduledNoteAsync(created)
+                        state.sourceUnscheduledNoteId?.let { oldId ->
+                            if (oldId != created.id) {
+                                vaultSyncEngine.deleteUnscheduledNoteFast(oldId)
+                            }
+                        }
                     }
                     _uiState.value = QuickAddUiState()
                     onSaved()
@@ -192,12 +204,14 @@ class QuickAddViewModel @Inject constructor(
                     priority = draft.priority,
                     isFlagged = state.isPinned,
                     alerts = alerts,
+                    tags = DiemleafSearchDocument.extractPlainTags(trimmedInput).toList(),
                 )
 
                 scheduleItemDao.upsertItemWithDetails(
                     item = item.toEntity(createdAtMs = nowMs, updatedAtMs = nowMs),
                     subtasks = item.toSubtaskEntities(),
                     alerts = item.toAlertEntities(),
+                    tags = item.tags,
                 )
 
                 state.sourceUnscheduledNoteId?.let { sourceId ->

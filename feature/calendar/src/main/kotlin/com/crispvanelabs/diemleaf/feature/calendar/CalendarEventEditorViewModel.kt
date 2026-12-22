@@ -537,7 +537,9 @@ class CalendarEventEditorViewModel @Inject constructor(
                     startInstant = startInstant,
                     endInstant = endInstant,
                     zoneId = state.zoneId,
-                    isAllDay = false,
+                    isAllDay = base.isAllDay &&
+                        state.startTime == LocalTime.MIDNIGHT &&
+                        state.endTime == LocalTime.MIDNIGHT,
                     rrule = rruleString,
                     isFlagged = state.isPinned,
                     tags = state.tags,

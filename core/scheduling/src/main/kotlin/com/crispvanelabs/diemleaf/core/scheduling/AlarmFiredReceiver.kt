@@ -33,6 +33,7 @@ class AlarmFiredReceiver : BroadcastReceiver() {
     @InstallIn(SingletonComponent::class)
     interface FiredEntryPoint {
         fun alarmTriggerDao(): AlarmTriggerDao
+        fun immediateAlarmCoordinator(): ImmediateAlarmCoordinator
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -59,10 +60,17 @@ class AlarmFiredReceiver : BroadcastReceiver() {
                         FiredEntryPoint::class.java,
                     )
                     ep.alarmTriggerDao().updateState(triggerId, "FIRED")
+                    ep.immediateAlarmCoordinator().rescheduleAllNow()
                 } finally {
                     pending.finish()
                 }
             }
+        }
+
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
         }
 
         val withVibration = deliveryMode == DeliveryMode.AUDIBLE_VIBRATE_ALARM
@@ -72,12 +80,6 @@ class AlarmFiredReceiver : BroadcastReceiver() {
 
         if (isAudible) {
             AudibleAlarmPlayer.start(context, withVibration = withVibration)
-        }
-
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
         }
 
         val channelId = when {
@@ -132,6 +134,14 @@ class AlarmFiredReceiver : BroadcastReceiver() {
             notificationId = notificationId,
             requestCode = notificationId * 10 + 2,
         )
+        val snooze1hIntent = NotificationActionReceiver.createPendingIntent(
+            context = context,
+            action = NotificationActionReceiver.ACTION_SNOOZE_1H,
+            itemId = itemId,
+            triggerId = triggerId,
+            notificationId = notificationId,
+            requestCode = notificationId * 10 + 3,
+        )
 
         val subtitle = when {
             withVibration -> "Diemleaf • Audible alarm & vibration (max 5m)"
@@ -158,12 +168,15 @@ class AlarmFiredReceiver : BroadcastReceiver() {
         }
         if (isAudible) {
             builder.addAction(0, "Stop Alarm", dismissIntent)
+            builder.addAction(0, "Complete", completeIntent)
+            builder.addAction(0, "Snooze 15m", snooze15Intent)
+        } else {
+            builder.addAction(0, "Complete", completeIntent)
+            builder.addAction(0, "Snooze 15m", snooze15Intent)
+            builder.addAction(0, "Snooze 1h", snooze1hIntent)
         }
 
-        val notification = builder
-            .addAction(0, "Complete", completeIntent)
-            .addAction(0, "Snooze 15m", snooze15Intent)
-            .build()
+        val notification = builder.build()
 
         NotificationManagerCompat.from(context).notify(notificationId, notification)
     }

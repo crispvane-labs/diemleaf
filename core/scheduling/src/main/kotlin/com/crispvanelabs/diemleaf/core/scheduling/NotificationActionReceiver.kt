@@ -29,6 +29,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         fun scheduleItemDao(): ScheduleItemDao
         fun alarmTriggerDao(): AlarmTriggerDao
         fun alarmScheduler(): AlarmScheduler
+        fun immediateAlarmCoordinator(): ImmediateAlarmCoordinator
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -50,6 +51,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 val scheduleItemDao = entryPoint.scheduleItemDao()
                 val alarmTriggerDao = entryPoint.alarmTriggerDao()
                 val scheduler = entryPoint.alarmScheduler()
+                val alarmCoordinator = entryPoint.immediateAlarmCoordinator()
                 val nowMs = Instant.now().toEpochMilli()
 
                 when (action) {
@@ -57,8 +59,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         alarmTriggerDao.updateState(triggerId, "DISMISSED")
                     }
                     ACTION_COMPLETE -> {
-                        scheduleItemDao.markCompleted(itemId, nowMs)
+                        val occurrenceEpochMs = alarmTriggerDao.getById(triggerId)?.occurrenceEpochMs
+                        scheduleItemDao.completeItemOrOccurrence(
+                            id = itemId,
+                            completedAtMs = nowMs,
+                            occurrenceEpochMs = occurrenceEpochMs,
+                        )
                         alarmTriggerDao.updateState(triggerId, "DISMISSED")
+                        alarmCoordinator.rescheduleAllNow()
                     }
                     ACTION_SNOOZE_15M, ACTION_SNOOZE_1H -> {
                         val offsetMs = if (action == ACTION_SNOOZE_15M) 15L * 60_000L else 60L * 60_000L

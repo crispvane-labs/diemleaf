@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,13 +69,14 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val PINNED_STAR_YELLOW = Color(0xFFFFC107)
+private val PINNED_STAR_YELLOW = Color(0xFF8A6A00)
 
 @Composable
 fun CalendarScreen(
     onOpenCalendarEvent: (String) -> Unit = {},
     onOpenReminder: (String) -> Unit = {},
     todayJumpSignal: Int = 0,
+    onTodayJumpConsumed: () -> Unit = {},
     selectedTagFilter: String? = null,
     searchQuery: String = "",
     isSearchMode: Boolean = false,
@@ -96,6 +98,7 @@ fun CalendarScreen(
         if (todayJumpSignal > 0) {
             viewModel.onJumpToday()
             onCalendarListViewChanged?.invoke(false)
+            onTodayJumpConsumed()
         }
     }
 
@@ -190,7 +193,7 @@ fun CalendarScreen(
                         entry = entry,
                         onOpenCalendarEvent = onOpenCalendarEvent,
                         onOpenReminder = onOpenReminder,
-                        onMarkCompleted = viewModel::onMarkCompleted,
+                        onMarkCompleted = { id, epoch -> viewModel.onMarkCompleted(id, epoch) },
                     )
                 }
             }
@@ -305,7 +308,16 @@ fun CalendarScreen(
                                                 else -> Modifier
                                             }
                                         )
-                                        .clickable { viewModel.onSelectDate(cellDate) },
+                                        .clickable { viewModel.onSelectDate(cellDate) }
+                                        .semantics {
+                                            val parts = buildList {
+                                                add(cellDate.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")))
+                                                if (isToday) add("Today")
+                                                if (isSelected) add("Selected")
+                                                if (hasItems) add("Has events")
+                                            }
+                                            contentDescription = parts.joinToString(", ")
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     val cellFg = if (isSelected) {
@@ -372,13 +384,13 @@ fun CalendarScreen(
         } else {
             items(
                 items = state.selectedDayEntries,
-                key = { "${it.itemId}-${it.timeLabel}" },
+                key = { "${it.itemId}-${it.sortEpochMs}" },
             ) { entry ->
                 CalendarEntryRowCard(
                     entry = entry,
                     onOpenCalendarEvent = onOpenCalendarEvent,
                     onOpenReminder = onOpenReminder,
-                    onMarkCompleted = viewModel::onMarkCompleted,
+                    onMarkCompleted = { id, epoch -> viewModel.onMarkCompleted(id, epoch) },
                 )
             }
         }
@@ -577,7 +589,7 @@ private fun CalendarEntryRowCard(
     entry: CalendarDayEntryUi,
     onOpenCalendarEvent: (String) -> Unit,
     onOpenReminder: (String) -> Unit,
-    onMarkCompleted: (String) -> Unit,
+    onMarkCompleted: (String, Long) -> Unit,
 ) {
     val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
     Card(
@@ -617,7 +629,7 @@ private fun CalendarEntryRowCard(
                 Checkbox(
                     checked = entry.isCompleted,
                     onCheckedChange = { checked ->
-                        if (checked) onMarkCompleted(entry.itemId)
+                        if (checked) onMarkCompleted(entry.itemId, entry.sortEpochMs)
                     },
                     modifier = Modifier.size(48.dp),
                 )

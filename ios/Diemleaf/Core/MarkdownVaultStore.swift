@@ -124,7 +124,9 @@ public final class MarkdownVaultStore {
         guard !clean.title.isEmpty else { return }
 
         let targetDir = clean.kind == .event ? calendarDir : remindersDir
-        let fileURL = targetDir.appendingPathComponent("\(clean.id).md")
+        let fileName = MarkdownItemCodec.fileName(for: clean)
+        removeLegacyAndDuplicateFiles(for: clean, in: targetDir, keeping: fileName)
+        let fileURL = targetDir.appendingPathComponent(fileName)
         let md = MarkdownItemCodec.encode(clean)
         try? md.write(to: fileURL, atomically: true, encoding: .utf8)
 
@@ -145,7 +147,7 @@ public final class MarkdownVaultStore {
         let clean = DiemleafPlainText.sanitize(rawText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         let note = UnscheduledNote(text: clean)
-        let fileURL = unscheduledDir.appendingPathComponent("\(note.id).md")
+        let fileURL = unscheduledDir.appendingPathComponent(MarkdownItemCodec.fileName(for: note))
         try? MarkdownItemCodec.encodeUnscheduled(note).write(to: fileURL, atomically: true, encoding: .utf8)
         unscheduledNotes.insert(note, at: 0)
     }
@@ -165,8 +167,7 @@ public final class MarkdownVaultStore {
     public func deleteItem(id: String) {
         guard let item = items.first(where: { $0.id == id }) else { return }
         let dir = item.kind == .event ? calendarDir : remindersDir
-        let fileURL = dir.appendingPathComponent("\(id).md")
-        try? fileManager.removeItem(at: fileURL)
+        removeLegacyAndDuplicateFiles(for: item, in: dir, keeping: nil)
         items.removeAll { $0.id == id }
         if enableSystemNotifications {
             Task { await LocalNotificationScheduler.shared.cancel(id: id) }
@@ -174,8 +175,12 @@ public final class MarkdownVaultStore {
     }
 
     public func deleteUnscheduledNote(id: String) {
-        let fileURL = unscheduledDir.appendingPathComponent("\(id).md")
-        try? fileManager.removeItem(at: fileURL)
+        if let note = unscheduledNotes.first(where: { $0.id == id }) {
+            let named = unscheduledDir.appendingPathComponent(MarkdownItemCodec.fileName(for: note))
+            try? fileManager.removeItem(at: named)
+        }
+        let legacy = unscheduledDir.appendingPathComponent("\(id).md")
+        try? fileManager.removeItem(at: legacy)
         unscheduledNotes.removeAll { $0.id == id }
     }
 
@@ -222,6 +227,21 @@ public final class MarkdownVaultStore {
         let settingsFile = settingsDir.appendingPathComponent("settings.md")
         try? MarkdownItemCodec.encodeSettings(themeMode: mode)
             .write(to: settingsFile, atomically: true, encoding: .utf8)
+    }
+
+    private func removeLegacyAndDuplicateFiles(for item: ScheduleItem, in dir: URL, keeping: String?) {
+        let shortId = String(item.id.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased()
+        let urls = (try? fileManager.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        for url in urls where url.pathExtension.lowercased() == "md" {
+            let name = url.lastPathComponent
+            if name == keeping { continue }
+            let stem = url.deletingPathExtension().lastPathComponent.lowercased()
+            let matchesLegacy = stem == item.id.lowercased()
+            let matchesShort = !shortId.isEmpty && stem.hasSuffix("-\(shortId)")
+            if matchesLegacy || matchesShort {
+                try? fileManager.removeItem(at: url)
+            }
+        }
     }
 
     private func readItems(in dir: URL, fallbackKind: ItemKind) -> [ScheduleItem] {

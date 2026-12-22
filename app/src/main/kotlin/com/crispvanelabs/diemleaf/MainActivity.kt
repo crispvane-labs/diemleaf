@@ -124,8 +124,8 @@ class MainShellViewModel @Inject constructor(
     scheduleItemDao: ScheduleItemDao,
     private val uiStatePreferences: UiStatePreferencesRepository,
 ) : ViewModel() {
-    val uiPreferences: StateFlow<DiemleafUiPreferences> = uiStatePreferences.uiPreferences
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiemleafUiPreferences())
+    val uiPreferences: StateFlow<DiemleafUiPreferences?> = uiStatePreferences.uiPreferences
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val allTagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeAllTagSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -378,7 +378,8 @@ private fun DiemleafAppShell(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val uiPrefs by shellViewModel.uiPreferences.collectAsStateWithLifecycle()
+    val uiPrefsOrNull by shellViewModel.uiPreferences.collectAsStateWithLifecycle()
+    val uiPrefs = uiPrefsOrNull ?: return
     val allTagSummaries by shellViewModel.allTagSummaries.collectAsStateWithLifecycle()
     val calendarTagSummaries by shellViewModel.calendarTagSummaries.collectAsStateWithLifecycle()
     val reminderTagSummaries by shellViewModel.reminderTagSummaries.collectAsStateWithLifecycle()
@@ -387,7 +388,7 @@ private fun DiemleafAppShell(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted -> if (granted) onRescheduleAlarms() },
     )
-    LaunchedEffect(Unit) {
+    fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -736,6 +737,7 @@ private fun DiemleafAppShell(
                 isLightMode = !isDark,
                 quickAddBlue = quickAddBlue,
                 onQuickAddClick = {
+                    requestNotificationPermissionIfNeeded()
                     quickAddInitialText = ""
                     quickAddSourceNoteId = null
                     showQuickAdd = true
@@ -833,6 +835,7 @@ private fun DiemleafAppShell(
                         },
                         onOpenReminder = { editingReminderId = it },
                         todayJumpSignal = calendarTodayJumpSignal,
+                        onTodayJumpConsumed = { calendarTodayJumpSignal = 0 },
                         selectedTagFilter = calendarTagFilter,
                         searchQuery = masterSearchQuery,
                         isSearchMode = activeToolbarButton == ActiveToolbarButton.SEARCH || masterSearchQuery.isNotBlank(),

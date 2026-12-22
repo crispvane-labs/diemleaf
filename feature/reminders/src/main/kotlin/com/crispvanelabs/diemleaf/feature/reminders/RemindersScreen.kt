@@ -45,7 +45,7 @@ import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
 
-private val STAR_YELLOW = Color(0xFFFFC107)
+private val STAR_YELLOW = Color(0xFF8A6A00)
 
 @Composable
 fun RemindersScreen(

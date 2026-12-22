@@ -97,7 +97,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val YELLOW_STAR_COLOR = Color(0xFFFFC107)
+private val YELLOW_STAR_COLOR = Color(0xFF8A6A00)
 
 private enum class ActiveDateTarget {
     NONE,
@@ -143,7 +143,7 @@ fun CalendarEventEditorSheet(
     eventId: String,
     onDismiss: () -> Unit,
     sheetTitle: String = "Edit Calendar Event",
-    viewModel: CalendarEventEditorViewModel = hiltViewModel(),
+    viewModel: CalendarEventEditorViewModel = hiltViewModel(key = eventId),
 ) {
     LaunchedEffect(eventId) {
         viewModel.loadEvent(eventId)
@@ -633,7 +633,7 @@ private fun RepeatConfigurationCard(
                                     text = letter,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -701,7 +701,7 @@ private fun RepeatConfigurationCard(
                                                     text = dayNum.toString(),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                                 )
                                             }
                                         } else {
@@ -761,7 +761,7 @@ private fun RepeatConfigurationCard(
                                             text = if (isSelected) "✓ $label" else label,
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }

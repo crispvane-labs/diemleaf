@@ -181,27 +181,65 @@ class CalendarViewModel @Inject constructor(
             }
         }
 
-        val globalMatches = allScheduled.mapNotNull { details ->
+        val listWindowStart = clock.today.minusYears(1).atStartOfDay(zoneId).toInstant()
+        val listWindowEnd = clock.today.plusYears(2).atTime(LocalTime.MAX).atZone(zoneId).toInstant()
+        val globalMatches = allScheduled.flatMap { details ->
             val domain = details.toDomain()
-            if (!TabFilterScope.CALENDAR_ONLY.matches(domain.kind)) return@mapNotNull null
-            if (activeTag != null && activeTag !in domain.tags) return@mapNotNull null
-            val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
-            if (!parsedQuery.matches(doc)) return@mapNotNull null
-            val start = domain.startInstant
-            val label = when {
-                start == null -> "Scheduled"
-                domain.isAllDay -> "${start.atZone(zoneId).toLocalDate().format(dateFmt)} • All day"
-                else -> start.atZone(zoneId).format(dateTimeFmt)
+            if (!TabFilterScope.CALENDAR_ONLY.matches(domain.kind)) return@flatMap emptyList()
+            if (activeTag != null && activeTag !in domain.tags) return@flatMap emptyList()
+            val exceptions = details.exceptions.map { it.toDomain() }
+            val occurrences = if (domain.rrule.isNullOrBlank()) {
+                val start = domain.startInstant
+                val label = when {
+                    start == null -> "Scheduled"
+                    domain.isAllDay -> "${start.atZone(zoneId).toLocalDate().format(dateFmt)} • All day"
+                    else -> start.atZone(zoneId).format(dateTimeFmt)
+                }
+                val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = zoneId)
+                if (!parsedQuery.matches(doc)) return@flatMap emptyList()
+                listOf(
+                    CalendarDayEntryUi(
+                        itemId = domain.id,
+                        title = PlainTextSanitizer.sanitize(domain.title),
+                        kind = domain.kind,
+                        timeLabel = label,
+                        sortEpochMs = start?.toEpochMilli()
+                            ?: DiemleafSortOption.UNDATED_SORT_EPOCH_MS,
+                        isCompleted = domain.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED,
+                        isPinned = domain.isFlagged,
+                    ),
+                )
+            } else {
+                RecurrenceExpander.expand(
+                    item = domain,
+                    windowStart = listWindowStart,
+                    windowEnd = listWindowEnd,
+                    exceptions = exceptions,
+                ).mapNotNull { occ ->
+                    val occDate = occ.startInstant.atZone(zoneId).toLocalDate()
+                    val doc = DiemleafSearchDocument.fromScheduleItem(
+                        item = domain.copy(title = occ.title),
+                        displayZone = zoneId,
+                        overrideDate = occDate,
+                    )
+                    if (!parsedQuery.matches(doc)) return@mapNotNull null
+                    val label = if (occ.isAllDay) {
+                        "${occDate.format(dateFmt)} • All day"
+                    } else {
+                        occ.startInstant.atZone(zoneId).format(dateTimeFmt)
+                    }
+                    CalendarDayEntryUi(
+                        itemId = occ.itemId,
+                        title = PlainTextSanitizer.sanitize(occ.title),
+                        kind = occ.kind,
+                        timeLabel = label,
+                        sortEpochMs = occ.startInstant.toEpochMilli(),
+                        isCompleted = occ.isCompleted,
+                        isPinned = domain.isFlagged,
+                    )
+                }
             }
-            CalendarDayEntryUi(
-                itemId = domain.id,
-                title = PlainTextSanitizer.sanitize(domain.title),
-                kind = domain.kind,
-                timeLabel = label,
-                sortEpochMs = start?.toEpochMilli() ?: Long.MAX_VALUE,
-                isCompleted = domain.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED,
-                isPinned = domain.isFlagged,
-            )
+            occurrences
         }.let { list -> activeSort.sortList(list, { it.title }, { it.sortEpochMs }) }
 
         CalendarUiState(
@@ -303,9 +341,13 @@ class CalendarViewModel @Inject constructor(
         selectedDate.value = today
     }
 
-    fun onMarkCompleted(itemId: String) {
+    fun onMarkCompleted(itemId: String, occurrenceEpochMs: Long? = null) {
         viewModelScope.launch {
-            scheduleItemDao.markCompleted(itemId, Instant.now().toEpochMilli())
+            scheduleItemDao.completeItemOrOccurrence(
+                id = itemId,
+                completedAtMs = Instant.now().toEpochMilli(),
+                occurrenceEpochMs = occurrenceEpochMs,
+            )
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
             immediateAlarmCoordinator.rescheduleAllNow()
         }

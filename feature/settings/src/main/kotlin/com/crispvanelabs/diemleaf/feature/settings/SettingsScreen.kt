@@ -135,8 +135,8 @@ private enum class SettingsMenuSection(
         searchKeywords = "shortcut keys keyboard hotkeys customize change bind clear reset vanilla unassigned",
     ),
     ZERO_PII_PRIVACY(
-        title = "Zero-PII Local-First Privacy",
-        searchKeywords = "zero-pii local-first privacy offline zero internet permission no analytics",
+        title = "Local-First Privacy",
+        searchKeywords = "local-first privacy offline zero internet permission no analytics provider cloud folder",
     ),
 }
 
@@ -424,7 +424,7 @@ fun SettingsScreen(
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
-                                            text = "Single-instance folders: Calendar_Diemleaf/ (${state.vaultSync.calendarFileCount} files) • Reminders_Diemleaf/ (${state.vaultSync.reminderFileCount} files) • Unscheduled_Diemleaf/ (${state.vaultSync.unscheduledFileCount} files) • Settings_Diemleaf/settings.md\nBi-directional live sync active (${state.vaultSync.lastPollMicros} us check) — checks and reuses existing local or Google Drive, OneDrive, Dropbox, or iCloud Drive folders without duplicating.",
+                                            text = "Single-instance folders: Calendar_Diemleaf/ (${state.vaultSync.calendarFileCount} files) • Reminders_Diemleaf/ (${state.vaultSync.reminderFileCount} files) • Unscheduled_Diemleaf/ (${state.vaultSync.unscheduledFileCount} files) • Settings_Diemleaf/settings.md\nBi-directional live sync active (${state.vaultSync.lastPollMicros} us check) — checks and reuses existing local or Google Drive, OneDrive, Dropbox, or iCloud Drive folders without duplicating.\nA cloud-backed folder may sync these Markdown files remotely under that provider's terms. Uninstalling Diemleaf does not necessarily delete provider copies.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -547,7 +547,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ZERO_PII_PRIVACY -> {
                                         Text(
-                                            text = "Diemleaf operates 100% offline with zero INTERNET permission. Your events, reminders, unscheduled notes, and search queries never leave your device, and no analytics or ad SDKs are included.",
+                                            text = "Diemleaf stores your data locally by default and has no INTERNET permission, accounts, analytics, or ad SDKs. If you choose a folder backed by a cloud document provider, the provider may sync your Markdown files remotely under its own terms. Switching back to the local vault or uninstalling Diemleaf does not necessarily delete files already stored by that provider.",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -662,7 +662,7 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.PRIVACY_SECURITY -> {
                                         Text(
-                                            text = "1. OS-Enforced Zero-Network Air-Gap: Diemleaf omits android.permission.INTERNET completely. Zero personal information, calendar events, reminders, search queries, crash logs, or advertising identifiers are ever transmitted.",
+                                            text = "1. No direct app networking: Diemleaf omits android.permission.INTERNET and includes no analytics or ad SDKs. If you choose a cloud-backed document-provider folder, that provider may sync your Markdown files remotely under its own terms; Diemleaf cannot control provider retention or copies.",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                         Text(
@@ -736,14 +736,14 @@ fun SettingsScreen(
 
                                     SettingsMenuSection.ABOUT -> {
                                         Text(
-                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc26)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork Permissions: None (100% Offline Local-First)",
+                                            text = "Diemleaf — Integrated Plain-Text Calendar & Reminders\nVersion: 1.0.0 (Build rc26)\nPackage: com.crispvanelabs.diemleaf\nTarget Platform: Android 16 (API 36, minSdk 26)\nStorage Engine: Bi-Directional Single-Instance Markdown Vault + Local Room SQLite\nNetwork: No INTERNET permission; an optional provider-backed SAF folder may sync files remotely.",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
 
                                     SettingsMenuSection.REPORT_CONCERN -> {
                                         Text(
-                                            text = "Because Diemleaf operates 100% offline with zero network permissions, concerns and feedback are never auto-transmitted from your device.",
+                                            text = "Diemleaf has no direct network permission; concerns and feedback are not automatically transmitted from your device.",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                         Text(
