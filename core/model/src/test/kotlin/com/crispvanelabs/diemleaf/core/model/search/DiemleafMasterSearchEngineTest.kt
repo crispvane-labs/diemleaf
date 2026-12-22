@@ -82,6 +82,16 @@ class DiemleafMasterSearchEngineTest {
             "Alpha" to 300L,
             "Mango" to 100L,
         )
+        assertEquals(DiemleafSortOption.DATE_TIME_ASCENDING, DiemleafSortOption.entries[0])
+        assertEquals(DiemleafSortOption.DATE_TIME_DESCENDING, DiemleafSortOption.entries[1])
+        assertEquals(
+            listOf("Mango", "Zebra", "Alpha"),
+            DiemleafSortOption.DATE_TIME_ASCENDING.sortList(rows, { it.first }, { it.second }).map { it.first },
+        )
+        assertEquals(
+            listOf("Alpha", "Zebra", "Mango"),
+            DiemleafSortOption.DATE_TIME_DESCENDING.sortList(rows, { it.first }, { it.second }).map { it.first },
+        )
         assertEquals(
             listOf("Alpha", "Mango", "Zebra"),
             DiemleafSortOption.A_TO_Z.sortList(rows, { it.first }, { it.second }).map { it.first },

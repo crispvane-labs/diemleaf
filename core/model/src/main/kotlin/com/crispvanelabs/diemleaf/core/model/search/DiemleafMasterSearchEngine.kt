@@ -12,13 +12,22 @@ import java.util.Locale
 
 /**
  * Sorting options across Calendar, Reminders, Integrated, Today, Pinned, and Unscheduled views:
- * - Alphabetical: A to Z (Smallest to Largest) / Z to A (Largest to Smallest)
+ * - Date/Time: Date/Time Ascending / Date/Time Descending (top two options)
  * - Recency & Chronological: Oldest to Newest / Newest to Oldest
+ * - Alphabetical: A to Z (Smallest to Largest) / Z to A (Largest to Smallest)
  */
 enum class DiemleafSortOption(
     val shortLabel: String,
     val menuLabel: String,
 ) {
+    DATE_TIME_ASCENDING(
+        shortLabel = "Date/Time ↑",
+        menuLabel = "Date/Time Ascending",
+    ),
+    DATE_TIME_DESCENDING(
+        shortLabel = "Date/Time ↓",
+        menuLabel = "Date/Time Descending",
+    ),
     OLDEST_TO_NEWEST(
         shortLabel = "Oldest -> Newest",
         menuLabel = "Oldest to Newest (Smallest to Largest Date)",
@@ -41,6 +50,14 @@ enum class DiemleafSortOption(
         titleSelector: (T) -> String,
         epochMillisSelector: (T) -> Long,
     ): List<T> = when (this) {
+        DATE_TIME_ASCENDING, OLDEST_TO_NEWEST -> items.sortedWith(
+            compareBy<T> { epochMillisSelector(it) }
+                .thenBy { titleSelector(it).trim().lowercase(Locale.ROOT) },
+        )
+        DATE_TIME_DESCENDING, NEWEST_TO_OLDEST -> items.sortedWith(
+            compareByDescending<T> { epochMillisSelector(it) }
+                .thenBy { titleSelector(it).trim().lowercase(Locale.ROOT) },
+        )
         A_TO_Z -> items.sortedWith(
             compareBy<T> { titleSelector(it).trim().lowercase(Locale.ROOT) }
                 .thenBy { epochMillisSelector(it) },
@@ -48,14 +65,6 @@ enum class DiemleafSortOption(
         Z_TO_A -> items.sortedWith(
             compareByDescending<T> { titleSelector(it).trim().lowercase(Locale.ROOT) }
                 .thenByDescending { epochMillisSelector(it) },
-        )
-        OLDEST_TO_NEWEST -> items.sortedWith(
-            compareBy<T> { epochMillisSelector(it) }
-                .thenBy { titleSelector(it).trim().lowercase(Locale.ROOT) },
-        )
-        NEWEST_TO_OLDEST -> items.sortedWith(
-            compareByDescending<T> { epochMillisSelector(it) }
-                .thenBy { titleSelector(it).trim().lowercase(Locale.ROOT) },
         )
     }
 }
