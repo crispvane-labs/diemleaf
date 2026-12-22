@@ -138,6 +138,7 @@ fun PinnedListScreen(
     onOpenReminder: (String) -> Unit = {},
     searchQuery: String = "",
     sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
+    onSortOptionSelected: ((DiemleafSortOption) -> Unit)? = null,
     scope: TabFilterScope = TabFilterScope.INTEGRATED_ALL,
     modifier: Modifier = Modifier,
     viewModel: PinnedListViewModel = hiltViewModel(),
@@ -205,6 +206,7 @@ fun PinnedListScreen(
                             },
                             onClick = {
                                 pinnedSortOption = option
+                                onSortOptionSelected?.invoke(option)
                                 pinnedSortMenuExpanded = false
                             },
                         )

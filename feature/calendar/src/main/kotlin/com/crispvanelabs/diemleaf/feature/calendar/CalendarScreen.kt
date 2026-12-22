@@ -79,14 +79,23 @@ fun CalendarScreen(
     searchQuery: String = "",
     isSearchMode: Boolean = false,
     sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
+    isCalendarListView: Boolean? = null,
+    onCalendarListViewChanged: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    LaunchedEffect(isCalendarListView) {
+        if (isCalendarListView != null) {
+            viewModel.setCalendarListView(isCalendarListView)
+        }
+    }
+
     LaunchedEffect(todayJumpSignal) {
         if (todayJumpSignal > 0) {
             viewModel.onJumpToday()
+            onCalendarListViewChanged?.invoke(false)
         }
     }
 
@@ -130,7 +139,11 @@ fun CalendarScreen(
                 DiemleafTapOutlinedButton(
                     label = "Calendar List",
                     selected = state.isCalendarListView,
-                    onClick = viewModel::onToggleCalendarListView,
+                    onClick = {
+                        val next = !state.isCalendarListView
+                        viewModel.setCalendarListView(next)
+                        onCalendarListViewChanged?.invoke(next)
+                    },
                     textStyle = MaterialTheme.typography.titleMedium,
                     leadingIcon = {
                         Icon(

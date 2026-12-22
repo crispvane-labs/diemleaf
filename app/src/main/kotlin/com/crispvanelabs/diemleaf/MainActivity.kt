@@ -76,9 +76,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.dao.TagSummaryRow
+import com.crispvanelabs.diemleaf.core.datastore.DiemleafTabId
+import com.crispvanelabs.diemleaf.core.datastore.DiemleafUiPreferences
+import com.crispvanelabs.diemleaf.core.datastore.PersistedTabFilterOverlay
 import com.crispvanelabs.diemleaf.core.datastore.ShortcutPreferencesRepository
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
+import com.crispvanelabs.diemleaf.core.datastore.UiStatePreferencesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.ActiveToolbarButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafShortcutKeyMatcher
@@ -118,13 +122,49 @@ import javax.inject.Inject
 @HiltViewModel
 class MainShellViewModel @Inject constructor(
     scheduleItemDao: ScheduleItemDao,
+    private val uiStatePreferences: UiStatePreferencesRepository,
 ) : ViewModel() {
+    val uiPreferences: StateFlow<DiemleafUiPreferences> = uiStatePreferences.uiPreferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiemleafUiPreferences())
+
     val allTagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeAllTagSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val calendarTagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeCalendarTagSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val reminderTagSummaries: StateFlow<List<TagSummaryRow>> = scheduleItemDao.observeReminderTagSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setActiveTab(tab: DiemleafTabId) {
+        viewModelScope.launch { uiStatePreferences.setActiveTab(tab) }
+    }
+
+    fun setCalendarListView(enabled: Boolean) {
+        viewModelScope.launch { uiStatePreferences.setCalendarListView(enabled) }
+    }
+
+    fun setTabSortOption(tab: DiemleafTabId, sortOption: DiemleafSortOption) {
+        viewModelScope.launch { uiStatePreferences.setTabSortOption(tab, sortOption) }
+    }
+
+    fun setTabTagFilter(tab: DiemleafTabId, tag: String?) {
+        viewModelScope.launch { uiStatePreferences.setTabTagFilter(tab, tag) }
+    }
+
+    fun setTabFilterOverlay(tab: DiemleafTabId, overlay: PersistedTabFilterOverlay) {
+        viewModelScope.launch { uiStatePreferences.setTabFilterOverlay(tab, overlay) }
+    }
+
+    fun clearTabFilter(tab: DiemleafTabId) {
+        viewModelScope.launch { uiStatePreferences.clearTabFilter(tab) }
+    }
+
+    fun setPinnedSortOption(sortOption: DiemleafSortOption) {
+        viewModelScope.launch { uiStatePreferences.setPinnedSortOption(sortOption) }
+    }
+
+    fun setTagsSortOption(sortOption: DiemleafSortOption) {
+        viewModelScope.launch { uiStatePreferences.setTagsSortOption(sortOption) }
+    }
 }
 
 data class PendingWidgetNavigation(
@@ -286,12 +326,17 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class PrimaryTab(
+    val tabId: DiemleafTabId,
     val labelRes: Int,
     val icon: ImageVector,
 ) {
-    CALENDAR(R.string.nav_calendar, Icons.Outlined.CalendarMonth),
-    REMINDERS(R.string.nav_reminders, Icons.Outlined.CheckCircle),
-    INTEGRATED(R.string.nav_integrated, Icons.AutoMirrored.Outlined.EventNote),
+    CALENDAR(DiemleafTabId.CALENDAR, R.string.nav_calendar, Icons.Outlined.CalendarMonth),
+    REMINDERS(DiemleafTabId.REMINDERS, R.string.nav_reminders, Icons.Outlined.CheckCircle),
+    INTEGRATED(DiemleafTabId.INTEGRATED, R.string.nav_integrated, Icons.AutoMirrored.Outlined.EventNote);
+
+    companion object {
+        fun fromId(id: DiemleafTabId): PrimaryTab = entries.first { it.tabId == id }
+    }
 }
 
 private enum class FilterOverlayView {
@@ -300,7 +345,24 @@ private enum class FilterOverlayView {
     TODAY,
     UNSCHEDULED,
     TAGS,
-    SETTINGS,
+    SETTINGS;
+
+    fun toPersistedOrNull(): PersistedTabFilterOverlay? = when (this) {
+        NONE -> PersistedTabFilterOverlay.NONE
+        PINNED -> PersistedTabFilterOverlay.PINNED
+        TODAY -> PersistedTabFilterOverlay.TODAY
+        UNSCHEDULED -> PersistedTabFilterOverlay.UNSCHEDULED
+        TAGS, SETTINGS -> null
+    }
+
+    companion object {
+        fun fromPersisted(persisted: PersistedTabFilterOverlay): FilterOverlayView = when (persisted) {
+            PersistedTabFilterOverlay.NONE -> NONE
+            PersistedTabFilterOverlay.PINNED -> PINNED
+            PersistedTabFilterOverlay.TODAY -> TODAY
+            PersistedTabFilterOverlay.UNSCHEDULED -> UNSCHEDULED
+        }
+    }
 }
 
 @Composable
@@ -316,6 +378,7 @@ private fun DiemleafAppShell(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val uiPrefs by shellViewModel.uiPreferences.collectAsStateWithLifecycle()
     val allTagSummaries by shellViewModel.allTagSummaries.collectAsStateWithLifecycle()
     val calendarTagSummaries by shellViewModel.calendarTagSummaries.collectAsStateWithLifecycle()
     val reminderTagSummaries by shellViewModel.reminderTagSummaries.collectAsStateWithLifecycle()
@@ -336,8 +399,21 @@ private fun DiemleafAppShell(
         }
     }
 
-    var activeTab by rememberSaveable { mutableStateOf(PrimaryTab.CALENDAR) }
-    var activeOverlay by rememberSaveable { mutableStateOf(FilterOverlayView.NONE) }
+    val activeTab = PrimaryTab.fromId(uiPrefs.activeTab)
+    val activeTabPrefs = uiPrefs.forTab(activeTab.tabId)
+    var transientOverlay by rememberSaveable { mutableStateOf<FilterOverlayView?>(null) }
+    val activeOverlay = transientOverlay ?: FilterOverlayView.fromPersisted(activeTabPrefs.filterOverlay)
+
+    fun setOverlay(next: FilterOverlayView) {
+        val persisted = next.toPersistedOrNull()
+        if (persisted != null) {
+            transientOverlay = null
+            shellViewModel.setTabFilterOverlay(activeTab.tabId, persisted)
+        } else {
+            transientOverlay = next
+        }
+    }
+
     var activeToolbarButton by rememberSaveable { mutableStateOf(ActiveToolbarButton.NONE) }
 
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
@@ -349,20 +425,16 @@ private fun DiemleafAppShell(
     var editingReminderId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var calendarTodayJumpSignal by rememberSaveable { mutableIntStateOf(0) }
-    var calendarTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var remindersTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var integratedTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val calendarTagFilter = uiPrefs.calendar.selectedTagFilter
+    val remindersTagFilter = uiPrefs.reminders.selectedTagFilter
+    val integratedTagFilter = uiPrefs.integrated.selectedTagFilter
 
     val activeFilterScope = when (activeTab) {
         PrimaryTab.CALENDAR -> TabFilterScope.CALENDAR_ONLY
         PrimaryTab.REMINDERS -> TabFilterScope.REMINDERS_ONLY
         PrimaryTab.INTEGRATED -> TabFilterScope.INTEGRATED_ALL
     }
-    val activeTagFilterForTab = when (activeTab) {
-        PrimaryTab.CALENDAR -> calendarTagFilter
-        PrimaryTab.REMINDERS -> remindersTagFilter
-        PrimaryTab.INTEGRATED -> integratedTagFilter
-    }
+    val activeTagFilterForTab = activeTabPrefs.selectedTagFilter
     val scopedTagSummaries = when (activeTab) {
         PrimaryTab.CALENDAR -> calendarTagSummaries
         PrimaryTab.REMINDERS -> reminderTagSummaries
@@ -370,7 +442,19 @@ private fun DiemleafAppShell(
     }
 
     var masterSearchQuery by rememberSaveable { mutableStateOf("") }
-    var activeSortOption by rememberSaveable { mutableStateOf(DiemleafSortOption.OLDEST_TO_NEWEST) }
+    val activeSortOption = activeTabPrefs.sortOption
+
+    LaunchedEffect(activeTab, activeOverlay, activeTagFilterForTab) {
+        if (activeToolbarButton != ActiveToolbarButton.SEARCH &&
+            activeToolbarButton != ActiveToolbarButton.SORT
+        ) {
+            activeToolbarButton = when {
+                activeOverlay == FilterOverlayView.SETTINGS -> ActiveToolbarButton.SETTINGS
+                activeOverlay != FilterOverlayView.NONE || activeTagFilterForTab != null -> ActiveToolbarButton.FILTER
+                else -> ActiveToolbarButton.NONE
+            }
+        }
+    }
 
     LaunchedEffect(pendingWidgetNavigation?.token) {
         val nav = pendingWidgetNavigation ?: return@LaunchedEffect
@@ -381,35 +465,38 @@ private fun DiemleafAppShell(
                 showQuickAdd = true
             }
             DiemleafWidgetDestinations.CALENDAR -> {
-                activeTab = PrimaryTab.CALENDAR
-                activeOverlay = FilterOverlayView.NONE
+                transientOverlay = null
+                shellViewModel.setActiveTab(DiemleafTabId.CALENDAR)
+                shellViewModel.setTabFilterOverlay(DiemleafTabId.CALENDAR, PersistedTabFilterOverlay.NONE)
                 activeToolbarButton = ActiveToolbarButton.NONE
                 showQuickAdd = false
             }
             DiemleafWidgetDestinations.REMINDERS -> {
-                activeTab = PrimaryTab.REMINDERS
-                activeOverlay = FilterOverlayView.NONE
+                transientOverlay = null
+                shellViewModel.setActiveTab(DiemleafTabId.REMINDERS)
+                shellViewModel.setTabFilterOverlay(DiemleafTabId.REMINDERS, PersistedTabFilterOverlay.NONE)
                 activeToolbarButton = ActiveToolbarButton.NONE
                 showQuickAdd = false
             }
             DiemleafWidgetDestinations.INTEGRATED -> {
-                activeTab = PrimaryTab.INTEGRATED
-                activeOverlay = FilterOverlayView.NONE
+                transientOverlay = null
+                shellViewModel.setActiveTab(DiemleafTabId.INTEGRATED)
+                shellViewModel.setTabFilterOverlay(DiemleafTabId.INTEGRATED, PersistedTabFilterOverlay.NONE)
                 activeToolbarButton = ActiveToolbarButton.NONE
                 showQuickAdd = false
             }
             DiemleafWidgetDestinations.UNSCHEDULED -> {
-                activeOverlay = FilterOverlayView.UNSCHEDULED
+                setOverlay(FilterOverlayView.UNSCHEDULED)
                 activeToolbarButton = ActiveToolbarButton.FILTER
                 showQuickAdd = false
             }
             DiemleafWidgetDestinations.PINNED -> {
-                activeOverlay = FilterOverlayView.PINNED
+                setOverlay(FilterOverlayView.PINNED)
                 activeToolbarButton = ActiveToolbarButton.FILTER
                 showQuickAdd = false
             }
             DiemleafWidgetDestinations.TODAY -> {
-                activeOverlay = FilterOverlayView.TODAY
+                setOverlay(FilterOverlayView.TODAY)
                 activeToolbarButton = ActiveToolbarButton.FILTER
                 showQuickAdd = false
             }
@@ -431,18 +518,18 @@ private fun DiemleafAppShell(
                 ?: return@onPreviewKeyEvent false
             when (matched) {
                 DiemleafShortcutAction.TAB_CALENDAR -> {
-                    activeTab = PrimaryTab.CALENDAR
-                    activeOverlay = FilterOverlayView.NONE
+                    transientOverlay = null
+                    shellViewModel.setActiveTab(DiemleafTabId.CALENDAR)
                     activeToolbarButton = ActiveToolbarButton.NONE
                 }
                 DiemleafShortcutAction.TAB_REMINDERS -> {
-                    activeTab = PrimaryTab.REMINDERS
-                    activeOverlay = FilterOverlayView.NONE
+                    transientOverlay = null
+                    shellViewModel.setActiveTab(DiemleafTabId.REMINDERS)
                     activeToolbarButton = ActiveToolbarButton.NONE
                 }
                 DiemleafShortcutAction.TAB_INTEGRATED -> {
-                    activeTab = PrimaryTab.INTEGRATED
-                    activeOverlay = FilterOverlayView.NONE
+                    transientOverlay = null
+                    shellViewModel.setActiveTab(DiemleafTabId.INTEGRATED)
                     activeToolbarButton = ActiveToolbarButton.NONE
                 }
                 DiemleafShortcutAction.OPEN_QUICK_ADD -> {
@@ -454,23 +541,23 @@ private fun DiemleafAppShell(
                     activeToolbarButton = ActiveToolbarButton.FILTER
                 }
                 DiemleafShortcutAction.FILTER_TODAY -> {
-                    activeOverlay = FilterOverlayView.TODAY
+                    setOverlay(FilterOverlayView.TODAY)
                     activeToolbarButton = ActiveToolbarButton.FILTER
                 }
                 DiemleafShortcutAction.FILTER_PINNED -> {
-                    activeOverlay = FilterOverlayView.PINNED
+                    setOverlay(FilterOverlayView.PINNED)
                     activeToolbarButton = ActiveToolbarButton.FILTER
                 }
                 DiemleafShortcutAction.FILTER_TAGS -> {
-                    activeOverlay = FilterOverlayView.TAGS
+                    setOverlay(FilterOverlayView.TAGS)
                     activeToolbarButton = ActiveToolbarButton.FILTER
                 }
                 DiemleafShortcutAction.FILTER_UNSCHEDULED -> {
-                    activeOverlay = FilterOverlayView.UNSCHEDULED
+                    setOverlay(FilterOverlayView.UNSCHEDULED)
                     activeToolbarButton = ActiveToolbarButton.FILTER
                 }
                 DiemleafShortcutAction.OPEN_SEARCH -> {
-                    activeOverlay = FilterOverlayView.NONE
+                    transientOverlay = null
                     activeToolbarButton = if (activeToolbarButton == ActiveToolbarButton.SEARCH) {
                         ActiveToolbarButton.NONE
                     } else {
@@ -482,12 +569,12 @@ private fun DiemleafAppShell(
                 }
                 DiemleafShortcutAction.OPEN_SETTINGS -> {
                     settingsInitialSection = null
-                    activeOverlay = FilterOverlayView.SETTINGS
+                    setOverlay(FilterOverlayView.SETTINGS)
                     activeToolbarButton = ActiveToolbarButton.SETTINGS
                 }
                 DiemleafShortcutAction.OPEN_HELP -> {
                     settingsInitialSection = "HELP"
-                    activeOverlay = FilterOverlayView.SETTINGS
+                    setOverlay(FilterOverlayView.SETTINGS)
                     activeToolbarButton = ActiveToolbarButton.SETTINGS
                 }
                 DiemleafShortcutAction.TOGGLE_THEME -> {
@@ -513,11 +600,11 @@ private fun DiemleafAppShell(
                     searchQuery = masterSearchQuery,
                     sortOption = activeSortOption,
                     onSelectActiveButton = { nextBtn ->
-                        if (activeOverlay == FilterOverlayView.SETTINGS && nextBtn != ActiveToolbarButton.SETTINGS) {
-                            activeOverlay = FilterOverlayView.NONE
+                        if (transientOverlay == FilterOverlayView.SETTINGS && nextBtn != ActiveToolbarButton.SETTINGS) {
+                            transientOverlay = null
                         }
-                        if (activeOverlay == FilterOverlayView.TAGS && nextBtn != ActiveToolbarButton.FILTER) {
-                            activeOverlay = FilterOverlayView.NONE
+                        if (transientOverlay == FilterOverlayView.TAGS && nextBtn != ActiveToolbarButton.FILTER) {
+                            transientOverlay = null
                         }
                         activeToolbarButton = nextBtn
                     },
@@ -526,63 +613,59 @@ private fun DiemleafAppShell(
                             calendarTodayJumpSignal++
                             activeToolbarButton = ActiveToolbarButton.FILTER
                         } else if (activeTab == PrimaryTab.CALENDAR && activeOverlay != FilterOverlayView.TODAY) {
-                            activeOverlay = FilterOverlayView.NONE
+                            setOverlay(FilterOverlayView.NONE)
                             calendarTodayJumpSignal++
                             activeToolbarButton = ActiveToolbarButton.FILTER
                         } else {
                             if (activeOverlay == FilterOverlayView.TODAY) {
-                                activeOverlay = FilterOverlayView.NONE
+                                setOverlay(FilterOverlayView.NONE)
                                 activeToolbarButton = ActiveToolbarButton.NONE
                             } else {
-                                activeOverlay = FilterOverlayView.TODAY
+                                setOverlay(FilterOverlayView.TODAY)
                                 activeToolbarButton = ActiveToolbarButton.FILTER
                             }
                         }
                     },
                     onPinnedClick = {
                         if (activeOverlay == FilterOverlayView.PINNED) {
-                            activeOverlay = FilterOverlayView.NONE
+                            setOverlay(FilterOverlayView.NONE)
                             activeToolbarButton = ActiveToolbarButton.NONE
                         } else {
-                            activeOverlay = FilterOverlayView.PINNED
+                            setOverlay(FilterOverlayView.PINNED)
                             activeToolbarButton = ActiveToolbarButton.FILTER
                         }
                     },
                     onTagsClick = {
-                        activeOverlay = FilterOverlayView.TAGS
+                        setOverlay(FilterOverlayView.TAGS)
                         activeToolbarButton = ActiveToolbarButton.FILTER
                     },
                     onUnscheduledClick = {
                         if (activeOverlay == FilterOverlayView.UNSCHEDULED) {
-                            activeOverlay = FilterOverlayView.NONE
+                            setOverlay(FilterOverlayView.NONE)
                             activeToolbarButton = ActiveToolbarButton.NONE
                         } else {
-                            activeOverlay = FilterOverlayView.UNSCHEDULED
+                            setOverlay(FilterOverlayView.UNSCHEDULED)
                             activeToolbarButton = ActiveToolbarButton.FILTER
                         }
                     },
                     onClearFilter = {
-                        activeOverlay = FilterOverlayView.NONE
-                        when (activeTab) {
-                            PrimaryTab.CALENDAR -> calendarTagFilter = null
-                            PrimaryTab.REMINDERS -> remindersTagFilter = null
-                            PrimaryTab.INTEGRATED -> integratedTagFilter = null
-                        }
+                        transientOverlay = null
+                        shellViewModel.clearTabFilter(activeTab.tabId)
                         activeToolbarButton = ActiveToolbarButton.NONE
                     },
                     onSearchQueryChanged = { nextQuery ->
                         masterSearchQuery = nextQuery
                     },
                     onSortOptionSelected = { nextSort ->
-                        activeSortOption = nextSort
+                        shellViewModel.setTabSortOption(activeTab.tabId, nextSort)
                         activeToolbarButton = ActiveToolbarButton.SORT
                     },
                     onSettingsClick = {
                         if (activeOverlay == FilterOverlayView.SETTINGS) {
-                            activeOverlay = FilterOverlayView.NONE
+                            transientOverlay = null
                             activeToolbarButton = ActiveToolbarButton.NONE
                         } else {
-                            activeOverlay = FilterOverlayView.SETTINGS
+                            setOverlay(FilterOverlayView.SETTINGS)
                             activeToolbarButton = ActiveToolbarButton.SETTINGS
                         }
                     },
@@ -658,9 +741,10 @@ private fun DiemleafAppShell(
                     showQuickAdd = true
                 },
                 onSelectTab = { tab ->
-                    activeTab = tab
-                    activeOverlay = FilterOverlayView.NONE
+                    transientOverlay = null
+                    shellViewModel.setActiveTab(tab.tabId)
                     if (activeToolbarButton == ActiveToolbarButton.SETTINGS ||
+                        activeToolbarButton == ActiveToolbarButton.SORT ||
                         activeToolbarButton == ActiveToolbarButton.FILTER
                     ) {
                         activeToolbarButton = ActiveToolbarButton.NONE
@@ -678,7 +762,7 @@ private fun DiemleafAppShell(
                 FilterOverlayView.SETTINGS -> SettingsScreen(
                     onBack = {
                         settingsInitialSection = null
-                        activeOverlay = FilterOverlayView.NONE
+                        transientOverlay = null
                         activeToolbarButton = ActiveToolbarButton.NONE
                     },
                     initialExpandedSection = settingsInitialSection,
@@ -688,20 +772,18 @@ private fun DiemleafAppShell(
                     tagSummaries = scopedTagSummaries,
                     selectedTagFilter = activeTagFilterForTab,
                     onSelectTagFilter = { picked ->
-                        when (activeTab) {
-                            PrimaryTab.CALENDAR -> calendarTagFilter = picked
-                            PrimaryTab.REMINDERS -> remindersTagFilter = picked
-                            PrimaryTab.INTEGRATED -> integratedTagFilter = picked
-                        }
+                        shellViewModel.setTabTagFilter(activeTab.tabId, picked)
                     },
                     onBack = {
-                        activeOverlay = FilterOverlayView.NONE
+                        transientOverlay = null
                         activeToolbarButton = if (activeTagFilterForTab != null) {
                             ActiveToolbarButton.FILTER
                         } else {
                             ActiveToolbarButton.NONE
                         }
                     },
+                    sortOption = uiPrefs.tagsSortOption,
+                    onSortOptionSelected = shellViewModel::setTagsSortOption,
                     modifier = Modifier.fillMaxSize(),
                 )
                 FilterOverlayView.PINNED -> PinnedListScreen(
@@ -715,7 +797,8 @@ private fun DiemleafAppShell(
                     },
                     onOpenReminder = { editingReminderId = it },
                     searchQuery = masterSearchQuery,
-                    sortOption = activeSortOption,
+                    sortOption = uiPrefs.pinnedSortOption,
+                    onSortOptionSelected = shellViewModel::setPinnedSortOption,
                     scope = activeFilterScope,
                 )
                 FilterOverlayView.TODAY -> AgendaScreen(
@@ -754,6 +837,8 @@ private fun DiemleafAppShell(
                         searchQuery = masterSearchQuery,
                         isSearchMode = activeToolbarButton == ActiveToolbarButton.SEARCH || masterSearchQuery.isNotBlank(),
                         sortOption = activeSortOption,
+                        isCalendarListView = uiPrefs.isCalendarListView,
+                        onCalendarListViewChanged = shellViewModel::setCalendarListView,
                     )
                     PrimaryTab.REMINDERS -> RemindersScreen(
                         onOpenReminder = { editingReminderId = it },
@@ -788,7 +873,7 @@ private fun DiemleafAppShell(
                 showQuickAdd = false
                 quickAddInitialText = ""
                 quickAddSourceNoteId = null
-                activeOverlay = FilterOverlayView.NONE
+                setOverlay(FilterOverlayView.NONE)
                 activeToolbarButton = ActiveToolbarButton.NONE
                 coroutineScope.launch { DiemleafWidgetUpdater.refreshAll(context) }
             },

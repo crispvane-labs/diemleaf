@@ -59,11 +59,17 @@ fun TagsFullScreenPane(
     selectedTagFilter: String?,
     onSelectTagFilter: (String?) -> Unit,
     onBack: () -> Unit,
+    sortOption: DiemleafSortOption = DiemleafSortOption.A_TO_Z,
+    onSortOptionSelected: ((DiemleafSortOption) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var tagSearchQuery by rememberSaveable { mutableStateOf("") }
-    var tagSortOption by rememberSaveable { mutableStateOf(DiemleafSortOption.A_TO_Z) }
+    var tagSortOption by rememberSaveable { mutableStateOf(sortOption) }
     var sortMenuExpanded by rememberSaveable { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(sortOption) {
+        tagSortOption = sortOption
+    }
 
     val parsedQuery = DiemleafMasterSearchEngine.parse(tagSearchQuery)
     val filteredAndSortedTags = tagSummaries
@@ -158,6 +164,7 @@ fun TagsFullScreenPane(
                             },
                             onClick = {
                                 tagSortOption = option
+                                onSortOptionSelected?.invoke(option)
                                 sortMenuExpanded = false
                             },
                         )
