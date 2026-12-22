@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Edit
@@ -120,6 +121,67 @@ fun CalendarScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!showSearchListOnly) {
+        item(key = "calendar_list_toggle") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DiemleafTapOutlinedButton(
+                    label = "Calendar List",
+                    selected = state.isCalendarListView,
+                    onClick = viewModel::onToggleCalendarListView,
+                    textStyle = MaterialTheme.typography.titleMedium,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ViewList,
+                            contentDescription = null,
+                        )
+                    },
+                )
+            }
+        }
+
+        if (state.isCalendarListView) {
+            item(key = "calendar_list_header") {
+                val activeTagSuffix = state.selectedTag?.let { " • Filtered by #$it" }.orEmpty()
+                Text(
+                    text = "All Calendar Events (${state.globalSearchMatches.size}) • ${state.sortOption.shortLabel}$activeTagSuffix",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .semantics { heading() },
+                )
+            }
+            if (state.globalSearchMatches.isEmpty()) {
+                item(key = "calendar_list_empty") {
+                    Text(
+                        text = if (state.selectedTag != null) {
+                            "No calendar events matching #${state.selectedTag}."
+                        } else {
+                            "No calendar events scheduled yet."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            } else {
+                items(
+                    items = state.globalSearchMatches,
+                    key = { "clist-${it.itemId}-${it.sortEpochMs}" },
+                ) { entry ->
+                    CalendarEntryRowCard(
+                        entry = entry,
+                        onOpenCalendarEvent = onOpenCalendarEvent,
+                        onOpenReminder = onOpenReminder,
+                        onMarkCompleted = viewModel::onMarkCompleted,
+                    )
+                }
+            }
+        } else {
         item(key = "month_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -299,83 +361,14 @@ fun CalendarScreen(
                 items = state.selectedDayEntries,
                 key = { "${it.itemId}-${it.timeLabel}" },
             ) { entry ->
-                val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (isCalendarEvent) {
-                                onOpenCalendarEvent(entry.itemId)
-                            } else {
-                                onOpenReminder(entry.itemId)
-                            }
-                        }
-                        .semantics(mergeDescendants = true) {},
-                    border = DiemleafButtonStyles.crispOutlineBorder(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (entry.kind == ItemKind.EVENT) {
-                            Box(
-                                modifier = Modifier.size(48.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CalendarMonth,
-                                    contentDescription = "Calendar event",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        } else {
-                            Checkbox(
-                                checked = entry.isCompleted,
-                                onCheckedChange = { checked ->
-                                    if (checked) viewModel.onMarkCompleted(entry.itemId)
-                                },
-                                modifier = Modifier.size(48.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = entry.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textDecoration = if (entry.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                            )
-                            Text(
-                                text = entry.timeLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        if (entry.isPinned) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = "Pinned",
-                                tint = PINNED_STAR_YELLOW,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = "Edit item",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 6.dp),
-                        )
-                    }
-                }
+                CalendarEntryRowCard(
+                    entry = entry,
+                    onOpenCalendarEvent = onOpenCalendarEvent,
+                    onOpenReminder = onOpenReminder,
+                    onMarkCompleted = viewModel::onMarkCompleted,
+                )
             }
+        }
         }
         } else {
             item(key = "global_search_header") {
@@ -563,5 +556,90 @@ fun CalendarScreen(
                 )
             },
         )
+    }
+}
+
+@Composable
+private fun CalendarEntryRowCard(
+    entry: CalendarDayEntryUi,
+    onOpenCalendarEvent: (String) -> Unit,
+    onOpenReminder: (String) -> Unit,
+    onMarkCompleted: (String) -> Unit,
+) {
+    val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                if (isCalendarEvent) {
+                    onOpenCalendarEvent(entry.itemId)
+                } else {
+                    onOpenReminder(entry.itemId)
+                }
+            }
+            .semantics(mergeDescendants = true) {},
+        border = DiemleafButtonStyles.crispOutlineBorder(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (entry.kind == ItemKind.EVENT) {
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CalendarMonth,
+                        contentDescription = "Calendar event",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            } else {
+                Checkbox(
+                    checked = entry.isCompleted,
+                    onCheckedChange = { checked ->
+                        if (checked) onMarkCompleted(entry.itemId)
+                    },
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = entry.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textDecoration = if (entry.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                )
+                Text(
+                    text = entry.timeLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (entry.isPinned) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Pinned",
+                    tint = PINNED_STAR_YELLOW,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = "Edit item",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+        }
     }
 }

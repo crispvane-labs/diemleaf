@@ -47,6 +47,7 @@ data class CalendarUiState(
     val displayedMonth: YearMonth = YearMonth.now(),
     val selectedDate: LocalDate = LocalDate.now(),
     val today: LocalDate = LocalDate.now(),
+    val isCalendarListView: Boolean = false,
     val availableTags: List<String> = emptyList(),
     val selectedTag: String? = null,
     val searchQuery: String = "",
@@ -54,6 +55,13 @@ data class CalendarUiState(
     val datesWithItems: Set<LocalDate> = emptySet(),
     val selectedDayEntries: List<CalendarDayEntryUi> = emptyList(),
     val globalSearchMatches: List<CalendarDayEntryUi> = emptyList(),
+)
+
+private data class CalendarFilterControls(
+    val selectedTag: String?,
+    val searchQuery: String,
+    val sortOption: DiemleafSortOption,
+    val isCalendarListView: Boolean,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,6 +79,7 @@ class CalendarViewModel @Inject constructor(
     private val selectedTag = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
     private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
+    private val isCalendarListView = MutableStateFlow(false)
 
     private val monthItemsFlow = combine(
         displayedMonth,
@@ -86,7 +95,15 @@ class CalendarViewModel @Inject constructor(
         selectedTag,
         searchQuery,
         sortOption,
-    ) { tag, query, sort -> Triple(tag, query, sort) }
+        isCalendarListView,
+    ) { tag, query, sort, listView ->
+        CalendarFilterControls(
+            selectedTag = tag,
+            searchQuery = query,
+            sortOption = sort,
+            isCalendarListView = listView,
+        )
+    }
 
     private val dataBundleFlow = combine(
         scheduleItemDao.observeAllTagNames(),
@@ -100,7 +117,11 @@ class CalendarViewModel @Inject constructor(
         filterControlsFlow,
         systemClockMonitor.clockState,
         dataBundleFlow,
-    ) { month, selected, (activeTag, activeQuery, activeSort), clock, (knownTags, items, allScheduled) ->
+    ) { month, selected, controls, clock, (knownTags, items, allScheduled) ->
+        val activeTag = controls.selectedTag
+        val activeQuery = controls.searchQuery
+        val activeSort = controls.sortOption
+        val calendarListActive = controls.isCalendarListView
         val zoneId = clock.zoneId
         val monthStart = ZonedDateTime.of(month.atDay(1), LocalTime.MIN, zoneId).toInstant()
         val monthEnd = ZonedDateTime.of(month.atEndOfMonth(), LocalTime.MAX, zoneId).toInstant()
@@ -187,6 +208,7 @@ class CalendarViewModel @Inject constructor(
             displayedMonth = month,
             selectedDate = selected,
             today = clock.today,
+            isCalendarListView = calendarListActive,
             availableTags = knownTags,
             selectedTag = activeTag,
             searchQuery = activeQuery,
@@ -266,8 +288,17 @@ class CalendarViewModel @Inject constructor(
         sortOption.value = option
     }
 
+    fun onToggleCalendarListView() {
+        isCalendarListView.value = !isCalendarListView.value
+    }
+
+    fun setCalendarListView(enabled: Boolean) {
+        isCalendarListView.value = enabled
+    }
+
     fun onJumpToday() {
         val today = systemClockMonitor.refreshNow().today
+        isCalendarListView.value = false
         displayedMonth.value = YearMonth.from(today)
         selectedDate.value = today
     }
