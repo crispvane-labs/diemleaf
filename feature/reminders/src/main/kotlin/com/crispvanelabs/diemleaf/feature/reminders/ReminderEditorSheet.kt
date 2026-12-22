@@ -442,25 +442,93 @@ fun ReminderEditorSheet(
                 }
             }
 
-            // Pinned button (yellow star when pinned)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Top action row: 'Pinned', 'Delete' (with two-step confirmation), and 'Save' equally spaced
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (state.isPinned) {
                     DiemleafTapOutlinedButton(
                         onClick = viewModel::onTogglePinned,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
                     ) { isActive ->
                         Icon(
                             imageVector = Icons.Filled.Star,
                             contentDescription = "Pinned",
                             tint = if (isActive) androidx.compose.material3.LocalContentColor.current else REMINDER_STAR_YELLOW,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 } else {
                     DiemleafTapOutlinedButton(
                         label = "Pinned",
                         onClick = viewModel::onTogglePinned,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp),
                     )
                 }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    DiemleafTapOutlinedButton(
+                        label = "Delete",
+                        onClick = { showConfirmDeleteMenu = true },
+                        enabled = !state.isBusy,
+                        isDestructive = true,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    )
+                    DropdownMenu(
+                        expanded = showConfirmDeleteMenu,
+                        onDismissRequest = { showConfirmDeleteMenu = false },
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = DiemleafButtonStyles.crispOutlineBorder(),
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Confirm Deletion",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            },
+                            onClick = {
+                                showConfirmDeleteMenu = false
+                                viewModel.onConfirmDelete(onCompleted = onDismiss)
+                            },
+                        )
+                    }
+                }
+
+                DiemleafTapOutlinedButton(
+                    label = if (state.isBusy) "Saving..." else "Save",
+                    onClick = { viewModel.onSave(onCompleted = onDismiss) },
+                    enabled = !state.isBusy,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                )
             }
 
             OutlinedTextField(
@@ -651,56 +719,6 @@ fun ReminderEditorSheet(
                     text = err,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            HorizontalDivider()
-
-            // Near-instant Two-step fail-safe Delete button ("Delete" -> "Confirm Deletion") + Save (identical crisp outline)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    DiemleafTapOutlinedButton(
-                        label = "Delete",
-                        onClick = { showConfirmDeleteMenu = true },
-                        enabled = !state.isBusy,
-                        isDestructive = true,
-                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 50.dp),
-                    )
-                    DropdownMenu(
-                        expanded = showConfirmDeleteMenu,
-                        onDismissRequest = { showConfirmDeleteMenu = false },
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        border = DiemleafButtonStyles.crispOutlineBorder(),
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = "Confirm Deletion",
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            },
-                            onClick = {
-                                showConfirmDeleteMenu = false
-                                viewModel.onConfirmDelete(onCompleted = onDismiss)
-                            },
-                        )
-                    }
-                }
-
-                DiemleafTapOutlinedButton(
-                    label = if (state.isBusy) "Saving..." else "Save",
-                    onClick = { viewModel.onSave(onCompleted = onDismiss) },
-                    enabled = !state.isBusy,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 50.dp),
                 )
             }
 
