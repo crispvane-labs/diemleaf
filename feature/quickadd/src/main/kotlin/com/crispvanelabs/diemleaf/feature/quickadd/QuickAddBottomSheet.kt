@@ -102,34 +102,22 @@ fun QuickAddBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Quick Add",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() },
+                DiemleafTapOutlinedButton(
+                    label = "Back",
+                    onClick = onBackToHomescreen,
                 )
-                // Top-right action buttons: 'Back' and 'Save' (right of 'Back')
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DiemleafTapOutlinedButton(
-                        label = "Back",
-                        onClick = onBackToHomescreen,
-                    )
-                    DiemleafTapOutlinedButton(
-                        label = if (state.isSaving) "Saving..." else "Save",
-                        onClick = { viewModel.onSave(onSaved = onDismiss) },
-                        enabled = !state.isSaving && state.input.trim().isNotEmpty(),
-                    )
-                }
+                DiemleafTapOutlinedButton(
+                    label = if (state.isSaving) "Saving..." else "Save",
+                    onClick = { viewModel.onSave(onSaved = onDismiss) },
+                    enabled = !state.isSaving && state.input.trim().isNotEmpty(),
+                )
             }
 
             OutlinedTextField(
                 value = state.input,
                 onValueChange = { viewModel.onInputChanged(DiemleafPlainText.sanitize(it)) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Event or reminder") },
+                label = { Text("Quick Add") },
                 placeholder = { Text("e.g. Math study repeat daily for five occurrences at 4pm for one hour") },
                 keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                 supportingText = {
