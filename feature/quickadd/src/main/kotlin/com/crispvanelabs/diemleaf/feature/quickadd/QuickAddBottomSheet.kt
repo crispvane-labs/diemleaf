@@ -108,11 +108,21 @@ fun QuickAddBottomSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
-                // Concise top-right 'Back' button
-                DiemleafTapOutlinedButton(
-                    label = "Back",
-                    onClick = onBackToHomescreen,
-                )
+                // Top-right action buttons: 'Back' and 'Save' (right of 'Back')
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DiemleafTapOutlinedButton(
+                        label = "Back",
+                        onClick = onBackToHomescreen,
+                    )
+                    DiemleafTapOutlinedButton(
+                        label = if (state.isSaving) "Saving..." else "Save",
+                        onClick = { viewModel.onSave(onSaved = onDismiss) },
+                        enabled = !state.isSaving && state.input.trim().isNotEmpty(),
+                    )
+                }
             }
 
             OutlinedTextField(
@@ -127,7 +137,7 @@ fun QuickAddBottomSheet(
                     if (draft != null && draft.normalizedInput != draft.rawInput) {
                         Text("Recognized: ${draft.normalizedInput}")
                     } else if (state.input.isNotBlank() && draft?.hasExplicitDateOrTime != true) {
-                        Text("No date or time entered — tapping Save to Diemleaf will save to Unscheduled")
+                        Text("No date or time entered — tapping Save will save to Unscheduled")
                     }
                 },
                 minLines = 2,
@@ -234,13 +244,6 @@ fun QuickAddBottomSheet(
                     }
                 }
             }
-
-            DiemleafTapOutlinedButton(
-                label = if (state.isSaving) "Saving..." else "Save to Diemleaf",
-                onClick = { viewModel.onSave(onSaved = onDismiss) },
-                enabled = !state.isSaving && state.input.trim().isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }

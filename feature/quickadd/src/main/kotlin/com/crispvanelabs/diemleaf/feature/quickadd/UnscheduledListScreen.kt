@@ -176,7 +176,7 @@ fun UnscheduledListScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "Type any text in Quick Add without a date or time and tap \"Save to Diemleaf\" to keep ideas ready for later.",
+                            text = "Type any text in Quick Add without a date or time and tap \"Save\" to keep ideas ready for later.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

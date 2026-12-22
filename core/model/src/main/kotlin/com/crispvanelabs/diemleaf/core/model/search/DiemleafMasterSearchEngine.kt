@@ -1042,7 +1042,7 @@ object DiemleafSearchHelpCatalog {
         "Plain-Text-Only Sanctuary (No Auto-URLs or Graphical Emoji)" to
             "Diemleaf enforces 100% plain UTF-8 text across every field and screen. Web addresses remain inert plain text (never auto-converted into clickable phishing links), and ASCII sequences like ':)' remain literal characters (never auto-converted into graphical emojis or emoticons).",
         "Quick Add, English Number Words & Auto-Unscheduled" to
-            "Type dates, times, durations, and repeat counts in digits or plain English words (for example: 'Biology study tomorrow at two thirty pm for forty five minutes repeat daily for five occurrences'). If you type text without any date or time and tap Save to Diemleaf, your note is saved automatically into Unscheduled (Unscheduled_Diemleaf/).",
+            "Type dates, times, durations, and repeat counts in digits or plain English words (for example: 'Biology study tomorrow at two thirty pm for forty five minutes repeat daily for five occurrences'). If you type text without any date or time and tap Save, your note is saved automatically into Unscheduled (Unscheduled_Diemleaf/).",
         "Set Time Number Pad, Alarms & Live Markdown Sync" to
             "In Set Time, tap the bottom-left keyboard icon to open the numeric keypad with Hour digits auto-highlighted; tap Minutes to auto-highlight Minutes. Audible and vibration alarms play for at most 5 minutes and adjust with your physical volume buttons. Single-instance Markdown folders (Calendar_Diemleaf, Reminders_Diemleaf, Unscheduled_Diemleaf, Settings_Diemleaf) sync bi-directionally with local storage or your chosen cloud folder via Android Storage Access Framework.",
         "What Commands to Type in the Search Box" to
