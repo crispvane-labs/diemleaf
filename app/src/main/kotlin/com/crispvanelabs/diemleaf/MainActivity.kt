@@ -724,7 +724,7 @@ private fun DiemleafAppShell(
                                     contentColor = stopFg,
                                 ),
                             ) {
-                                Text("Stop Alarm")
+                                Text(if (stopAlarmPressed) "✓ Stop Alarm" else "Stop Alarm")
                             }
                         }
                     }
@@ -970,6 +970,13 @@ private fun DiemleafDualBottomBar(
                         .widthIn(min = 160.dp, max = 260.dp)
                         .height(48.dp),
                 ) {
+                    if (quickAddPressed) {
+                        Text(
+                            text = "✓ ",
+                            color = quickAddFg,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                     Icon(
                         imageVector = Icons.Filled.Add,
                         contentDescription = stringResource(R.string.action_quick_add),

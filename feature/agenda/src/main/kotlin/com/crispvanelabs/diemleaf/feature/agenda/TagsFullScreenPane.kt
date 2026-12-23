@@ -252,6 +252,7 @@ fun TagsFullScreenPane(
                         onSelectTagFilter(next)
                     },
                     selected = isSelected,
+                    showActiveTick = false,
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     modifier = Modifier.fillMaxWidth(),

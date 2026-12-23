@@ -3,11 +3,13 @@ package com.crispvanelabs.diemleaf.core.designsystem
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
@@ -65,7 +67,7 @@ fun DiemleafTapOutlinedButton(
         DiemleafButtonStyles.selectableOutlinedButtonColors(isActive)
     }
     val border = DiemleafButtonStyles.selectableOutlineBorder(isActive)
-    val displayLabel = if (isActive) "✓ $label" else label
+    val displayLabel = if (isActive && !label.startsWith("✓")) "✓ $label" else label
 
     OutlinedButton(
         onClick = onClick,
@@ -110,6 +112,7 @@ fun DiemleafTapOutlinedButton(
     selected: Boolean = false,
     enabled: Boolean = true,
     isDestructive: Boolean = false,
+    showActiveTick: Boolean = true,
     shape: Shape = RoundedCornerShape(10.dp),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.(isActive: Boolean) -> Unit,
@@ -134,6 +137,12 @@ fun DiemleafTapOutlinedButton(
         contentPadding = contentPadding,
         modifier = modifier.heightIn(min = 48.dp),
     ) {
+        if (isActive && showActiveTick) {
+            Text(
+                text = "✓ ",
+                fontWeight = FontWeight.Bold,
+            )
+        }
         content(isActive)
     }
 }
@@ -263,7 +272,17 @@ fun DiemleafTapAssistChip(
             trailingIconContentColor = fg,
         ),
         border = DiemleafButtonStyles.selectableOutlineBorder(isPressed),
-        label = label,
+        label = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isPressed) {
+                    Text(
+                        text = "✓ ",
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                label()
+            }
+        },
         leadingIcon = leadingIcon,
         modifier = modifier,
     )
