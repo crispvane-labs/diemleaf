@@ -110,6 +110,14 @@ class AlarmFiredReceiver : BroadcastReceiver() {
             )
         }
 
+        val stopAlarmIntent = NotificationActionReceiver.createPendingIntent(
+            context = context,
+            action = NotificationActionReceiver.ACTION_STOP_ALARM,
+            itemId = itemId,
+            triggerId = triggerId,
+            notificationId = notificationId,
+            requestCode = notificationId * 10 + 5,
+        )
         val dismissIntent = NotificationActionReceiver.createPendingIntent(
             context = context,
             action = NotificationActionReceiver.ACTION_DISMISS_ALARM,
@@ -161,13 +169,13 @@ class AlarmFiredReceiver : BroadcastReceiver() {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicNotification)
             .setDeleteIntent(dismissIntent)
-            .setAutoCancel(true)
+            .setAutoCancel(false)
 
         if (contentPendingIntent != null) {
             builder.setContentIntent(contentPendingIntent)
         }
         if (isAudible) {
-            builder.addAction(0, "Stop Alarm", dismissIntent)
+            builder.addAction(0, "Stop Alarm", stopAlarmIntent)
             builder.addAction(0, "Complete", completeIntent)
             builder.addAction(0, "Snooze 15m", snooze15Intent)
         } else {

@@ -39,7 +39,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, triggerId.toInt())
 
         AudibleAlarmPlayer.stop()
-        NotificationManagerCompat.from(context).cancel(notificationId)
+        if (shouldCancelVisualNotification(action)) {
+            NotificationManagerCompat.from(context).cancel(notificationId)
+        }
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -55,7 +57,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 val nowMs = Instant.now().toEpochMilli()
 
                 when (action) {
-                    ACTION_DISMISS_ALARM -> {
+                    ACTION_STOP_ALARM, ACTION_DISMISS_ALARM -> {
                         alarmTriggerDao.updateState(triggerId, "DISMISSED")
                     }
                     ACTION_COMPLETE -> {
@@ -95,6 +97,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val ACTION_STOP_ALARM = "com.crispvanelabs.diemleaf.ACTION_STOP_ALARM"
         const val ACTION_DISMISS_ALARM = "com.crispvanelabs.diemleaf.ACTION_DISMISS_ALARM"
         const val ACTION_COMPLETE = "com.crispvanelabs.diemleaf.ACTION_COMPLETE"
         const val ACTION_SNOOZE_15M = "com.crispvanelabs.diemleaf.ACTION_SNOOZE_15M"
@@ -102,6 +105,13 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val EXTRA_ITEM_ID = "extra_item_id"
         const val EXTRA_TRIGGER_ID = "extra_trigger_id"
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
+
+        /**
+         * Tapping "Stop Alarm" silences the alarm/vibration only while keeping the visual
+         * notification visible on the lock screen / home screen until the user swipes it away
+         * or taps "Complete" (or Snooze).
+         */
+        fun shouldCancelVisualNotification(action: String): Boolean = action != ACTION_STOP_ALARM
 
         fun createPendingIntent(
             context: Context,
