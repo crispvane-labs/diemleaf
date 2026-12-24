@@ -113,6 +113,17 @@ class QuickAddViewModel @Inject constructor(
         }
     }
 
+    fun onClearInput() {
+        ++parseRequestId
+        _uiState.update {
+            it.copy(
+                input = "",
+                draft = null,
+                userOverrodeKind = false,
+            )
+        }
+    }
+
     fun onKindSelected(kind: ItemKind) {
         _uiState.update { it.copy(selectedKind = kind, userOverrodeKind = true) }
     }

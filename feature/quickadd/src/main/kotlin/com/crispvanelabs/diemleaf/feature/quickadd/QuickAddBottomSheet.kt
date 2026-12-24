@@ -99,17 +99,25 @@ fun QuickAddBottomSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DiemleafTapOutlinedButton(
                     label = "Back",
                     onClick = onBackToHomescreen,
+                    modifier = Modifier.weight(1f),
+                )
+                DiemleafTapOutlinedButton(
+                    label = "Clear",
+                    onClick = viewModel::onClearInput,
+                    enabled = !state.isSaving && state.input.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
                 )
                 DiemleafTapOutlinedButton(
                     label = if (state.isSaving) "Saving..." else "Save",
                     onClick = { viewModel.onSave(onSaved = onDismiss) },
                     enabled = !state.isSaving && state.input.trim().isNotEmpty(),
+                    modifier = Modifier.weight(1f),
                 )
             }
 
