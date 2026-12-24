@@ -55,8 +55,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafDatePickerDialog
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafKeyboardDismissScope
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.designsystem.dismissKeyboardOnOutsideInteraction
 import com.crispvanelabs.diemleaf.core.designsystem.registerDiemleafTextFieldBounds
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapAssistChip
@@ -65,6 +67,8 @@ import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.Priority
 import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -85,7 +89,8 @@ fun QuickAddBottomSheet(
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var alertMenuExpanded by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     DiemleafKeyboardDismissScope { sheetRegistry ->
     ModalBottomSheet(
@@ -139,7 +144,7 @@ fun QuickAddBottomSheet(
                     val draft = state.draft
                     if (draft != null && draft.normalizedInput != draft.rawInput) {
                         Text("Recognized: ${draft.normalizedInput}")
-                    } else if (state.input.isNotBlank() && draft?.hasExplicitDateOrTime != true) {
+                    } else if (state.input.isNotBlank() && !state.hasEffectiveDateOrTime) {
                         Text("No date or time entered — tapping Save will save to Unscheduled")
                     }
                 },
@@ -194,31 +199,38 @@ fun QuickAddBottomSheet(
                 },
             )
 
-            // Live human-in-the-loop preview chips
-            state.draft?.let { draft ->
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    draft.startInstant?.let { start ->
-                        val local = start.atZone(draft.zoneId)
-                        val formatted = if (draft.isAllDay) {
-                            local.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                        } else {
-                            local.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
-                        }
-                        val durationSuffix = draft.endInstant?.let { end ->
-                            val mins = Duration.between(start, end).toMinutes()
-                            if (mins > 0) " (${formatMinutesHuman(mins)})" else ""
-                        }.orEmpty()
-
-                        DiemleafTapAssistChip(
-                            onClick = {},
-                            label = { Text("$formatted$durationSuffix") },
-                            leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
-                        )
+            // Live human-in-the-loop preview & interactive date/time picker chip
+            val effectiveZone = state.effectiveZoneId()
+            val effectiveStart = state.effectiveStartInstant(effectiveZone)
+            val effectiveEnd = state.effectiveEndInstant(effectiveZone)
+            val effectiveIsAllDay = state.effectiveIsAllDay()
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val dateTimeLabel = if (effectiveStart != null) {
+                    val local = effectiveStart.atZone(effectiveZone)
+                    val formatted = if (effectiveIsAllDay) {
+                        local.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                    } else {
+                        local.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
                     }
+                    val durationSuffix = effectiveEnd?.let { end ->
+                        val mins = Duration.between(effectiveStart, end).toMinutes()
+                        if (mins > 0 && state.draft?.endInstant != null) " (${formatMinutesHuman(mins)})" else ""
+                    }.orEmpty()
+                    "$formatted$durationSuffix"
+                } else {
+                    "Pick date & time"
+                }
 
+                DiemleafTapAssistChip(
+                    onClick = { showDatePicker = true },
+                    label = { Text(dateTimeLabel) },
+                    leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Pick date and time") },
+                )
+
+                state.draft?.let { draft ->
                     draft.rrule?.let { rule ->
                         DiemleafTapAssistChip(
                             onClick = {},
@@ -251,6 +263,39 @@ fun QuickAddBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+    }
+
+    if (showDatePicker) {
+        val effectiveZone = state.effectiveZoneId()
+        val initialDate = state.effectiveStartInstant(effectiveZone)
+            ?.atZone(effectiveZone)
+            ?.toLocalDate()
+            ?: LocalDate.now(effectiveZone)
+        DiemleafDatePickerDialog(
+            initialDate = initialDate,
+            onDateSelected = { pickedDate ->
+                viewModel.onManualDateSelected(pickedDate)
+                showDatePicker = false
+                showTimePicker = true
+            },
+            onDismiss = { showDatePicker = false },
+        )
+    }
+
+    if (showTimePicker) {
+        val effectiveZone = state.effectiveZoneId()
+        val initialTime = state.effectiveStartInstant(effectiveZone)
+            ?.atZone(effectiveZone)
+            ?.toLocalTime()
+            ?: LocalTime.now(effectiveZone).withSecond(0).withNano(0)
+        DiemleafSetTimeDialog(
+            initialTime = initialTime,
+            onTimeConfirmed = { pickedTime ->
+                viewModel.onManualTimeSelected(pickedTime)
+                showTimePicker = false
+            },
+            onDismiss = { showTimePicker = false },
+        )
     }
 }
 

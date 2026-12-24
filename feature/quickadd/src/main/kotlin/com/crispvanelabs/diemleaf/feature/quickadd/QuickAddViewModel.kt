@@ -29,7 +29,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
 import javax.inject.Inject
@@ -54,12 +58,48 @@ data class QuickAddUiState(
     val input: String = "",
     val sourceUnscheduledNoteId: String? = null,
     val draft: ParsedDraft? = null,
+    val manualDate: LocalDate? = null,
+    val manualTime: LocalTime? = null,
     val selectedKind: ItemKind = ItemKind.REMINDER,
     val userOverrodeKind: Boolean = false,
     val isPinned: Boolean = false,
     val alertOption: QuickAddAlertOption = QuickAddAlertOption.SILENT_POPUP,
     val isSaving: Boolean = false,
-)
+) {
+    val hasEffectiveDateOrTime: Boolean
+        get() = manualDate != null || manualTime != null || (draft?.hasExplicitDateOrTime == true)
+
+    fun effectiveZoneId(): ZoneId = draft?.zoneId ?: ZoneId.systemDefault()
+
+    fun effectiveIsAllDay(): Boolean =
+        if (manualTime != null) false else (draft?.isAllDay == true && manualDate == null)
+
+    fun effectiveStartInstant(nowZone: ZoneId = effectiveZoneId()): Instant? {
+        val parsedStart = draft?.startInstant
+        if (manualDate == null && manualTime == null) return parsedStart
+        val baseZdt = parsedStart?.atZone(nowZone)
+        val date = manualDate ?: baseZdt?.toLocalDate() ?: LocalDate.now(nowZone)
+        val time = manualTime ?: baseZdt?.toLocalTime() ?: LocalTime.of(9, 0)
+        return ZonedDateTime.of(date, time, nowZone).toInstant()
+    }
+
+    fun effectiveEndInstant(nowZone: ZoneId = effectiveZoneId()): Instant? {
+        val start = effectiveStartInstant(nowZone) ?: return null
+        val parsedStart = draft?.startInstant
+        val parsedEnd = draft?.endInstant
+        if (parsedStart != null && parsedEnd != null) {
+            val duration = Duration.between(parsedStart, parsedEnd)
+            if (!duration.isNegative && !duration.isZero) {
+                return start.plus(duration)
+            }
+        }
+        return if (selectedKind == ItemKind.EVENT && !effectiveIsAllDay()) {
+            start.plusSeconds(3600)
+        } else {
+            null
+        }
+    }
+}
 
 @HiltViewModel
 class QuickAddViewModel @Inject constructor(
@@ -119,9 +159,19 @@ class QuickAddViewModel @Inject constructor(
             it.copy(
                 input = "",
                 draft = null,
+                manualDate = null,
+                manualTime = null,
                 userOverrodeKind = false,
             )
         }
+    }
+
+    fun onManualDateSelected(date: LocalDate) {
+        _uiState.update { it.copy(manualDate = date) }
+    }
+
+    fun onManualTimeSelected(time: LocalTime) {
+        _uiState.update { it.copy(manualTime = time) }
     }
 
     fun onKindSelected(kind: ItemKind) {
@@ -152,8 +202,9 @@ class QuickAddViewModel @Inject constructor(
             try {
                 val draft = state.draft?.takeIf { it.rawInput == trimmedInput }
                     ?: parser.parse(trimmedInput, ZonedDateTime.now())
+                val effectiveState = state.copy(draft = draft)
 
-                if (!draft.hasExplicitDateOrTime) {
+                if (!effectiveState.hasEffectiveDateOrTime) {
                     val targetKind = if (state.selectedKind == ItemKind.EVENT) "EVENT" else "REMINDER"
                     val created = unscheduledNotesRepository.addNote(trimmedInput, targetKind = targetKind)
                     if (created != null) {
@@ -178,16 +229,20 @@ class QuickAddViewModel @Inject constructor(
                     DEFAULT_INBOX_ID
                 }
 
-                val effectiveStart = draft.startInstant ?: if (state.selectedKind == ItemKind.EVENT) {
-                    Instant.now()
-                } else {
-                    null
-                }
-                val effectiveEnd = draft.endInstant ?: if (state.selectedKind == ItemKind.EVENT && effectiveStart != null && !draft.isAllDay) {
-                    effectiveStart.plusSeconds(3600)
-                } else {
-                    null
-                }
+                val effectiveZone = effectiveState.effectiveZoneId()
+                val effectiveIsAllDay = effectiveState.effectiveIsAllDay()
+                val effectiveStart = effectiveState.effectiveStartInstant(effectiveZone)
+                    ?: if (state.selectedKind == ItemKind.EVENT) {
+                        Instant.now()
+                    } else {
+                        null
+                    }
+                val effectiveEnd = effectiveState.effectiveEndInstant(effectiveZone)
+                    ?: if (state.selectedKind == ItemKind.EVENT && effectiveStart != null && !effectiveIsAllDay) {
+                        effectiveStart.plusSeconds(3600)
+                    } else {
+                        null
+                    }
 
                 val selectedMode = state.alertOption.mode
                 val alerts = when {
@@ -209,8 +264,8 @@ class QuickAddViewModel @Inject constructor(
                     title = draft.title,
                     startInstant = effectiveStart,
                     endInstant = effectiveEnd,
-                    zoneId = draft.zoneId,
-                    isAllDay = draft.isAllDay,
+                    zoneId = effectiveZone,
+                    isAllDay = effectiveIsAllDay,
                     rrule = draft.rrule,
                     priority = draft.priority,
                     isFlagged = state.isPinned,
