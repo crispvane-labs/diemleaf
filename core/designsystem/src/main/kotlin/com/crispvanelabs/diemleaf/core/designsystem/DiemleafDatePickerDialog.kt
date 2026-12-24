@@ -217,110 +217,120 @@ fun DiemleafDatePickerDialog(
     )
 
     if (showMonthJumpDialog) {
-        AlertDialog(
-            onDismissRequest = { showMonthJumpDialog = false },
-            title = { Text("Jump to Month", color = MaterialTheme.colorScheme.onSurface) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = monthJumpText,
-                        onValueChange = {
-                            monthJumpText = DiemleafPlainText.sanitize(it)
-                            monthJumpError = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Month (words or number)") },
-                        placeholder = { Text("e.g. March, three, 3, next month") },
-                        keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
-                        singleLine = true,
-                    )
-                    monthJumpError?.let { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+        DiemleafKeyboardDismissScope { dialogRegistry ->
+            AlertDialog(
+                onDismissRequest = { showMonthJumpDialog = false },
+                modifier = Modifier.dismissKeyboardOnOutsideInteraction(dialogRegistry),
+                title = { Text("Jump to Month", color = MaterialTheme.colorScheme.onSurface) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = monthJumpText,
+                            onValueChange = {
+                                monthJumpText = DiemleafPlainText.sanitize(it)
+                                monthJumpError = null
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .registerDiemleafTextFieldBounds(),
+                            label = { Text("Month (words or number)") },
+                            placeholder = { Text("e.g. March, three, 3, next month") },
+                            keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
+                            singleLine = true,
                         )
-                    }
-                }
-            },
-            confirmButton = {
-                DiemleafTapOutlinedButton(
-                    label = "Time Travel",
-                    onClick = {
-                        val parsed = MonthYearJumpParser.parseMonthJump(
-                            rawInput = monthJumpText,
-                            currentDisplayed = displayedMonth,
-                            todayMonth = todayMonth,
-                        )
-                        if (parsed != null) {
-                            displayedMonth = parsed
-                            showMonthJumpDialog = false
-                        } else {
-                            monthJumpError = "Enter a month name (e.g. March), English word (three), or number (1-12)."
+                        monthJumpError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
-                    },
-                )
-            },
-            dismissButton = {
-                DiemleafTapOutlinedButton(
-                    label = "Cancel",
-                    onClick = { showMonthJumpDialog = false },
-                )
-            },
-        )
+                    }
+                },
+                confirmButton = {
+                    DiemleafTapOutlinedButton(
+                        label = "Time Travel",
+                        onClick = {
+                            val parsed = MonthYearJumpParser.parseMonthJump(
+                                rawInput = monthJumpText,
+                                currentDisplayed = displayedMonth,
+                                todayMonth = todayMonth,
+                            )
+                            if (parsed != null) {
+                                displayedMonth = parsed
+                                showMonthJumpDialog = false
+                            } else {
+                                monthJumpError = "Enter a month name (e.g. March), English word (three), or number (1-12)."
+                            }
+                        },
+                    )
+                },
+                dismissButton = {
+                    DiemleafTapOutlinedButton(
+                        label = "Cancel",
+                        onClick = { showMonthJumpDialog = false },
+                    )
+                },
+            )
+        }
     }
 
     if (showYearJumpDialog) {
-        AlertDialog(
-            onDismissRequest = { showYearJumpDialog = false },
-            title = { Text("Jump to Year", color = MaterialTheme.colorScheme.onSurface) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = yearJumpText,
-                        onValueChange = {
-                            yearJumpText = DiemleafPlainText.sanitize(it)
-                            yearJumpError = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Year (words or number)") },
-                        placeholder = { Text("e.g. 2027, twenty twenty seven, next year") },
-                        keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
-                        singleLine = true,
-                    )
-                    yearJumpError?.let { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+        DiemleafKeyboardDismissScope { dialogRegistry ->
+            AlertDialog(
+                onDismissRequest = { showYearJumpDialog = false },
+                modifier = Modifier.dismissKeyboardOnOutsideInteraction(dialogRegistry),
+                title = { Text("Jump to Year", color = MaterialTheme.colorScheme.onSurface) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = yearJumpText,
+                            onValueChange = {
+                                yearJumpText = DiemleafPlainText.sanitize(it)
+                                yearJumpError = null
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .registerDiemleafTextFieldBounds(),
+                            label = { Text("Year (words or number)") },
+                            placeholder = { Text("e.g. 2027, twenty twenty seven, next year") },
+                            keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
+                            singleLine = true,
                         )
-                    }
-                }
-            },
-            confirmButton = {
-                DiemleafTapOutlinedButton(
-                    label = "Time Travel",
-                    onClick = {
-                        val parsedYear = MonthYearJumpParser.parseYearJump(
-                            rawInput = yearJumpText,
-                            currentDisplayedYear = displayedMonth.year,
-                            todayYear = today.year,
-                        )
-                        if (parsedYear != null) {
-                            displayedMonth = YearMonth.of(parsedYear, displayedMonth.month)
-                            showYearJumpDialog = false
-                        } else {
-                            yearJumpError = "Enter a valid year between 1970 and 2200 in words or digits."
+                        yearJumpError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
-                    },
-                )
-            },
-            dismissButton = {
-                DiemleafTapOutlinedButton(
-                    label = "Cancel",
-                    onClick = { showYearJumpDialog = false },
-                )
-            },
-        )
+                    }
+                },
+                confirmButton = {
+                    DiemleafTapOutlinedButton(
+                        label = "Time Travel",
+                        onClick = {
+                            val parsedYear = MonthYearJumpParser.parseYearJump(
+                                rawInput = yearJumpText,
+                                currentDisplayedYear = displayedMonth.year,
+                                todayYear = today.year,
+                            )
+                            if (parsedYear != null) {
+                                displayedMonth = YearMonth.of(parsedYear, displayedMonth.month)
+                                showYearJumpDialog = false
+                            } else {
+                                yearJumpError = "Enter a valid year between 1970 and 2200 in words or digits."
+                            }
+                        },
+                    )
+                },
+                dismissButton = {
+                    DiemleafTapOutlinedButton(
+                        label = "Cancel",
+                        onClick = { showYearJumpDialog = false },
+                    )
+                },
+            )
+        }
     }
 }

@@ -78,7 +78,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafDatePickerDialog
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafKeyboardDismissScope
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.dismissKeyboardOnOutsideInteraction
+import com.crispvanelabs.diemleaf.core.designsystem.registerDiemleafTextFieldBounds
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapFilterChip
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
@@ -161,6 +164,7 @@ fun CalendarEventEditorSheet(
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val timeFormatter = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
 
+    DiemleafKeyboardDismissScope { sheetRegistry ->
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -170,6 +174,7 @@ fun CalendarEventEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.95f)
+                .dismissKeyboardOnOutsideInteraction(sheetRegistry)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -282,7 +287,9 @@ fun CalendarEventEditorSheet(
             OutlinedTextField(
                 value = state.title,
                 onValueChange = { viewModel.onTitleChanged(DiemleafPlainText.sanitize(it)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .registerDiemleafTextFieldBounds(),
                 label = { Text("Edit event title") },
                 keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                 singleLine = true,
@@ -320,7 +327,9 @@ fun CalendarEventEditorSheet(
             OutlinedTextField(
                 value = state.durationPlainEnglish,
                 onValueChange = { viewModel.onDurationPlainEnglishChanged(DiemleafPlainText.sanitize(it)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .registerDiemleafTextFieldBounds(),
                 label = { Text("Duration (plain English words)") },
                 placeholder = { Text("e.g. one hour, forty five minutes") },
                 keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
@@ -441,7 +450,9 @@ fun CalendarEventEditorSheet(
                 OutlinedTextField(
                     value = state.newTagInput,
                     onValueChange = { viewModel.onNewTagInputChanged(DiemleafPlainText.sanitize(it)) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .registerDiemleafTextFieldBounds(),
                     label = { Text("Add tag") },
                     keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
@@ -483,6 +494,7 @@ fun CalendarEventEditorSheet(
 
             Spacer(modifier = Modifier.height(28.dp))
         }
+    }
     }
 
     if (activeDateTarget != ActiveDateTarget.NONE) {
@@ -585,7 +597,9 @@ private fun RepeatConfigurationCard(
                     OutlinedTextField(
                         value = state.customIntervalText,
                         onValueChange = { onIntervalChanged(DiemleafPlainText.sanitize(it)) },
-                        modifier = Modifier.width(110.dp),
+                        modifier = Modifier
+                            .width(110.dp)
+                            .registerDiemleafTextFieldBounds(),
                         placeholder = { Text("1 or two") },
                         keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                         singleLine = true,
@@ -852,7 +866,9 @@ private fun RepeatConfigurationCard(
                     OutlinedTextField(
                         value = state.endOccurrencesText,
                         onValueChange = { onOccurrencesChanged(DiemleafPlainText.sanitize(it)) },
-                        modifier = Modifier.width(126.dp),
+                        modifier = Modifier
+                            .width(126.dp)
+                            .registerDiemleafTextFieldBounds(),
                         placeholder = { Text("5 or five") },
                         keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                         singleLine = true,
@@ -979,8 +995,10 @@ private fun TimeZonePickerDialog(
         else allZones.filter { it.contains(query.trim(), ignoreCase = true) }
     }
 
+    DiemleafKeyboardDismissScope { dialogRegistry ->
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dismissKeyboardOnOutsideInteraction(dialogRegistry),
         confirmButton = {
             DiemleafTapOutlinedButton(label = "Close", onClick = onDismiss)
         },
@@ -995,7 +1013,9 @@ private fun TimeZonePickerDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = DiemleafPlainText.sanitize(it) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .registerDiemleafTextFieldBounds(),
                     label = { Text("Search city or region") },
                     keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
@@ -1024,4 +1044,5 @@ private fun TimeZonePickerDialog(
             }
         },
     )
+    }
 }

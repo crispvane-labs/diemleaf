@@ -60,4 +60,31 @@ class EnglishNumberWordNormalizerTest {
         assertEquals(2030, MonthYearJumpParser.parseYearJump("2030", 2026, 2026))
         assertEquals(2027, MonthYearJumpParser.parseYearJump("next year", 2026, 2026))
     }
+
+    @Test
+    fun normalizesSpokenCardinalAndOrdinalNamedMonthDatesAndFutureYears() {
+        assertEquals(
+            "Pick up Ethan from school on 27 January 2027 at 2:55 pm",
+            EnglishNumberWordNormalizer.normalize(
+                "Pick up Ethan from school on twenty seven January 2027 at two fifty five pm",
+            ),
+        )
+        assertEquals(
+            "Pick up Ethan from school on 27 January 2027 at 2:55 pm",
+            EnglishNumberWordNormalizer.normalize(
+                "Pick up Ethan from school on twenty seventh January 2027 at two fifty five pm",
+            ),
+        )
+        assertEquals(
+            "Meeting on 27 January 2027",
+            EnglishNumberWordNormalizer.normalize("Meeting on the twenty-seventh of January twenty twenty seven"),
+        )
+        assertEquals(
+            "Dentist on January 27 2027 at 9 am",
+            EnglishNumberWordNormalizer.normalize("Dentist on January twenty seventh 2027 at nine am"),
+        )
+        assertEquals(27, EnglishNumberWordNormalizer.parseNumberOrWords("twenty seventh"))
+        assertEquals(31, EnglishNumberWordNormalizer.parseNumberOrWords("thirty first"))
+        assertEquals(20, EnglishNumberWordNormalizer.parseNumberOrWords("twentieth"))
+    }
 }

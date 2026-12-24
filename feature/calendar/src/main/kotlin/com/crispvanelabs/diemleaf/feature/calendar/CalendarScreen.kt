@@ -59,7 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafKeyboardDismissScope
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.dismissKeyboardOnOutsideInteraction
+import com.crispvanelabs.diemleaf.core.designsystem.registerDiemleafTextFieldBounds
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.ItemKind
@@ -487,8 +490,10 @@ fun CalendarScreen(
 
     // Jump to Month dialog — rectangular rounded-corner 'Cancel' & 'Time Travel' buttons
     if (showMonthJumpDialog) {
+        DiemleafKeyboardDismissScope { dialogRegistry ->
         AlertDialog(
             onDismissRequest = { showMonthJumpDialog = false },
+            modifier = Modifier.dismissKeyboardOnOutsideInteraction(dialogRegistry),
             title = { Text("Jump to Month", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -498,7 +503,9 @@ fun CalendarScreen(
                             monthJumpText = DiemleafPlainText.sanitize(it)
                             monthJumpError = null
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .registerDiemleafTextFieldBounds(),
                         label = { Text("Month (words or number)") },
                         placeholder = { Text("e.g. March, three, 3, next month") },
                         keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
@@ -532,12 +539,15 @@ fun CalendarScreen(
                 )
             },
         )
+        }
     }
 
     // Jump to Year dialog — rectangular rounded-corner 'Cancel' & 'Time Travel' buttons
     if (showYearJumpDialog) {
+        DiemleafKeyboardDismissScope { dialogRegistry ->
         AlertDialog(
             onDismissRequest = { showYearJumpDialog = false },
+            modifier = Modifier.dismissKeyboardOnOutsideInteraction(dialogRegistry),
             title = { Text("Jump to Year", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -547,7 +557,9 @@ fun CalendarScreen(
                             yearJumpText = DiemleafPlainText.sanitize(it)
                             yearJumpError = null
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .registerDiemleafTextFieldBounds(),
                         label = { Text("Year (words or number)") },
                         placeholder = { Text("e.g. 2027, twenty twenty seven, next year") },
                         keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
@@ -581,6 +593,7 @@ fun CalendarScreen(
                 )
             },
         )
+        }
     }
 }
 

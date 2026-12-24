@@ -67,7 +67,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.datastore.ThemeMode
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafKeyboardDismissScope
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.dismissKeyboardOnOutsideInteraction
+import com.crispvanelabs.diemleaf.core.designsystem.registerDiemleafTextFieldBounds
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafShortcutKeyMatcher
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
@@ -251,7 +254,9 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = settingsQuery,
                                 onValueChange = { settingsQuery = DiemleafPlainText.sanitize(it) },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .registerDiemleafTextFieldBounds(),
                                 singleLine = true,
                                 label = { Text("Search Settings, How To & Reference") },
                                 placeholder = { Text("e.g. dark mode, export, boolean, folder, alarm") },
@@ -803,8 +808,10 @@ private fun ChangeShortcutKeyDialog(
         }?.key
     }
 
+    DiemleafKeyboardDismissScope { dialogRegistry ->
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dismissKeyboardOnOutsideInteraction(dialogRegistry),
         title = { Text("Change Shortcut Key") },
         text = {
             Column(
@@ -832,7 +839,9 @@ private fun ChangeShortcutKeyDialog(
                 OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = DiemleafPlainText.sanitize(it) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .registerDiemleafTextFieldBounds(),
                     singleLine = true,
                     label = { Text("Shortcut key (e.g. Ctrl+K, Alt+1, F2)") },
                     placeholder = { Text("Leave blank for Not assigned") },
@@ -883,6 +892,7 @@ private fun ChangeShortcutKeyDialog(
             )
         },
     )
+    }
 }
 
 @Composable

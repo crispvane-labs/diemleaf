@@ -167,12 +167,15 @@ fun DiemleafSetTimeDialog(
         return LocalTime.of(hour24, rawMin)
     }
 
+    DiemleafKeyboardDismissScope { dialogRegistry ->
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             border = DiemleafButtonStyles.crispOutlineBorder(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .dismissKeyboardOnOutsideInteraction(dialogRegistry),
         ) {
             Column(
                 modifier = Modifier
@@ -216,6 +219,7 @@ fun DiemleafSetTimeDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .registerDiemleafTextFieldBounds()
                                     .focusRequester(hourFocusRequester)
                                     .onFocusChanged { focus ->
                                         if (focus.isFocused && !hourWasFocused) {
@@ -265,6 +269,7 @@ fun DiemleafSetTimeDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .registerDiemleafTextFieldBounds()
                                     .focusRequester(minuteFocusRequester)
                                     .onFocusChanged { focus ->
                                         if (focus.isFocused && !minuteWasFocused) {
@@ -383,5 +388,6 @@ fun DiemleafSetTimeDialog(
                 }
             }
         }
+    }
     }
 }

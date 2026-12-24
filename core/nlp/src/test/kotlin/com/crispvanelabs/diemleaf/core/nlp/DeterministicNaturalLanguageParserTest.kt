@@ -159,4 +159,66 @@ class DeterministicNaturalLanguageParserTest {
         val unscheduled = parser.parse("Buy graphing calculator", fixedNow)
         assertFalse(unscheduled.hasExplicitDateOrTime)
     }
+
+    @Test
+    fun parsesTwentySevenAndTwentySeventhJanuary2027WithSpokenTime() = runTest {
+        val cardinal = parser.parse(
+            input = "Pick up Ethan from school on twenty seven January 2027 at two fifty five pm",
+            now = fixedNow,
+        )
+        val ordinal = parser.parse(
+            input = "Pick up Ethan from school on twenty seventh January 2027 at two fifty five pm",
+            now = fixedNow,
+        )
+
+        val expectedStart = ZonedDateTime.of(LocalDate.of(2027, 1, 27), LocalTime.of(14, 55), sydney).toInstant()
+        assertEquals("Pick up Ethan from school", cardinal.title)
+        assertEquals(expectedStart, cardinal.startInstant)
+        assertTrue(cardinal.hasExplicitDateOrTime)
+
+        assertEquals("Pick up Ethan from school", ordinal.title)
+        assertEquals(expectedStart, ordinal.startInstant)
+        assertTrue(ordinal.hasExplicitDateOrTime)
+    }
+
+    @Test
+    fun parsesMonthFirstFutureYearsAndYearlessRollover() = runTest {
+        val monthFirst = parser.parse(
+            input = "Dentist on January twenty seventh 2027 at 9 am",
+            now = fixedNow,
+        )
+        assertEquals("Dentist", monthFirst.title)
+        assertEquals(
+            ZonedDateTime.of(LocalDate.of(2027, 1, 27), LocalTime.of(9, 0), sydney).toInstant(),
+            monthFirst.startInstant,
+        )
+
+        val farFuture = parser.parse(
+            input = "Conference on 15 March 2028 at 10:30 am",
+            now = fixedNow,
+        )
+        assertEquals("Conference", farFuture.title)
+        assertEquals(
+            ZonedDateTime.of(LocalDate.of(2028, 3, 15), LocalTime.of(10, 30), sydney).toInstant(),
+            farFuture.startInstant,
+        )
+
+        // fixedNow is 12 Dec 2026; "5 January" without a year should roll forward to 5 Jan 2027
+        val rolledForward = parser.parse(
+            input = "Renew passport on 5 January at 11 am",
+            now = fixedNow,
+        )
+        assertEquals("Renew passport", rolledForward.title)
+        assertEquals(
+            ZonedDateTime.of(LocalDate.of(2027, 1, 5), LocalTime.of(11, 0), sydney).toInstant(),
+            rolledForward.startInstant,
+        )
+
+        // Invalid calendar date (31 Feb 2027) must not crash
+        val invalid = parser.parse(
+            input = "Check leap day on 31 February 2027",
+            now = fixedNow,
+        )
+        assertNull(invalid.startInstant)
+    }
 }

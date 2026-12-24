@@ -85,6 +85,7 @@ import com.crispvanelabs.diemleaf.core.datastore.ThemePreferencesRepository
 import com.crispvanelabs.diemleaf.core.datastore.UiStatePreferencesRepository
 import com.crispvanelabs.diemleaf.core.designsystem.ActiveToolbarButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafKeyboardDismissContainer
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafShortcutKeyMatcher
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTabToolbar
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTheme
@@ -303,23 +304,25 @@ class MainActivity : ComponentActivity() {
             }
 
             DiemleafTheme(darkTheme = isDark) {
-                DiemleafAppShell(
-                    isDark = isDark,
-                    isAlarmPlaying = isAlarmPlaying,
-                    shortcuts = shortcuts,
-                    pendingWidgetNavigation = widgetNav,
-                    onConsumeWidgetNavigation = { pendingWidgetNav.value = null },
-                    onToggleTheme = {
-                        lifecycleScope.launch {
-                            val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
-                            themePreferences.setThemeMode(next)
-                            vaultSyncEngine.pushSettingsToMarkdownAsync(next)
-                        }
-                    },
-                    onRescheduleAlarms = {
-                        lifecycleScope.launch { immediateAlarmCoordinator.rescheduleAllNow() }
-                    },
-                )
+                DiemleafKeyboardDismissContainer(modifier = Modifier.fillMaxSize()) {
+                    DiemleafAppShell(
+                        isDark = isDark,
+                        isAlarmPlaying = isAlarmPlaying,
+                        shortcuts = shortcuts,
+                        pendingWidgetNavigation = widgetNav,
+                        onConsumeWidgetNavigation = { pendingWidgetNav.value = null },
+                        onToggleTheme = {
+                            lifecycleScope.launch {
+                                val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
+                                themePreferences.setThemeMode(next)
+                                vaultSyncEngine.pushSettingsToMarkdownAsync(next)
+                            }
+                        },
+                        onRescheduleAlarms = {
+                            lifecycleScope.launch { immediateAlarmCoordinator.rescheduleAllNow() }
+                        },
+                    )
+                }
             }
         }
     }

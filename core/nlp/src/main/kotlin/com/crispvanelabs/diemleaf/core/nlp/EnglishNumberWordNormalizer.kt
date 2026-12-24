@@ -53,7 +53,7 @@ object EnglishNumberWordNormalizer {
         "ninety" to 90,
     )
 
-    private val ORDINALS_1_TO_12 = mapOf(
+    private val ORDINALS_1_TO_31 = mapOf(
         "first" to 1,
         "1st" to 1,
         "second" to 2,
@@ -79,6 +79,46 @@ object EnglishNumberWordNormalizer {
         "twelfth" to 12,
         "twelveth" to 12,
         "12th" to 12,
+        "thirteenth" to 13,
+        "13th" to 13,
+        "fourteenth" to 14,
+        "14th" to 14,
+        "fifteenth" to 15,
+        "15th" to 15,
+        "sixteenth" to 16,
+        "16th" to 16,
+        "seventeenth" to 17,
+        "17th" to 17,
+        "eighteenth" to 18,
+        "18th" to 18,
+        "nineteenth" to 19,
+        "19th" to 19,
+        "twentieth" to 20,
+        "20th" to 20,
+        "21st" to 21,
+        "22nd" to 22,
+        "23rd" to 23,
+        "24th" to 24,
+        "25th" to 25,
+        "26th" to 26,
+        "27th" to 27,
+        "28th" to 28,
+        "29th" to 29,
+        "thirtieth" to 30,
+        "30th" to 30,
+        "31st" to 31,
+    )
+
+    private val ORDINAL_ONES_1_TO_9 = mapOf(
+        "first" to 1,
+        "second" to 2,
+        "third" to 3,
+        "fourth" to 4,
+        "fifth" to 5,
+        "sixth" to 6,
+        "seventh" to 7,
+        "eighth" to 8,
+        "ninth" to 9,
     )
 
     private val HOURS_WORDS =
@@ -154,6 +194,25 @@ object EnglishNumberWordNormalizer {
 
     private val ONCE_TWICE_THRICE_REGEX = Regex(
         """\b(once|twice|thrice)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val MONTH_NAMES_PATTERN =
+        "january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec"
+
+    private val DAY_1_TO_31_WORD_PHRASE =
+        "(?:thirty[\\s-]+(?:first|one)|thirtieth|thirty|twenty[\\s-]+(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|one|two|three|four|five|six|seven|eight|nine)|twentieth|twenty|nineteenth|eighteenth|seventeenth|sixteenth|fifteenth|fourteenth|thirteenth|twelfth|twelveth|eleventh|tenth|nineteen|eighteen|seventeen|sixteen|fifteen|fourteen|thirteen|twelve|eleven|ten|ninth|eighth|seventh|sixth|fifth|fourth|third|second|first|nine|eight|seven|six|five|four|three|two|one)"
+
+    private val SPOKEN_YEAR_PHRASE =
+        "(?:two\\s+thousand(?:\\s+and)?(?:\\s+$NUMBER_1_TO_99_PHRASE)?|(?:nineteen|twenty)[\\s-]+(?:(?:oh|o|zero)[\\s-]+(?:$ONES_1_TO_9)|$NUMBER_1_TO_99_PHRASE))"
+
+    private val DAY_BEFORE_MONTH_REGEX = Regex(
+        """\b(?:the\s+)?($DAY_1_TO_31_WORD_PHRASE|\d{1,2}(?:st|nd|rd|th)?)(?:\s+of)?\s+($MONTH_NAMES_PATTERN)\b(?:\s*,?\s*($SPOKEN_YEAR_PHRASE|\d{4})\b)?""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val MONTH_BEFORE_DAY_REGEX = Regex(
+        """\b($MONTH_NAMES_PATTERN)\s+(?:the\s+)?($DAY_1_TO_31_WORD_PHRASE|\d{1,2}(?:st|nd|rd|th)?)\b(?![:\d]|\s*(?:am|pm|minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|years?|occurrences?|times?)\b)(?:\s*,?\s*($SPOKEN_YEAR_PHRASE|\d{4})\b)?""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -234,11 +293,41 @@ object EnglishNumberWordNormalizer {
             }
         }
 
+        // Normalize spoken/ordinal day and optional spoken year before a month name
+        // e.g. "twenty seven January 2027" -> "27 January 2027", "twenty seventh of January twenty twenty seven" -> "27 January 2027"
+        text = DAY_BEFORE_MONTH_REGEX.replace(text) { match ->
+            val day = parseNumberOrWords(match.groupValues[1]) ?: return@replace match.value
+            if (day !in 1..31) return@replace match.value
+            val month = match.groupValues[2]
+            val rawYear = match.groupValues[3]
+            if (rawYear.isNotBlank()) {
+                val year = parseNumberOrWords(rawYear) ?: return@replace "$day $month $rawYear"
+                if (year in 1900..2199) "$day $month $year" else "$day $month $rawYear"
+            } else {
+                "$day $month"
+            }
+        }
+
+        // Normalize month name before spoken/ordinal day and optional spoken year
+        // e.g. "January twenty seventh 2027" -> "January 27 2027"
+        text = MONTH_BEFORE_DAY_REGEX.replace(text) { match ->
+            val month = match.groupValues[1]
+            val day = parseNumberOrWords(match.groupValues[2]) ?: return@replace match.value
+            if (day !in 1..31) return@replace match.value
+            val rawYear = match.groupValues[3]
+            if (rawYear.isNotBlank()) {
+                val year = parseNumberOrWords(rawYear) ?: return@replace "$month $day $rawYear"
+                if (year in 1900..2199) "$month $day $year" else "$month $day $rawYear"
+            } else {
+                "$month $day"
+            }
+        }
+
         return text
     }
 
     /**
-     * Parses digits OR English number words (0..9999, ordinals 1st..12th, and spoken years like
+     * Parses digits OR English number words (0..9999, ordinals 1st..31st, and spoken years like
      * "twenty twenty six", "two thousand and twenty seven", "nineteen ninety nine").
      */
     fun parseNumberOrWords(raw: String): Int? {
@@ -248,7 +337,7 @@ object EnglishNumberWordNormalizer {
         if (cleaned.isEmpty()) return null
 
         cleaned.toIntOrNull()?.let { return it }
-        ORDINALS_1_TO_12[cleaned]?.let { return it }
+        ORDINALS_1_TO_31[cleaned]?.let { return it }
 
         val tokens = cleaned
             .split(Regex("""[\s-]+"""))
@@ -258,7 +347,12 @@ object EnglishNumberWordNormalizer {
         // Single token
         if (tokens.size == 1) {
             val t = tokens[0]
-            return ONES[t] ?: TEENS[t] ?: TENS[t] ?: ORDINALS_1_TO_12[t]
+            return ONES[t] ?: TEENS[t] ?: TENS[t] ?: ORDINALS_1_TO_31[t]
+        }
+
+        // Compound ordinals like "twenty seventh", "thirty first"
+        if (tokens.size == 2 && TENS[tokens[0]] != null && ORDINAL_ONES_1_TO_9[tokens[1]] != null) {
+            return TENS[tokens[0]]!! + ORDINAL_ONES_1_TO_9[tokens[1]]!!
         }
 
         // Standard cardinal evaluation (supports thousands + hundreds + tens + ones)

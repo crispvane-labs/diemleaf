@@ -289,7 +289,9 @@ fun DiemleafTabToolbar(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { raw -> onSearchQueryChanged(DiemleafPlainText.sanitize(raw)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .registerDiemleafTextFieldBounds(),
                     singleLine = true,
                     label = { Text("Master Search (Boolean & Commands)") },
                     placeholder = { Text("e.g. (exam OR lab) has:tag -draft after:2026-12-01") },

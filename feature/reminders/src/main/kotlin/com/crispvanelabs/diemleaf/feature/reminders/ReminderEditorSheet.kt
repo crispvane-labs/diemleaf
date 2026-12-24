@@ -75,6 +75,9 @@ import com.crispvanelabs.diemleaf.core.database.mapper.toEntity
 import com.crispvanelabs.diemleaf.core.database.mapper.toSubtaskEntities
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafKeyboardDismissScope
+import com.crispvanelabs.diemleaf.core.designsystem.dismissKeyboardOnOutsideInteraction
+import com.crispvanelabs.diemleaf.core.designsystem.registerDiemleafTextFieldBounds
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafSetTimeDialog
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapInputChip
@@ -413,6 +416,7 @@ fun ReminderEditorSheet(
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val timeFormatter = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
 
+    DiemleafKeyboardDismissScope { sheetRegistry ->
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -422,6 +426,7 @@ fun ReminderEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.92f)
+                .dismissKeyboardOnOutsideInteraction(sheetRegistry)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -534,7 +539,9 @@ fun ReminderEditorSheet(
             OutlinedTextField(
                 value = state.title,
                 onValueChange = { viewModel.onTitleChanged(com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sanitize(it)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .registerDiemleafTextFieldBounds(),
                 label = { Text("Edit reminder title") },
                 keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                 singleLine = true,
@@ -651,7 +658,9 @@ fun ReminderEditorSheet(
                         OutlinedTextField(
                             value = state.occurrencesText,
                             onValueChange = { viewModel.onOccurrencesTextChanged(com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sanitize(it)) },
-                            modifier = Modifier.width(120.dp),
+                            modifier = Modifier
+                                .width(120.dp)
+                                .registerDiemleafTextFieldBounds(),
                             placeholder = { Text("5 or five") },
                             keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                             singleLine = true,
@@ -683,7 +692,9 @@ fun ReminderEditorSheet(
                 OutlinedTextField(
                     value = state.newTagInput,
                     onValueChange = { viewModel.onNewTagInputChanged(com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sanitize(it)) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .registerDiemleafTextFieldBounds(),
                     label = { Text("Add tag") },
                     keyboardOptions = com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText.sentenceKeyboardOptions(),
                     singleLine = true,
@@ -724,6 +735,7 @@ fun ReminderEditorSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
     }
 
     if (showDatePicker) {

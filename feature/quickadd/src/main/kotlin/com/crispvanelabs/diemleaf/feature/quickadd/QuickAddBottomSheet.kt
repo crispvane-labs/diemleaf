@@ -55,7 +55,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafAlertSelector
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
+import com.crispvanelabs.diemleaf.core.designsystem.DiemleafKeyboardDismissScope
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.dismissKeyboardOnOutsideInteraction
+import com.crispvanelabs.diemleaf.core.designsystem.registerDiemleafTextFieldBounds
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapAssistChip
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapFilterChip
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
@@ -84,6 +87,7 @@ fun QuickAddBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var alertMenuExpanded by remember { mutableStateOf(false) }
 
+    DiemleafKeyboardDismissScope { sheetRegistry ->
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -93,6 +97,7 @@ fun QuickAddBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
+                .dismissKeyboardOnOutsideInteraction(sheetRegistry)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -124,7 +129,9 @@ fun QuickAddBottomSheet(
             OutlinedTextField(
                 value = state.input,
                 onValueChange = { viewModel.onInputChanged(DiemleafPlainText.sanitize(it)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .registerDiemleafTextFieldBounds(),
                 label = { Text("Quick Add") },
                 placeholder = { Text("e.g. Math study repeat daily for five occurrences at 4pm for one hour") },
                 keyboardOptions = DiemleafPlainText.sentenceKeyboardOptions(),
@@ -243,6 +250,7 @@ fun QuickAddBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
     }
 }
 

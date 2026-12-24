@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.crispvanelabs.diemleaf.core.database.dao.TagSummaryRow
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafButtonStyles
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafPlainText
+import com.crispvanelabs.diemleaf.core.designsystem.registerDiemleafTextFieldBounds
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapOutlinedButton
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
@@ -114,7 +115,9 @@ fun TagsFullScreenPane(
                 OutlinedTextField(
                     value = tagSearchQuery,
                     onValueChange = { tagSearchQuery = DiemleafPlainText.sanitize(it) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .registerDiemleafTextFieldBounds(),
                     singleLine = true,
                     label = { Text("Master Search Tags (Boolean & Commands)") },
                     placeholder = { Text("e.g. school* OR exam -archive") },

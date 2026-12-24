@@ -6,6 +6,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.Month
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
@@ -259,8 +260,44 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
 
     private fun extractDate(text: String, today: LocalDate): Triple<LocalDate?, LocalTime?, String> {
         ISO_DATE_REGEX.find(text)?.let { match ->
-            val parsed = runCatching { LocalDate.parse(match.value) }.getOrNull()
+            val parsed = runCatching { LocalDate.parse(match.groupValues[1]) }.getOrNull()
             if (parsed != null) return Triple(parsed, null, text.removeRange(match.range).trim())
+        }
+        DAY_MONTH_YEAR_REGEX.find(text)?.let { match ->
+            val day = match.groupValues[1].toIntOrNull()
+            val month = parseMonth(match.groupValues[2])
+            val explicitYear = match.groupValues[3].toIntOrNull()
+            if (day != null && month != null) {
+                val parsed = resolveNamedMonthDate(day, month, explicitYear, today)
+                if (parsed != null) return Triple(parsed, null, text.removeRange(match.range).trim())
+            }
+        }
+        MONTH_DAY_YEAR_REGEX.find(text)?.let { match ->
+            val month = parseMonth(match.groupValues[1])
+            val day = match.groupValues[2].toIntOrNull()
+            val explicitYear = match.groupValues[3].toIntOrNull()
+            if (day != null && month != null) {
+                val parsed = resolveNamedMonthDate(day, month, explicitYear, today)
+                if (parsed != null) return Triple(parsed, null, text.removeRange(match.range).trim())
+            }
+        }
+        SLASH_YMD_DATE_REGEX.find(text)?.let { match ->
+            val year = match.groupValues[1].toIntOrNull()
+            val month = match.groupValues[2].toIntOrNull()
+            val day = match.groupValues[3].toIntOrNull()
+            if (year != null && month != null && day != null && year in 1900..2199) {
+                val parsed = runCatching { LocalDate.of(year, month, day) }.getOrNull()
+                if (parsed != null) return Triple(parsed, null, text.removeRange(match.range).trim())
+            }
+        }
+        SLASH_DMY_DATE_REGEX.find(text)?.let { match ->
+            val day = match.groupValues[1].toIntOrNull()
+            val month = match.groupValues[2].toIntOrNull()
+            val year = match.groupValues[3].toIntOrNull()
+            if (year != null && month != null && day != null && year in 1900..2199) {
+                val parsed = runCatching { LocalDate.of(year, month, day) }.getOrNull()
+                if (parsed != null) return Triple(parsed, null, text.removeRange(match.range).trim())
+            }
         }
         TOMORROW_REGEX.find(text)?.let {
             return Triple(today.plusDays(1), null, text.removeRange(it.range).trim())
@@ -323,6 +360,42 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
         .trim(',', ';', '-', ':')
         .replace(Regex("""\s+(at|on|by|for)$""", RegexOption.IGNORE_CASE), "")
         .trim()
+
+    private fun resolveNamedMonthDate(
+        day: Int,
+        month: Month,
+        explicitYear: Int?,
+        today: LocalDate,
+    ): LocalDate? {
+        if (explicitYear != null) {
+            if (explicitYear !in 1900..2199) return null
+            return runCatching { LocalDate.of(explicitYear, month, day) }.getOrNull()
+        }
+        // No explicit year: pick the earliest valid occurrence on or after today
+        for (yearOffset in 0..8) {
+            val candidate = runCatching { LocalDate.of(today.year + yearOffset, month, day) }.getOrNull()
+            if (candidate != null && !candidate.isBefore(today)) {
+                return candidate
+            }
+        }
+        return null
+    }
+
+    private fun parseMonth(token: String): Month? = when (token.lowercase()) {
+        "january", "jan" -> Month.JANUARY
+        "february", "feb" -> Month.FEBRUARY
+        "march", "mar" -> Month.MARCH
+        "april", "apr" -> Month.APRIL
+        "may" -> Month.MAY
+        "june", "jun" -> Month.JUNE
+        "july", "jul" -> Month.JULY
+        "august", "aug" -> Month.AUGUST
+        "september", "sept", "sep" -> Month.SEPTEMBER
+        "october", "oct" -> Month.OCTOBER
+        "november", "nov" -> Month.NOVEMBER
+        "december", "dec" -> Month.DECEMBER
+        else -> null
+    }
 
     private fun parseDayOfWeek(token: String): DayOfWeek? = when (token.lowercase().take(3)) {
         "mon" -> DayOfWeek.MONDAY
@@ -394,7 +467,25 @@ class DeterministicNaturalLanguageParser @Inject constructor() : NaturalLanguage
             """\bin\s+(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks)\b""",
             RegexOption.IGNORE_CASE,
         )
-        private val ISO_DATE_REGEX = Regex("""\b\d{4}-\d{2}-\d{2}\b""")
+        private val ISO_DATE_REGEX = Regex("""(?:\bon\s+)?\b(\d{4}-\d{2}-\d{2})\b""", RegexOption.IGNORE_CASE)
+        private val MONTH_NAMES_REGEX =
+            "january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec"
+        private val DAY_MONTH_YEAR_REGEX = Regex(
+            """(?:\bon\s+)?(?:\bthe\s+)?\b(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?(?:\s+of)?\s+($MONTH_NAMES_REGEX)\b(?:,?\s+(\d{4})\b)?""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val MONTH_DAY_YEAR_REGEX = Regex(
+            """(?:\bon\s+)?\b($MONTH_NAMES_REGEX)\s+(?:the\s+)?(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?\b(?![:\d]|\s*(?:am|pm)\b)(?:,?\s+(\d{4})\b)?""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val SLASH_YMD_DATE_REGEX = Regex(
+            """(?:\bon\s+)?\b(\d{4})/(\d{1,2})/(\d{1,2})\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val SLASH_DMY_DATE_REGEX = Regex(
+            """(?:\bon\s+)?\b(\d{1,2})/(\d{1,2})/(\d{4})\b""",
+            RegexOption.IGNORE_CASE,
+        )
         private val TOMORROW_REGEX = Regex("""\b(?:tomorrow|tmr)\b""", RegexOption.IGNORE_CASE)
         private val TONIGHT_REGEX = Regex("""\btonight\b""", RegexOption.IGNORE_CASE)
         private val TODAY_REGEX = Regex("""\btoday\b""", RegexOption.IGNORE_CASE)
