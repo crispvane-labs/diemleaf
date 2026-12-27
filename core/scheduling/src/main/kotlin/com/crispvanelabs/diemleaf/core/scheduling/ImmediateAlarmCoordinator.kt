@@ -59,9 +59,10 @@ class ImmediateAlarmCoordinator @Inject constructor(
                 .map { it.itemId to it.fireAtEpochMs }
                 .toSet()
 
-            // 3. Plan fresh triggers across Calendar Events, Reminders, and Time-Blocks.
+            // 3. Heal any recurring items stuck in COMPLETED status, then plan fresh triggers.
             // Load every non-cancelled item so pre-alerts (e.g. "2 days before") still
             // schedule even when the parent event starts after the 14-day fire horizon.
+            scheduleItemDao.repairCompletedRecurringItems(now.toEpochMilli())
             val itemsWithDetails = scheduleItemDao.getAllNonCancelledSnapshot()
 
             val domainPairs = itemsWithDetails.map { details ->
@@ -98,6 +99,7 @@ class ImmediateAlarmCoordinator @Inject constructor(
                     isUrgent = isUrgent,
                     fireAtEpochMs = fireAt,
                     deliveryMode = mode,
+                    occurrenceEpochMs = trigger.occurrenceEpochMs,
                 )
             }
         }

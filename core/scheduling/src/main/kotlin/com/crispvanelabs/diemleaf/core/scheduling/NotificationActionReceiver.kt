@@ -36,6 +36,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return
         val triggerId = intent.getLongExtra(EXTRA_TRIGGER_ID, 0L)
+        val intentOccurrenceEpochMs = intent.getLongExtra(EXTRA_OCCURRENCE_EPOCH_MS, 0L)
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, triggerId.toInt())
 
         AudibleAlarmPlayer.stop()
@@ -61,7 +62,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         alarmTriggerDao.updateState(triggerId, "DISMISSED")
                     }
                     ACTION_COMPLETE -> {
-                        val occurrenceEpochMs = alarmTriggerDao.getById(triggerId)?.occurrenceEpochMs
+                        val occurrenceEpochMs = intentOccurrenceEpochMs.takeIf { it > 0L }
+                            ?: alarmTriggerDao.getById(triggerId)?.occurrenceEpochMs
                         scheduleItemDao.completeItemOrOccurrence(
                             id = itemId,
                             completedAtMs = nowMs,
@@ -73,6 +75,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     ACTION_SNOOZE_15M, ACTION_SNOOZE_1H -> {
                         val offsetMs = if (action == ACTION_SNOOZE_15M) 15L * 60_000L else 60L * 60_000L
                         val snoozeAt = nowMs + offsetMs
+                        val snoozeOccurrenceMs = intentOccurrenceEpochMs.takeIf { it > 0L }
+                            ?: alarmTriggerDao.getById(triggerId)?.occurrenceEpochMs
+                            ?: 0L
                         alarmTriggerDao.updateState(triggerId, "SNOOZED")
                         val details = scheduleItemDao.getById(itemId)
                         if (details != null) {
@@ -86,6 +91,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                                 isUrgent = details.item.isFlagged,
                                 fireAtEpochMs = snoozeAt,
                                 deliveryMode = mode,
+                                occurrenceEpochMs = snoozeOccurrenceMs,
                             )
                         }
                     }
@@ -104,6 +110,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_SNOOZE_1H = "com.crispvanelabs.diemleaf.ACTION_SNOOZE_1H"
         const val EXTRA_ITEM_ID = "extra_item_id"
         const val EXTRA_TRIGGER_ID = "extra_trigger_id"
+        const val EXTRA_OCCURRENCE_EPOCH_MS = "extra_occurrence_epoch_ms"
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
 
         /**
@@ -120,12 +127,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
             triggerId: Long,
             notificationId: Int,
             requestCode: Int,
+            occurrenceEpochMs: Long = 0L,
         ): PendingIntent {
             val intent = Intent(context, NotificationActionReceiver::class.java).apply {
                 this.action = action
                 putExtra(EXTRA_ITEM_ID, itemId)
                 putExtra(EXTRA_TRIGGER_ID, triggerId)
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(EXTRA_OCCURRENCE_EPOCH_MS, occurrenceEpochMs)
             }
             return PendingIntent.getBroadcast(
                 context,

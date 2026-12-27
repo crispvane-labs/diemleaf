@@ -228,10 +228,20 @@ object MarkdownItemCodec {
 
         val isAllDay = frontmatter["all_day"]?.equals("true", ignoreCase = true) ?: false
         val rrule = frontmatter["rrule"]?.takeIf { it.isNotBlank() }
-        val status = frontmatter["status"]
+        val rawStatus = frontmatter["status"]
             ?.let { runCatching { ItemStatus.valueOf(it.uppercase()) }.getOrNull() }
             ?: ItemStatus.ACTIVE
-        val completedAt = frontmatter["completed_at"]?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        // Recurring series stay ACTIVE at the parent level; per-day completion is tracked per occurrence.
+        val status = if (!rrule.isNullOrBlank() && rawStatus == ItemStatus.COMPLETED) {
+            ItemStatus.ACTIVE
+        } else {
+            rawStatus
+        }
+        val completedAt = if (status == ItemStatus.COMPLETED) {
+            frontmatter["completed_at"]?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        } else {
+            null
+        }
         val priority = frontmatter["priority"]
             ?.let { runCatching { Priority.valueOf(it.uppercase()) }.getOrNull() }
             ?: Priority.NONE

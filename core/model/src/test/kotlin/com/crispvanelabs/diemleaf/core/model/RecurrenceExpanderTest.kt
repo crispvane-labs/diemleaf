@@ -1,6 +1,8 @@
 package com.crispvanelabs.diemleaf.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -213,5 +215,97 @@ class RecurrenceExpanderTest {
         val tailOccurrences = RecurrenceExpander.expand(item, finalWindowStart, finalWindowEnd)
         assertEquals(1, tailOccurrences.size)
         assertEquals(finalDate, tailOccurrences[0].startInstant.atZone(utc).toLocalDate())
+    }
+
+    @Test
+    fun recurringReminderDueTodayIsNotCrossedOutWhenParentStatusCompletedOrYesterdayCompleted() {
+        val sydney = ZoneId.of("Australia/Sydney")
+        val dec26At5pm = ZonedDateTime.of(LocalDate.of(2026, 12, 26), LocalTime.of(17, 0), sydney).toInstant()
+        val dec27At5pm = ZonedDateTime.of(LocalDate.of(2026, 12, 27), LocalTime.of(17, 0), sydney).toInstant()
+        val dec28At5pm = ZonedDateTime.of(LocalDate.of(2026, 12, 28), LocalTime.of(17, 0), sydney).toInstant()
+
+        // Even if a legacy recurring row has parent status == COMPLETED, uncompleted occurrences must stay open
+        val legacyCompletedRecurring = ScheduleItem(
+            id = "evening-review-daily",
+            collectionId = "inbox",
+            kind = ItemKind.REMINDER,
+            title = "Daily evening review",
+            startInstant = dec26At5pm,
+            zoneId = sydney,
+            rrule = "FREQ=DAILY",
+            status = ItemStatus.COMPLETED,
+            completedAt = dec26At5pm,
+        )
+
+        val todayStart = ZonedDateTime.of(LocalDate.of(2026, 12, 27), LocalTime.MIN, sydney).toInstant()
+        val todayEnd = ZonedDateTime.of(LocalDate.of(2026, 12, 27), LocalTime.MAX, sydney).toInstant()
+
+        val todayOccs = RecurrenceExpander.expand(
+            item = legacyCompletedRecurring,
+            windowStart = todayStart,
+            windowEnd = todayEnd,
+            exceptions = listOf(
+                RecurrenceException(
+                    id = "evening-review-daily-completed-${dec26At5pm.toEpochMilli()}",
+                    itemId = "evening-review-daily",
+                    originalOccurrenceInstant = dec26At5pm,
+                    type = ExceptionType.COMPLETED,
+                ),
+            ),
+        )
+        assertEquals(1, todayOccs.size)
+        assertEquals(dec27At5pm, todayOccs[0].originalStartInstant)
+        assertFalse("Today's recurring occurrence must NOT be crossed out", todayOccs[0].isCompleted)
+
+        // Completing today's specific occurrence marks ONLY today completed; tomorrow stays open
+        val threeDayStart = ZonedDateTime.of(LocalDate.of(2026, 12, 26), LocalTime.MIN, sydney).toInstant()
+        val threeDayEnd = ZonedDateTime.of(LocalDate.of(2026, 12, 28), LocalTime.MAX, sydney).toInstant()
+        val threeDayOccs = RecurrenceExpander.expand(
+            item = legacyCompletedRecurring.copy(status = ItemStatus.ACTIVE, completedAt = null),
+            windowStart = threeDayStart,
+            windowEnd = threeDayEnd,
+            exceptions = listOf(
+                RecurrenceException("ex-26", "evening-review-daily", dec26At5pm, ExceptionType.COMPLETED),
+                RecurrenceException("ex-27", "evening-review-daily", dec27At5pm, ExceptionType.COMPLETED),
+            ),
+        )
+        assertEquals(3, threeDayOccs.size)
+        assertTrue(threeDayOccs[0].isCompleted)
+        assertTrue(threeDayOccs[1].isCompleted)
+        assertFalse(threeDayOccs[2].isCompleted)
+
+        // nextUncompletedOccurrence advances cleanly to Dec 28 at 5:00 pm
+        val nextOcc = RecurrenceExpander.nextUncompletedOccurrence(
+            item = legacyCompletedRecurring.copy(status = ItemStatus.ACTIVE, completedAt = null),
+            referenceInstant = ZonedDateTime.of(LocalDate.of(2026, 12, 27), LocalTime.of(9, 28), sydney).toInstant(),
+            exceptions = listOf(
+                RecurrenceException("ex-26", "evening-review-daily", dec26At5pm, ExceptionType.COMPLETED),
+                RecurrenceException("ex-27", "evening-review-daily", dec27At5pm, ExceptionType.COMPLETED),
+            ),
+        )
+        assertNotNull(nextOcc)
+        assertEquals(dec28At5pm, nextOcc!!.originalStartInstant)
+    }
+
+    @Test
+    fun nonRecurringCompletedReminderStillReportsCompleted() {
+        val sydney = ZoneId.of("Australia/Sydney")
+        val dueToday = ZonedDateTime.of(LocalDate.of(2026, 12, 27), LocalTime.of(17, 0), sydney).toInstant()
+        val oneOff = ScheduleItem(
+            id = "one-off-done",
+            collectionId = "inbox",
+            kind = ItemKind.REMINDER,
+            title = "Pay electricity bill",
+            startInstant = dueToday,
+            zoneId = sydney,
+            rrule = null,
+            status = ItemStatus.COMPLETED,
+            completedAt = dueToday,
+        )
+        val todayStart = ZonedDateTime.of(LocalDate.of(2026, 12, 27), LocalTime.MIN, sydney).toInstant()
+        val todayEnd = ZonedDateTime.of(LocalDate.of(2026, 12, 27), LocalTime.MAX, sydney).toInstant()
+        val occs = RecurrenceExpander.expand(oneOff, todayStart, todayEnd)
+        assertEquals(1, occs.size)
+        assertTrue(occs[0].isCompleted)
     }
 }

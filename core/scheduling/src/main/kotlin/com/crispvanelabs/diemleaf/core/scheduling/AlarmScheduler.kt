@@ -31,6 +31,7 @@ interface AlarmScheduler {
         isUrgent: Boolean,
         fireAtEpochMs: Long,
         deliveryMode: DeliveryMode = DeliveryMode.SILENT_POPUP,
+        occurrenceEpochMs: Long = 0L,
     ): AlarmSchedulingMode
 
     fun cancelTrigger(triggerId: Long)
@@ -69,6 +70,7 @@ class AndroidAlarmScheduler @Inject constructor(
         isUrgent: Boolean,
         fireAtEpochMs: Long,
         deliveryMode: DeliveryMode,
+        occurrenceEpochMs: Long,
     ): AlarmSchedulingMode {
         val pendingIntent = buildTriggerPendingIntent(
             triggerId = triggerId,
@@ -76,6 +78,7 @@ class AndroidAlarmScheduler @Inject constructor(
             title = title,
             isUrgent = isUrgent,
             deliveryMode = deliveryMode,
+            occurrenceEpochMs = occurrenceEpochMs,
         )
         val health = getHealthStatus()
         val useAlarmClock = isUrgent ||
@@ -134,6 +137,7 @@ class AndroidAlarmScheduler @Inject constructor(
         title: String,
         isUrgent: Boolean,
         deliveryMode: DeliveryMode,
+        occurrenceEpochMs: Long,
     ): PendingIntent {
         val intent = Intent(context, AlarmFiredReceiver::class.java).apply {
             action = AlarmFiredReceiver.ACTION_ALARM_FIRED
@@ -142,6 +146,7 @@ class AndroidAlarmScheduler @Inject constructor(
             putExtra(AlarmFiredReceiver.EXTRA_TITLE, title)
             putExtra(AlarmFiredReceiver.EXTRA_IS_URGENT, isUrgent)
             putExtra(AlarmFiredReceiver.EXTRA_DELIVERY_MODE, deliveryMode.name)
+            putExtra(AlarmFiredReceiver.EXTRA_OCCURRENCE_EPOCH_MS, occurrenceEpochMs)
         }
         return PendingIntent.getBroadcast(
             context,

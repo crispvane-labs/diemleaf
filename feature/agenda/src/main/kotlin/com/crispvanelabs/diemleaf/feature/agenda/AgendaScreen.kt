@@ -144,7 +144,9 @@ fun AgendaScreen(
             ) { entry ->
                 AgendaEntryCard(
                     entry = entry,
-                    onComplete = { viewModel.onMarkCompleted(entry.itemId, entry.sortEpochMs) },
+                    onToggleCompleted = { checked ->
+                        viewModel.onToggleCompleted(entry.itemId, checked, entry.occurrenceEpochMs)
+                    },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                     onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
                     onOpenReminder = { onOpenReminder(entry.itemId) },
@@ -169,7 +171,9 @@ fun AgendaScreen(
             ) { entry ->
                 AgendaEntryCard(
                     entry = entry,
-                    onComplete = { viewModel.onMarkCompleted(entry.itemId, entry.sortEpochMs) },
+                    onToggleCompleted = { checked ->
+                        viewModel.onToggleCompleted(entry.itemId, checked, null)
+                    },
                     onTogglePinned = { viewModel.onTogglePinned(entry.itemId, entry.isPinned) },
                     onOpenCalendarEvent = { onOpenCalendarEvent(entry.itemId) },
                     onOpenReminder = { onOpenReminder(entry.itemId) },
@@ -186,7 +190,7 @@ fun AgendaScreen(
 @Composable
 private fun AgendaEntryCard(
     entry: AgendaEntryUi,
-    onComplete: () -> Unit,
+    onToggleCompleted: (Boolean) -> Unit,
     onTogglePinned: () -> Unit,
     onOpenCalendarEvent: () -> Unit = {},
     onOpenReminder: () -> Unit = {},
@@ -235,7 +239,7 @@ private fun AgendaEntryCard(
             } else {
                 Checkbox(
                     checked = entry.isCompleted,
-                    onCheckedChange = { checked -> if (checked) onComplete() },
+                    onCheckedChange = onToggleCompleted,
                     modifier = Modifier.size(48.dp),
                 )
             }

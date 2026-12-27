@@ -5,6 +5,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.Month
 import java.time.YearMonth
 import java.time.ZoneId
@@ -293,6 +294,45 @@ object RecurrenceExpander {
         return results
     }
 
+    /**
+     * Resolves the current or next uncompleted occurrence for a recurring item around [referenceInstant].
+     * Searches from the start of [referenceInstant]'s local day (in [item.zoneId]) through [horizonDays] ahead,
+     * falling back to the most recent uncompleted occurrence in the preceding 30 days if none remain ahead.
+     */
+    fun nextUncompletedOccurrence(
+        item: ScheduleItem,
+        referenceInstant: Instant,
+        exceptions: List<RecurrenceException> = emptyList(),
+        horizonDays: Long = 400L,
+    ): ScheduleOccurrence? {
+        val anchorStart = item.startInstant ?: return null
+        if (item.rrule.isNullOrBlank()) {
+            val single = expand(item, anchorStart, anchorStart, exceptions).firstOrNull()
+            return single?.takeUnless { it.isCompleted }
+        }
+        val refDate = referenceInstant.atZone(item.zoneId).toLocalDate()
+        val todayStart = ZonedDateTime.of(refDate, LocalTime.MIN, item.zoneId).toInstant()
+        val windowEnd = ZonedDateTime.of(refDate.plusDays(horizonDays), LocalTime.MAX, item.zoneId).toInstant()
+
+        val upcoming = expand(
+            item = item,
+            windowStart = todayStart,
+            windowEnd = windowEnd,
+            exceptions = exceptions,
+            maxOccurrences = 512,
+        ).firstOrNull { !it.isCompleted }
+        if (upcoming != null) return upcoming
+
+        val pastStart = ZonedDateTime.of(refDate.minusDays(30), LocalTime.MIN, item.zoneId).toInstant()
+        return expand(
+            item = item,
+            windowStart = pastStart,
+            windowEnd = todayStart,
+            exceptions = exceptions,
+            maxOccurrences = 128,
+        ).lastOrNull { !it.isCompleted }
+    }
+
     private fun candidateDates(
         anchorDate: LocalDate,
         rule: RecurrenceRule,
@@ -405,7 +445,12 @@ object RecurrenceExpander {
         val start = exception?.modifiedStartInstant ?: originalStart
         val end = exception?.modifiedEndInstant ?: duration?.let { start.plus(it) }
         val title = exception?.modifiedTitle?.takeIf { it.isNotBlank() } ?: item.title
-        val isCompleted = exception?.type == ExceptionType.COMPLETED || item.status == ItemStatus.COMPLETED
+        val isRecurring = !item.rrule.isNullOrBlank()
+        val isCompleted = if (isRecurring) {
+            exception?.type == ExceptionType.COMPLETED
+        } else {
+            exception?.type == ExceptionType.COMPLETED || item.status == ItemStatus.COMPLETED
+        }
         val isModified = exception?.type == ExceptionType.MODIFIED
 
         return ScheduleOccurrence(

@@ -123,7 +123,7 @@ fun RemindersScreen(
                         Checkbox(
                             checked = false,
                             onCheckedChange = { checked ->
-                                if (checked) viewModel.onMarkCompleted(reminder.id)
+                                if (checked) viewModel.onMarkCompleted(reminder.id, reminder.occurrenceEpochMs)
                             },
                             modifier = Modifier.size(48.dp),
                         )

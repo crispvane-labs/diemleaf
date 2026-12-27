@@ -39,6 +39,7 @@ data class CalendarDayEntryUi(
     val kind: ItemKind,
     val timeLabel: String,
     val sortEpochMs: Long,
+    val occurrenceEpochMs: Long? = null,
     val isCompleted: Boolean,
     val isPinned: Boolean,
 )
@@ -151,6 +152,7 @@ class CalendarViewModel @Inject constructor(
                     item = domain.copy(title = occ.title),
                     displayZone = zoneId,
                     overrideDate = occDate,
+                    overrideIsCompleted = occ.isCompleted,
                 )
                 if (!parsedQuery.matches(doc)) return@forEach
 
@@ -173,6 +175,7 @@ class CalendarViewModel @Inject constructor(
                             kind = occ.kind,
                             timeLabel = timeLabel,
                             sortEpochMs = occ.startInstant.toEpochMilli(),
+                            occurrenceEpochMs = occ.originalStartInstant.toEpochMilli(),
                             isCompleted = occ.isCompleted,
                             isPinned = domain.isFlagged,
                         )
@@ -205,6 +208,7 @@ class CalendarViewModel @Inject constructor(
                         timeLabel = label,
                         sortEpochMs = start?.toEpochMilli()
                             ?: DiemleafSortOption.UNDATED_SORT_EPOCH_MS,
+                        occurrenceEpochMs = null,
                         isCompleted = domain.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED,
                         isPinned = domain.isFlagged,
                     ),
@@ -221,6 +225,7 @@ class CalendarViewModel @Inject constructor(
                         item = domain.copy(title = occ.title),
                         displayZone = zoneId,
                         overrideDate = occDate,
+                        overrideIsCompleted = occ.isCompleted,
                     )
                     if (!parsedQuery.matches(doc)) return@mapNotNull null
                     val label = if (occ.isAllDay) {
@@ -234,6 +239,7 @@ class CalendarViewModel @Inject constructor(
                         kind = occ.kind,
                         timeLabel = label,
                         sortEpochMs = occ.startInstant.toEpochMilli(),
+                        occurrenceEpochMs = occ.originalStartInstant.toEpochMilli(),
                         isCompleted = occ.isCompleted,
                         isPinned = domain.isFlagged,
                     )
@@ -342,10 +348,15 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun onMarkCompleted(itemId: String, occurrenceEpochMs: Long? = null) {
+        onToggleCompleted(itemId = itemId, completed = true, occurrenceEpochMs = occurrenceEpochMs)
+    }
+
+    fun onToggleCompleted(itemId: String, completed: Boolean, occurrenceEpochMs: Long? = null) {
         viewModelScope.launch {
-            scheduleItemDao.completeItemOrOccurrence(
+            scheduleItemDao.setItemOrOccurrenceCompleted(
                 id = itemId,
-                completedAtMs = Instant.now().toEpochMilli(),
+                completed = completed,
+                atMs = Instant.now().toEpochMilli(),
                 occurrenceEpochMs = occurrenceEpochMs,
             )
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)

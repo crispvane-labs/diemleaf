@@ -18,7 +18,11 @@ import com.crispvanelabs.diemleaf.core.database.entity.ScheduleItemEntity
 import com.crispvanelabs.diemleaf.core.database.entity.ScheduleItemTagCrossRef
 import com.crispvanelabs.diemleaf.core.database.entity.SubtaskEntity
 import com.crispvanelabs.diemleaf.core.database.entity.TagEntity
+import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
+import com.crispvanelabs.diemleaf.core.model.ItemStatus
+import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 data class ScheduleItemWithDetails(
     @Embedded val item: ScheduleItemEntity,
@@ -272,11 +276,95 @@ interface ScheduleItemDao {
     @Query(
         """
         UPDATE schedule_items
+        SET status = 'ACTIVE', completed_at_ms = NULL, updated_at_ms = :updatedAtMs
+        WHERE id = :id
+        """
+    )
+    suspend fun markActive(id: String, updatedAtMs: Long)
+
+    @Query(
+        """
+        UPDATE schedule_items
+        SET status = 'ACTIVE', completed_at_ms = NULL, updated_at_ms = :updatedAtMs
+        WHERE rrule IS NOT NULL
+          AND TRIM(rrule) != ''
+          AND status = 'COMPLETED'
+        """
+    )
+    suspend fun repairCompletedRecurringItems(updatedAtMs: Long): Int
+
+    @Query(
+        """
+        DELETE FROM recurrence_exceptions
+        WHERE item_id = :itemId
+          AND original_occurrence_epoch_ms = :originalOccurrenceEpochMs
+          AND exception_type = 'COMPLETED'
+        """
+    )
+    suspend fun deleteCompletedException(itemId: String, originalOccurrenceEpochMs: Long)
+
+    @Query(
+        """
+        UPDATE schedule_items
         SET updated_at_ms = :updatedAtMs
         WHERE id = :id
         """
     )
     suspend fun touchUpdatedAt(id: String, updatedAtMs: Long)
+
+    /**
+     * Completes or reopens a non-recurring item, or records/removes a COMPLETED exception
+     * for a single occurrence of a recurring series. Never marks a recurring parent row
+     * as COMPLETED so future occurrences remain active, uncrossed, and scheduled.
+     */
+    @Transaction
+    suspend fun setItemOrOccurrenceCompleted(
+        id: String,
+        completed: Boolean,
+        atMs: Long,
+        occurrenceEpochMs: Long? = null,
+    ) {
+        val details = getById(id) ?: return
+        val rrule = details.item.rrule
+        if (!rrule.isNullOrBlank()) {
+            if (details.item.status == "COMPLETED") {
+                markActive(id, atMs)
+            }
+            val resolvedOccurrenceMs = occurrenceEpochMs ?: run {
+                val domain = details.toDomain().copy(
+                    status = ItemStatus.ACTIVE,
+                    completedAt = null,
+                )
+                val exceptions = details.exceptions.map { it.toDomain() }
+                RecurrenceExpander.nextUncompletedOccurrence(
+                    item = domain,
+                    referenceInstant = Instant.ofEpochMilli(atMs),
+                    exceptions = exceptions,
+                )?.originalStartInstant?.toEpochMilli()
+            }
+            if (resolvedOccurrenceMs != null) {
+                if (completed) {
+                    upsertException(
+                        RecurrenceExceptionEntity(
+                            id = "$id-completed-$resolvedOccurrenceMs",
+                            itemId = id,
+                            originalOccurrenceEpochMs = resolvedOccurrenceMs,
+                            exceptionType = "COMPLETED",
+                        ),
+                    )
+                } else {
+                    deleteCompletedException(id, resolvedOccurrenceMs)
+                }
+            }
+            touchUpdatedAt(id, atMs)
+        } else {
+            if (completed) {
+                markCompleted(id, atMs)
+            } else {
+                markActive(id, atMs)
+            }
+        }
+    }
 
     /**
      * Completes a non-recurring item, or records a COMPLETED exception for one
@@ -288,21 +376,12 @@ interface ScheduleItemDao {
         completedAtMs: Long,
         occurrenceEpochMs: Long? = null,
     ) {
-        val details = getById(id) ?: return
-        val rrule = details.item.rrule
-        if (!rrule.isNullOrBlank() && occurrenceEpochMs != null) {
-            upsertException(
-                RecurrenceExceptionEntity(
-                    id = "$id-completed-$occurrenceEpochMs",
-                    itemId = id,
-                    originalOccurrenceEpochMs = occurrenceEpochMs,
-                    exceptionType = "COMPLETED",
-                ),
-            )
-            touchUpdatedAt(id, completedAtMs)
-        } else {
-            markCompleted(id, completedAtMs)
-        }
+        setItemOrOccurrenceCompleted(
+            id = id,
+            completed = true,
+            atMs = completedAtMs,
+            occurrenceEpochMs = occurrenceEpochMs,
+        )
     }
 
     @Query(

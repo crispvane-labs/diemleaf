@@ -348,6 +348,13 @@ class ReminderEditorViewModel @Inject constructor(
                         CollectionEntity("personal", "Personal", "secondary", "calendar", 1),
                     )
                 )
+                val normalizedStatus = if (!rrule.isNullOrBlank() &&
+                    base.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED
+                ) {
+                    com.crispvanelabs.diemleaf.core.model.ItemStatus.ACTIVE
+                } else {
+                    base.status
+                }
                 val updated = base.copy(
                     title = cleanTitle,
                     startInstant = startInstant,
@@ -355,6 +362,12 @@ class ReminderEditorViewModel @Inject constructor(
                     zoneId = state.zoneId,
                     isAllDay = false,
                     rrule = rrule,
+                    status = normalizedStatus,
+                    completedAt = if (normalizedStatus == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED) {
+                        base.completedAt
+                    } else {
+                        null
+                    },
                     isFlagged = state.isPinned,
                     tags = state.tags,
                     alerts = alerts,

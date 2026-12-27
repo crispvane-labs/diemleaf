@@ -51,6 +51,7 @@ import com.crispvanelabs.diemleaf.core.designsystem.DiemleafTapIconButton
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
 import com.crispvanelabs.diemleaf.core.model.ItemStatus
+import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -77,6 +78,7 @@ data class UnifiedListRowUi(
     val kind: ItemKind,
     val scheduleLabel: String,
     val sortEpochMs: Long,
+    val occurrenceEpochMs: Long? = null,
     val isCompleted: Boolean,
     val isPinned: Boolean,
 )
@@ -100,6 +102,7 @@ class IntegratedListViewModel @Inject constructor(
         sortOption,
         systemClockMonitor.clockState,
     ) { rows, activeTag, activeQuery, activeSort, clock ->
+        val now = Instant.now()
         val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
@@ -109,11 +112,28 @@ class IntegratedListViewModel @Inject constructor(
         val matched = rows.mapIndexedNotNull { idx, details ->
             val domain = details.toDomain()
             if (activeTag != null && activeTag !in domain.tags) return@mapIndexedNotNull null
-            val doc = DiemleafSearchDocument.fromScheduleItem(domain, displayZone = displayZone)
+            val isRecurring = !domain.rrule.isNullOrBlank()
+            val exceptions = details.exceptions.map { it.toDomain() }
+            val nextOcc = if (isRecurring) {
+                RecurrenceExpander.nextUncompletedOccurrence(
+                    item = domain,
+                    referenceInstant = now,
+                    exceptions = exceptions,
+                )
+            } else {
+                null
+            }
+            val rowCompleted = if (isRecurring) false else domain.status == ItemStatus.COMPLETED
+            val doc = DiemleafSearchDocument.fromScheduleItem(
+                item = domain,
+                displayZone = displayZone,
+                overrideDate = nextOcc?.startInstant?.atZone(displayZone)?.toLocalDate(),
+                overrideIsCompleted = rowCompleted,
+            )
             if (!parsedQuery.matches(doc)) return@mapIndexedNotNull null
 
-            val start = domain.startInstant
-            val end = domain.endInstant
+            val start = nextOcc?.startInstant ?: domain.startInstant
+            val end = nextOcc?.endInstant ?: domain.endInstant
             val scheduleLabel = when {
                 start == null -> "Scheduled"
                 domain.isAllDay -> "${start.atZone(displayZone).toLocalDate().format(dateFmt)} • All day"
@@ -126,11 +146,12 @@ class IntegratedListViewModel @Inject constructor(
             }
             UnifiedListRowUi(
                 id = domain.id,
-                title = PlainTextSanitizer.sanitize(domain.title),
+                title = PlainTextSanitizer.sanitize(nextOcc?.title ?: domain.title),
                 kind = domain.kind,
                 scheduleLabel = scheduleLabel,
                 sortEpochMs = start?.toEpochMilli() ?: (4_102_444_800_000L + idx),
-                isCompleted = domain.status == ItemStatus.COMPLETED,
+                occurrenceEpochMs = nextOcc?.originalStartInstant?.toEpochMilli(),
+                isCompleted = rowCompleted,
                 isPinned = domain.isFlagged,
             )
         }
@@ -154,9 +175,14 @@ class IntegratedListViewModel @Inject constructor(
         sortOption.value = option
     }
 
-    fun onMarkCompleted(itemId: String) {
+    fun onToggleCompleted(itemId: String, completed: Boolean, occurrenceEpochMs: Long? = null) {
         viewModelScope.launch {
-            scheduleItemDao.completeItemOrOccurrence(itemId, Instant.now().toEpochMilli())
+            scheduleItemDao.setItemOrOccurrenceCompleted(
+                id = itemId,
+                completed = completed,
+                atMs = Instant.now().toEpochMilli(),
+                occurrenceEpochMs = occurrenceEpochMs,
+            )
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
             immediateAlarmCoordinator.rescheduleAllNow()
         }
@@ -204,7 +230,7 @@ fun IntegratedListScreen(
             "Tap Quick Add to add a calendar event or scheduled reminder. Everything appears together here in list view."
         },
         rows = rows,
-        onMarkCompleted = viewModel::onMarkCompleted,
+        onToggleCompleted = viewModel::onToggleCompleted,
         onTogglePinned = viewModel::onTogglePinned,
         onOpenCalendarEvent = onOpenCalendarEvent,
         onOpenReminder = onOpenReminder,
@@ -219,7 +245,7 @@ internal fun UnifiedScheduleListContent(
     emptyTitle: String,
     emptyBody: String,
     rows: List<UnifiedListRowUi>,
-    onMarkCompleted: (String) -> Unit,
+    onToggleCompleted: (String, Boolean, Long?) -> Unit,
     onTogglePinned: (String, Boolean) -> Unit,
     onOpenCalendarEvent: (String) -> Unit = {},
     onOpenReminder: (String) -> Unit = {},
@@ -330,7 +356,9 @@ internal fun UnifiedScheduleListContent(
                         } else {
                             Checkbox(
                                 checked = row.isCompleted,
-                                onCheckedChange = { checked -> if (checked) onMarkCompleted(row.id) },
+                                onCheckedChange = { checked ->
+                                    onToggleCompleted(row.id, checked, row.occurrenceEpochMs)
+                                },
                                 modifier = Modifier.size(48.dp),
                             )
                         }

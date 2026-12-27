@@ -36,6 +36,7 @@ data class AgendaEntryUi(
     val kind: ItemKind,
     val timeLabel: String,
     val sortEpochMs: Long,
+    val occurrenceEpochMs: Long? = null,
     val isCompleted: Boolean,
     val isOverdue: Boolean,
     val isFloating: Boolean,
@@ -93,6 +94,7 @@ class AgendaViewModel @Inject constructor(
                         item = domain.copy(title = occ.title),
                         displayZone = zoneId,
                         overrideDate = today,
+                        overrideIsCompleted = occ.isCompleted,
                     )
                     if (!parsedQuery.matches(doc)) return@mapNotNull null
 
@@ -117,6 +119,7 @@ class AgendaViewModel @Inject constructor(
                         kind = occ.kind,
                         timeLabel = timeLabel,
                         sortEpochMs = occ.startInstant.toEpochMilli(),
+                        occurrenceEpochMs = occ.originalStartInstant.toEpochMilli(),
                         isCompleted = occ.isCompleted,
                         isOverdue = isOverdue,
                         isFloating = false,
@@ -139,6 +142,7 @@ class AgendaViewModel @Inject constructor(
                         kind = domain.kind,
                         timeLabel = "Anytime",
                         sortEpochMs = 4_102_444_800_000L + idx,
+                        occurrenceEpochMs = null,
                         isCompleted = false,
                         isOverdue = false,
                         isFloating = true,
@@ -174,10 +178,15 @@ class AgendaViewModel @Inject constructor(
     }
 
     fun onMarkCompleted(itemId: String, occurrenceEpochMs: Long? = null) {
+        onToggleCompleted(itemId = itemId, completed = true, occurrenceEpochMs = occurrenceEpochMs)
+    }
+
+    fun onToggleCompleted(itemId: String, completed: Boolean, occurrenceEpochMs: Long? = null) {
         viewModelScope.launch {
-            scheduleItemDao.completeItemOrOccurrence(
+            scheduleItemDao.setItemOrOccurrenceCompleted(
                 id = itemId,
-                completedAtMs = Instant.now().toEpochMilli(),
+                completed = completed,
+                atMs = Instant.now().toEpochMilli(),
                 occurrenceEpochMs = occurrenceEpochMs,
             )
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)

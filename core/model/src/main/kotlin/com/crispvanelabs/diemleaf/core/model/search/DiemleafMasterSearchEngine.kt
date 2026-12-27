@@ -106,6 +106,7 @@ data class DiemleafSearchDocument(
             displayZone: ZoneId = item.zoneId,
             isLocalOnlyVault: Boolean = true,
             overrideDate: LocalDate? = null,
+            overrideIsCompleted: Boolean? = null,
         ): DiemleafSearchDocument {
             val folder = when (item.kind) {
                 ItemKind.EVENT, ItemKind.TIME_BLOCK -> "Calendar_Diemleaf"
@@ -126,6 +127,10 @@ data class DiemleafSearchDocument(
                 item.subtasks.forEach { appendLine(it.title) }
             }
 
+            val isRecurring = !item.rrule.isNullOrBlank()
+            val resolvedCompleted = overrideIsCompleted
+                ?: (!isRecurring && item.status == ItemStatus.COMPLETED)
+
             return DiemleafSearchDocument(
                 id = item.id,
                 title = item.title,
@@ -137,8 +142,8 @@ data class DiemleafSearchDocument(
                 isCloudPrivate = isLocalOnlyVault,
                 kind = item.kind,
                 isUnscheduled = false,
-                isCompleted = item.status == ItemStatus.COMPLETED,
-                isRepeating = !item.rrule.isNullOrBlank(),
+                isCompleted = resolvedCompleted,
+                isRepeating = isRecurring,
                 priority = item.priority,
             )
         }

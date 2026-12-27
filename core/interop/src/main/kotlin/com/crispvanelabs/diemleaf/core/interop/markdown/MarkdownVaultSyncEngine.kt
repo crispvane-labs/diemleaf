@@ -473,7 +473,8 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     unscheduledNotesRepository.replaceAllFromSync(sorted, Instant.now().toEpochMilli())
                 }
 
-                // 4. Read all Room items & all Markdown files in Calendar_Diemleaf/ and Reminders_Diemleaf/
+                // 4. Heal any recurring items stuck in COMPLETED status before reading Room & Disk
+                val repairedCount = scheduleItemDao.repairCompletedRecurringItems(Instant.now().toEpochMilli())
                 val roomItems = scheduleItemDao.getAllNonCancelledSnapshot()
                     .associateBy { it.item.id }
 
@@ -483,7 +484,7 @@ class MarkdownVaultSyncEngine @Inject constructor(
                     )
 
                 val diskParsedById = mutableMapOf<String, Pair<VaultFileMeta, MarkdownItemCodec.ParsedMarkdownItem>>()
-                var alarmsNeedRefresh = false
+                var alarmsNeedRefresh = repairedCount > 0
 
                 for (meta in diskFiles) {
                     val matchesTombstonedShortId = deletedShortIdTombstones.any { shortId ->

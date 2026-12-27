@@ -6,6 +6,7 @@ import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSearchDocument
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafSortOption
@@ -30,6 +31,7 @@ data class ReminderRowUi(
     val kind: ItemKind,
     val dueLabel: String,
     val sortEpochMs: Long,
+    val occurrenceEpochMs: Long? = null,
     val isFlagged: Boolean,
 )
 
@@ -63,18 +65,38 @@ class RemindersViewModel @Inject constructor(
         systemClockMonitor.clockState,
         scheduleItemDao.observeActiveReminders(),
     ) { activeTag, (activeQuery, activeSort), clock, rawItems ->
+        val now = Instant.now()
         val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         val parsedQuery = DiemleafMasterSearchEngine.parse(activeQuery)
 
         val filtered = rawItems
-            .mapIndexed { idx, details -> idx to details.toDomain() }
-            .filter { (_, item) ->
+            .mapIndexed { idx, details ->
+                val item = details.toDomain()
+                val exceptions = details.exceptions.map { it.toDomain() }
+                val nextOcc = if (!item.rrule.isNullOrBlank()) {
+                    RecurrenceExpander.nextUncompletedOccurrence(
+                        item = item,
+                        referenceInstant = now,
+                        exceptions = exceptions,
+                    )
+                } else {
+                    null
+                }
+                Triple(idx, item, nextOcc)
+            }
+            .filter { (_, item, nextOcc) ->
                 if (activeTag != null && activeTag !in item.tags) return@filter false
-                val doc = DiemleafSearchDocument.fromScheduleItem(item, displayZone = clock.zoneId)
+                val overrideDate = nextOcc?.startInstant?.atZone(clock.zoneId)?.toLocalDate()
+                val doc = DiemleafSearchDocument.fromScheduleItem(
+                    item = item,
+                    displayZone = clock.zoneId,
+                    overrideDate = overrideDate,
+                    overrideIsCompleted = false,
+                )
                 parsedQuery.matches(doc)
             }
-            .map { (idx, item) ->
-                val start = item.startInstant
+            .map { (idx, item, nextOcc) ->
+                val start = nextOcc?.startInstant ?: item.startInstant
                 val dueLabel = if (start != null) {
                     start.atZone(clock.zoneId).format(fmt)
                 } else {
@@ -83,10 +105,11 @@ class RemindersViewModel @Inject constructor(
                 val sortKey = start?.toEpochMilli() ?: (4_102_444_800_000L + idx)
                 ReminderRowUi(
                     id = item.id,
-                    title = PlainTextSanitizer.sanitize(item.title),
+                    title = PlainTextSanitizer.sanitize(nextOcc?.title ?: item.title),
                     kind = item.kind,
                     dueLabel = dueLabel,
                     sortEpochMs = sortKey,
+                    occurrenceEpochMs = nextOcc?.originalStartInstant?.toEpochMilli(),
                     isFlagged = item.isFlagged,
                 )
             }
@@ -117,9 +140,13 @@ class RemindersViewModel @Inject constructor(
         sortOption.value = option
     }
 
-    fun onMarkCompleted(itemId: String) {
+    fun onMarkCompleted(itemId: String, occurrenceEpochMs: Long? = null) {
         viewModelScope.launch {
-            scheduleItemDao.completeItemOrOccurrence(itemId, Instant.now().toEpochMilli())
+            scheduleItemDao.completeItemOrOccurrence(
+                id = itemId,
+                completedAtMs = Instant.now().toEpochMilli(),
+                occurrenceEpochMs = occurrenceEpochMs,
+            )
             vaultSyncEngine.pushItemToMarkdownAsync(itemId)
             immediateAlarmCoordinator.rescheduleAllNow()
         }

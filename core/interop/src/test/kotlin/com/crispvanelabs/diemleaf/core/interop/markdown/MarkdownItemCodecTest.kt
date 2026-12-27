@@ -5,11 +5,13 @@ import com.crispvanelabs.diemleaf.core.datastore.UnscheduledDraftNote
 import com.crispvanelabs.diemleaf.core.model.AlertRule
 import com.crispvanelabs.diemleaf.core.model.DeliveryMode
 import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import com.crispvanelabs.diemleaf.core.model.Priority
 import com.crispvanelabs.diemleaf.core.model.ScheduleItem
 import com.crispvanelabs.diemleaf.core.model.Subtask
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -114,5 +116,47 @@ class MarkdownItemCodecTest {
         assertEquals("n123456789", parsedNote!!.id)
         assertEquals("Study biology chapter 4", parsedNote.text)
         assertEquals(ts, parsedNote.createdAtMs)
+    }
+
+    @Test
+    fun normalizesLegacyCompletedRecurringReminderMarkdownBackToActive() {
+        val recurringCompletedMd = """
+            ---
+            id: rem-daily-1
+            kind: REMINDER
+            title: Daily stretch routine
+            collection: inbox
+            start: 2026-12-26T10:00:00Z
+            zone: Australia/Sydney
+            all_day: false
+            rrule: FREQ=DAILY
+            status: COMPLETED
+            completed_at: 2026-12-26T10:05:00Z
+            updated_at: 2026-12-26T10:05:00Z
+            ---
+
+            # Daily stretch routine
+        """.trimIndent()
+
+        val parsedRecurring = MarkdownItemCodec.parseItem(
+            markdown = recurringCompletedMd,
+            folderName = MarkdownItemCodec.FOLDER_REMINDERS,
+            fallbackFileName = "daily-stretch-routine-remdaily.md",
+            fallbackModifiedMs = 1L,
+        )
+        assertNotNull(parsedRecurring)
+        assertEquals(ItemStatus.ACTIVE, parsedRecurring!!.item.status)
+        assertNull(parsedRecurring.item.completedAt)
+
+        val oneOffCompletedMd = recurringCompletedMd.replace("rrule: FREQ=DAILY\n", "")
+        val parsedOneOff = MarkdownItemCodec.parseItem(
+            markdown = oneOffCompletedMd,
+            folderName = MarkdownItemCodec.FOLDER_REMINDERS,
+            fallbackFileName = "daily-stretch-routine-remdaily.md",
+            fallbackModifiedMs = 1L,
+        )
+        assertNotNull(parsedOneOff)
+        assertEquals(ItemStatus.COMPLETED, parsedOneOff!!.item.status)
+        assertNotNull(parsedOneOff.item.completedAt)
     }
 }

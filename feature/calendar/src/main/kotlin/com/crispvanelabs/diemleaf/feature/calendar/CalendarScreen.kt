@@ -196,7 +196,9 @@ fun CalendarScreen(
                         entry = entry,
                         onOpenCalendarEvent = onOpenCalendarEvent,
                         onOpenReminder = onOpenReminder,
-                        onMarkCompleted = { id, epoch -> viewModel.onMarkCompleted(id, epoch) },
+                        onToggleCompleted = { id, completed, epoch ->
+                            viewModel.onToggleCompleted(id, completed, epoch)
+                        },
                     )
                 }
             }
@@ -393,7 +395,9 @@ fun CalendarScreen(
                     entry = entry,
                     onOpenCalendarEvent = onOpenCalendarEvent,
                     onOpenReminder = onOpenReminder,
-                    onMarkCompleted = { id, epoch -> viewModel.onMarkCompleted(id, epoch) },
+                    onToggleCompleted = { id, completed, epoch ->
+                        viewModel.onToggleCompleted(id, completed, epoch)
+                    },
                 )
             }
         }
@@ -602,7 +606,7 @@ private fun CalendarEntryRowCard(
     entry: CalendarDayEntryUi,
     onOpenCalendarEvent: (String) -> Unit,
     onOpenReminder: (String) -> Unit,
-    onMarkCompleted: (String, Long) -> Unit,
+    onToggleCompleted: (String, Boolean, Long?) -> Unit,
 ) {
     val isCalendarEvent = entry.kind == ItemKind.EVENT || entry.kind == ItemKind.TIME_BLOCK
     Card(
@@ -642,7 +646,7 @@ private fun CalendarEntryRowCard(
                 Checkbox(
                     checked = entry.isCompleted,
                     onCheckedChange = { checked ->
-                        if (checked) onMarkCompleted(entry.itemId, entry.sortEpochMs)
+                        onToggleCompleted(entry.itemId, checked, entry.occurrenceEpochMs)
                     },
                     modifier = Modifier.size(48.dp),
                 )

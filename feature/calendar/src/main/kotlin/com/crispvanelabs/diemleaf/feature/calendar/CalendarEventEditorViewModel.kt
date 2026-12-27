@@ -532,6 +532,13 @@ class CalendarEventEditorViewModel @Inject constructor(
                         CollectionEntity("personal", "Personal", "secondary", "calendar", 1),
                     )
                 )
+                val normalizedStatus = if (!rruleString.isNullOrBlank() &&
+                    base.status == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED
+                ) {
+                    com.crispvanelabs.diemleaf.core.model.ItemStatus.ACTIVE
+                } else {
+                    base.status
+                }
                 val updatedDomain = base.copy(
                     title = cleanTitle,
                     startInstant = startInstant,
@@ -541,6 +548,12 @@ class CalendarEventEditorViewModel @Inject constructor(
                         state.startTime == LocalTime.MIDNIGHT &&
                         state.endTime == LocalTime.MIDNIGHT,
                     rrule = rruleString,
+                    status = normalizedStatus,
+                    completedAt = if (normalizedStatus == com.crispvanelabs.diemleaf.core.model.ItemStatus.COMPLETED) {
+                        base.completedAt
+                    } else {
+                        null
+                    },
                     isFlagged = state.isPinned,
                     tags = state.tags,
                     alerts = alerts,

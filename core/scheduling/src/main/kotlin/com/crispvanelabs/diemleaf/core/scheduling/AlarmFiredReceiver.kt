@@ -42,6 +42,7 @@ class AlarmFiredReceiver : BroadcastReceiver() {
         NotificationChannels.ensureCreated(context)
         val triggerId = intent.getLongExtra(EXTRA_TRIGGER_ID, 0L)
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return
+        val occurrenceEpochMs = intent.getLongExtra(EXTRA_OCCURRENCE_EPOCH_MS, 0L)
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Upcoming event" }
         val rawMode = intent.getStringExtra(EXTRA_DELIVERY_MODE)
         val deliveryMode = runCatching {
@@ -133,6 +134,7 @@ class AlarmFiredReceiver : BroadcastReceiver() {
             triggerId = triggerId,
             notificationId = notificationId,
             requestCode = notificationId * 10 + 1,
+            occurrenceEpochMs = occurrenceEpochMs,
         )
         val snooze15Intent = NotificationActionReceiver.createPendingIntent(
             context = context,
@@ -141,6 +143,7 @@ class AlarmFiredReceiver : BroadcastReceiver() {
             triggerId = triggerId,
             notificationId = notificationId,
             requestCode = notificationId * 10 + 2,
+            occurrenceEpochMs = occurrenceEpochMs,
         )
         val snooze1hIntent = NotificationActionReceiver.createPendingIntent(
             context = context,
@@ -149,6 +152,7 @@ class AlarmFiredReceiver : BroadcastReceiver() {
             triggerId = triggerId,
             notificationId = notificationId,
             requestCode = notificationId * 10 + 3,
+            occurrenceEpochMs = occurrenceEpochMs,
         )
 
         val subtitle = when {
@@ -196,6 +200,7 @@ class AlarmFiredReceiver : BroadcastReceiver() {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_IS_URGENT = "extra_is_urgent"
         const val EXTRA_DELIVERY_MODE = "extra_delivery_mode"
+        const val EXTRA_OCCURRENCE_EPOCH_MS = "extra_occurrence_epoch_ms"
         const val EXTRA_STOP_ACTIVE_ALARM = "extra_stop_active_alarm"
     }
 }
