@@ -10,15 +10,75 @@ private enum MacToolbarItem: Equatable {
     case settings
 }
 
-private enum MacFilterView: Equatable {
-    case none
-    case today
-    case tomorrow
-    case next7Days
-    case all
-    case pinned
-    case tags
-    case unscheduled
+private enum MacFilterView: String, Equatable {
+    case none = "NONE"
+    case today = "TODAY"
+    case tomorrow = "TOMORROW"
+    case next7Days = "NEXT_7_DAYS"
+    case all = "ALL"
+    case pinned = "PINNED"
+    case tags = "TAGS"
+    case unscheduled = "UNSCHEDULED"
+
+    var isPersistable: Bool { self != .tags }
+}
+
+private enum MacUiPersistence {
+    private static var defaults: UserDefaults { .standard }
+    private static let activeTabKey = "diemleaf.macos.ui.activeTab"
+    private static let calendarListViewKey = "diemleaf.macos.ui.calendarListView"
+    private static let pinnedSortKey = "diemleaf.macos.ui.pinnedSort"
+    private static let tagsSortKey = "diemleaf.macos.ui.tagsSort"
+
+    private static func sortKey(for tab: PrimaryTab) -> String { "diemleaf.macos.ui.sort.\(tab.rawValue)" }
+    private static func filterKey(for tab: PrimaryTab) -> String { "diemleaf.macos.ui.filter.\(tab.rawValue)" }
+    private static func tagKey(for tab: PrimaryTab) -> String { "diemleaf.macos.ui.tag.\(tab.rawValue)" }
+
+    static func loadActiveTab() -> PrimaryTab {
+        defaults.string(forKey: activeTabKey).flatMap(PrimaryTab.init(rawValue:)) ?? .calendar
+    }
+    static func saveActiveTab(_ tab: PrimaryTab) { defaults.set(tab.rawValue, forKey: activeTabKey) }
+
+    static func loadCalendarListView() -> Bool { defaults.bool(forKey: calendarListViewKey) }
+    static func saveCalendarListView(_ enabled: Bool) { defaults.set(enabled, forKey: calendarListViewKey) }
+
+    static func loadSort(for tab: PrimaryTab) -> DiemleafSortOption {
+        defaults.string(forKey: sortKey(for: tab)).flatMap(DiemleafSortOption.init(rawValue:)) ?? .oldestToNewest
+    }
+    static func saveSort(_ option: DiemleafSortOption, for tab: PrimaryTab) {
+        defaults.set(option.rawValue, forKey: sortKey(for: tab))
+    }
+
+    static func loadFilter(for tab: PrimaryTab) -> MacFilterView {
+        defaults.string(forKey: filterKey(for: tab)).flatMap(MacFilterView.init(rawValue:)) ?? .none
+    }
+    static func saveFilter(_ filter: MacFilterView, for tab: PrimaryTab) {
+        guard filter.isPersistable else { return }
+        defaults.set(filter.rawValue, forKey: filterKey(for: tab))
+    }
+
+    static func loadTag(for tab: PrimaryTab) -> String? {
+        let raw = defaults.string(forKey: tagKey(for: tab))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw?.isEmpty == false ? raw : nil
+    }
+    static func saveTag(_ tag: String?, for tab: PrimaryTab) {
+        let clean = tag?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let clean, !clean.isEmpty {
+            defaults.set(clean, forKey: tagKey(for: tab))
+        } else {
+            defaults.removeObject(forKey: tagKey(for: tab))
+        }
+    }
+
+    static func loadPinnedSort() -> DiemleafSortOption {
+        defaults.string(forKey: pinnedSortKey).flatMap(DiemleafSortOption.init(rawValue:)) ?? .oldestToNewest
+    }
+    static func savePinnedSort(_ option: DiemleafSortOption) { defaults.set(option.rawValue, forKey: pinnedSortKey) }
+
+    static func loadTagsSort() -> DiemleafSortOption {
+        defaults.string(forKey: tagsSortKey).flatMap(DiemleafSortOption.init(rawValue:)) ?? .aToZ
+    }
+    static func saveTagsSort(_ option: DiemleafSortOption) { defaults.set(option.rawValue, forKey: tagsSortKey) }
 }
 
 private enum MacSettingsSection: String, CaseIterable, Identifiable {
@@ -40,21 +100,26 @@ struct MacContentView: View {
     @Bindable var store: MarkdownVaultStore
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var activeTab: PrimaryTab = .calendar
-    @State private var activeToolbar: MacToolbarItem = .none
-    @State private var activeFilterView: MacFilterView = .none
-    @State private var sortOption: DiemleafSortOption = .newestToOldest
-    @State private var pinnedSortOption: DiemleafSortOption = .newestToOldest
-    @State private var tagsSortOption: DiemleafSortOption = .aToZ
+    @State private var activeTab: PrimaryTab = MacUiPersistence.loadActiveTab()
+    @State private var activeToolbar: MacToolbarItem = {
+        let tab = MacUiPersistence.loadActiveTab()
+        let f = MacUiPersistence.loadFilter(for: tab)
+        let t = MacUiPersistence.loadTag(for: tab)
+        return (f != .none || t != nil) ? .filter : .none
+    }()
+    @State private var activeFilterView: MacFilterView = MacUiPersistence.loadFilter(for: MacUiPersistence.loadActiveTab())
+    @State private var sortOption: DiemleafSortOption = MacUiPersistence.loadSort(for: MacUiPersistence.loadActiveTab())
+    @State private var pinnedSortOption: DiemleafSortOption = MacUiPersistence.loadPinnedSort()
+    @State private var tagsSortOption: DiemleafSortOption = MacUiPersistence.loadTagsSort()
 
-    @State private var calendarTagFilter: String? = nil
-    @State private var remindersTagFilter: String? = nil
-    @State private var integratedTagFilter: String? = nil
+    @State private var calendarTagFilter: String? = MacUiPersistence.loadTag(for: .calendar)
+    @State private var remindersTagFilter: String? = MacUiPersistence.loadTag(for: .reminders)
+    @State private var integratedTagFilter: String? = MacUiPersistence.loadTag(for: .integrated)
     @State private var tagSearchQuery: String = ""
 
     @State private var selectedDate: Date = Calendar.current.startOfDay(for: Date())
     @State private var displayedMonth: Date = Calendar.current.startOfDay(for: Date())
-    @State private var isCalendarListView: Bool = false
+    @State private var isCalendarListView: Bool = MacUiPersistence.loadCalendarListView()
     @State private var searchQuery: String = ""
 
     @State private var showQuickAdd: Bool = false
@@ -90,6 +155,14 @@ struct MacContentView: View {
         case .calendar: calendarTagFilter = value
         case .reminders: remindersTagFilter = value
         case .integrated: integratedTagFilter = value
+        }
+        MacUiPersistence.saveTag(value, for: activeTab)
+    }
+
+    private func setFilterView(_ next: MacFilterView) {
+        activeFilterView = next
+        if next.isPersistable {
+            MacUiPersistence.saveFilter(next, for: activeTab)
         }
     }
 
@@ -205,7 +278,7 @@ struct MacContentView: View {
                         filterChip("Unscheduled", target: .unscheduled)
                         if hasActiveFilter {
                             Button {
-                                activeFilterView = .none
+                                setFilterView(.none)
                                 setActiveTagFilter(nil)
                                 activeToolbar = .none
                             } label: {
@@ -224,6 +297,7 @@ struct MacContentView: View {
                         let selected = sortOption == opt
                         Button {
                             sortOption = opt
+                            MacUiPersistence.saveSort(opt, for: activeTab)
                         } label: {
                             Text(selected ? "✓ \(opt.label)" : opt.label)
                                 .frame(maxWidth: .infinity)
@@ -262,10 +336,14 @@ struct MacContentView: View {
         return Button {
             if isSelected {
                 activeToolbar = .none
-                if item == .filter || item == .settings { activeFilterView = .none }
+                if item == .filter && activeFilterView == .tags {
+                    activeFilterView = MacUiPersistence.loadFilter(for: activeTab)
+                }
             } else {
                 activeToolbar = item
-                if item != .filter { activeFilterView = .none }
+                if item != .filter && activeFilterView == .tags {
+                    activeFilterView = MacUiPersistence.loadFilter(for: activeTab)
+                }
             }
         } label: {
             Text(isSelected ? "✓ \(title)" : title)
@@ -281,9 +359,9 @@ struct MacContentView: View {
                 let today = Calendar.current.startOfDay(for: Date())
                 selectedDate = today
                 displayedMonth = today
-                activeFilterView = selected ? .none : .today
+                setFilterView(selected ? .none : .today)
             } else {
-                activeFilterView = selected ? .none : target
+                setFilterView(selected ? .none : target)
             }
         } label: {
             Text(selected ? "✓ \(title)" : title)
@@ -337,6 +415,7 @@ struct MacContentView: View {
                 if activeToolbar != .search {
                     Button {
                         isCalendarListView.toggle()
+                        MacUiPersistence.saveCalendarListView(isCalendarListView)
                     } label: {
                         Text(isCalendarListView ? "✓ Calendar List" : "Calendar List")
                             .frame(maxWidth: .infinity)
@@ -498,6 +577,7 @@ struct MacContentView: View {
                         ForEach(DiemleafSortOption.allCases) { opt in
                             Button(pinnedSortOption == opt ? "✓ \(opt.label)" : opt.label) {
                                 pinnedSortOption = opt
+                                MacUiPersistence.savePinnedSort(opt)
                             }
                         }
                     } label: {
@@ -546,6 +626,7 @@ struct MacContentView: View {
                     ForEach(DiemleafSortOption.allCases) { opt in
                         Button(tagsSortOption == opt ? "✓ \(opt.label)" : opt.label) {
                             tagsSortOption = opt
+                            MacUiPersistence.saveTagsSort(opt)
                         }
                     }
                 } label: {
@@ -555,7 +636,7 @@ struct MacContentView: View {
                 .buttonStyle(DiemleafTapButtonStyle())
 
                 Button {
-                    activeFilterView = .none
+                    activeFilterView = MacUiPersistence.loadFilter(for: activeTab)
                 } label: {
                     Text("Back").frame(maxWidth: .infinity)
                 }
@@ -1034,8 +1115,16 @@ struct MacContentView: View {
                     let isSelected = activeTab == tab
                     Button {
                         activeTab = tab
-                        activeFilterView = .none
-                        if activeToolbar == .settings { activeToolbar = .none }
+                        MacUiPersistence.saveActiveTab(tab)
+                        let restoredFilter = MacUiPersistence.loadFilter(for: tab)
+                        activeFilterView = restoredFilter
+                        sortOption = MacUiPersistence.loadSort(for: tab)
+                        let restoredTag = MacUiPersistence.loadTag(for: tab)
+                        if activeToolbar == .settings {
+                            activeToolbar = (restoredFilter != .none || restoredTag != nil) ? .filter : .none
+                        } else if activeToolbar != .search && activeToolbar != .sort {
+                            activeToolbar = (restoredFilter != .none || restoredTag != nil) ? .filter : .none
+                        }
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: tab.systemImage)
