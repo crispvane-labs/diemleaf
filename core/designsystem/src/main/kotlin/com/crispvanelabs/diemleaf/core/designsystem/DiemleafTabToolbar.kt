@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AssistChip
@@ -71,6 +72,8 @@ enum class ActiveToolbarButton {
 fun DiemleafTabToolbar(
     activeButton: ActiveToolbarButton,
     isTodayActive: Boolean,
+    isTomorrowActive: Boolean = false,
+    showTomorrowFilter: Boolean = false,
     isPinnedActive: Boolean,
     activeTagFilter: String?,
     isUnscheduledActive: Boolean,
@@ -79,6 +82,7 @@ fun DiemleafTabToolbar(
     sortOption: DiemleafSortOption,
     onSelectActiveButton: (ActiveToolbarButton) -> Unit,
     onTodayClick: () -> Unit,
+    onTomorrowClick: () -> Unit = {},
     onPinnedClick: () -> Unit,
     onTagsClick: () -> Unit,
     onUnscheduledClick: () -> Unit,
@@ -91,7 +95,7 @@ fun DiemleafTabToolbar(
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
-    val anySubFilterActive = isTodayActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive || isTagsPaneActive
+    val anySubFilterActive = isTodayActive || isTomorrowActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive || isTagsPaneActive
     val isFilterSelected = activeButton == ActiveToolbarButton.FILTER
     val isSearchSelected = activeButton == ActiveToolbarButton.SEARCH
     val isSortSelected = activeButton == ActiveToolbarButton.SORT
@@ -152,6 +156,21 @@ fun DiemleafTabToolbar(
                                 onTodayClick()
                             },
                         )
+                        if (showTomorrowFilter) {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Outlined.Event, contentDescription = null) },
+                                text = {
+                                    Text(
+                                        text = if (isTomorrowActive) "✓ Tomorrow" else "Tomorrow",
+                                        fontWeight = if (isTomorrowActive) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = {
+                                    filterMenuExpanded = false
+                                    onTomorrowClick()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             leadingIcon = {
                                 Icon(

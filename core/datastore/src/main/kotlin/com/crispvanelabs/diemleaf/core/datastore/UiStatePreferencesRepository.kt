@@ -23,6 +23,7 @@ enum class PersistedTabFilterOverlay {
     NONE,
     PINNED,
     TODAY,
+    TOMORROW,
     UNSCHEDULED,
 }
 

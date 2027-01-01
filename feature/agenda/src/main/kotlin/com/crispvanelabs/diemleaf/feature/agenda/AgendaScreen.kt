@@ -58,6 +58,7 @@ fun AgendaScreen(
     searchQuery: String = "",
     sortOption: DiemleafSortOption = DiemleafSortOption.OLDEST_TO_NEWEST,
     scope: TabFilterScope = TabFilterScope.INTEGRATED_ALL,
+    windowMode: AgendaWindowMode = AgendaWindowMode.TODAY,
     modifier: Modifier = Modifier,
     viewModel: AgendaViewModel = hiltViewModel(),
 ) {
@@ -72,11 +73,28 @@ fun AgendaScreen(
     LaunchedEffect(scope) {
         viewModel.setFilterScope(scope)
     }
+    LaunchedEffect(windowMode) {
+        viewModel.setWindowMode(windowMode)
+    }
+
+    val headerTitle = when (windowMode) {
+        AgendaWindowMode.TODAY -> "Today"
+        AgendaWindowMode.TOMORROW -> "Tomorrow"
+    }
 
     val scopeLabel = when (scope) {
-        TabFilterScope.CALENDAR_ONLY -> "Calendar Events"
+        TabFilterScope.CALENDAR_ONLY -> if (windowMode == AgendaWindowMode.TODAY) "Calendar Events" else "Calendar List"
         TabFilterScope.REMINDERS_ONLY -> "Reminders"
         TabFilterScope.INTEGRATED_ALL -> "Calendar Events & Reminders"
+    }
+
+    val emptyStateTitle = when (windowMode) {
+        AgendaWindowMode.TODAY -> "Your day is clear"
+        AgendaWindowMode.TOMORROW -> when (scope) {
+            TabFilterScope.CALENDAR_ONLY -> "No calendar events tomorrow"
+            TabFilterScope.REMINDERS_ONLY -> "No reminders tomorrow"
+            TabFilterScope.INTEGRATED_ALL -> "Nothing scheduled for tomorrow"
+        }
     }
 
     LazyColumn(
@@ -87,7 +105,7 @@ fun AgendaScreen(
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Today",
+                    text = headerTitle,
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -114,7 +132,7 @@ fun AgendaScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "Your day is clear",
+                            text = emptyStateTitle,
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(

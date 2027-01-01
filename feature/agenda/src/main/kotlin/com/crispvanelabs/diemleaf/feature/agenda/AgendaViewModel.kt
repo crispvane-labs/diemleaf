@@ -30,6 +30,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
+enum class AgendaWindowMode {
+    TODAY,
+    TOMORROW,
+}
+
 data class AgendaEntryUi(
     val itemId: String,
     val title: String,
@@ -62,12 +67,20 @@ class AgendaViewModel @Inject constructor(
     private val searchQuery = MutableStateFlow("")
     private val sortOption = MutableStateFlow(DiemleafSortOption.OLDEST_TO_NEWEST)
     private val filterScope = MutableStateFlow(TabFilterScope.INTEGRATED_ALL)
+    private val windowMode = MutableStateFlow(AgendaWindowMode.TODAY)
 
-    val uiState: StateFlow<AgendaUiState> = systemClockMonitor.clockState.flatMapLatest { clock ->
+    val uiState: StateFlow<AgendaUiState> = combine(
+        systemClockMonitor.clockState,
+        windowMode,
+    ) { clock, activeWindowMode -> clock to activeWindowMode }
+        .flatMapLatest { (clock, activeWindowMode) ->
         val zoneId = clock.zoneId
-        val today = clock.today
-        val windowStart = ZonedDateTime.of(today, LocalTime.MIN, zoneId).toInstant()
-        val windowEnd = ZonedDateTime.of(today, LocalTime.MAX, zoneId).toInstant()
+        val targetDate = when (activeWindowMode) {
+            AgendaWindowMode.TODAY -> clock.today
+            AgendaWindowMode.TOMORROW -> clock.today.plusDays(1)
+        }
+        val windowStart = ZonedDateTime.of(targetDate, LocalTime.MIN, zoneId).toInstant()
+        val windowEnd = ZonedDateTime.of(targetDate, LocalTime.MAX, zoneId).toInstant()
 
         combine(
             scheduleItemDao.observeItemsForWindow(windowStart.toEpochMilli(), windowEnd.toEpochMilli()),
@@ -90,10 +103,11 @@ class AgendaViewModel @Inject constructor(
                     windowEnd = windowEnd,
                     exceptions = exceptions,
                 ).mapNotNull { occ ->
+                    val occDate = occ.startInstant.atZone(zoneId).toLocalDate()
                     val doc = DiemleafSearchDocument.fromScheduleItem(
                         item = domain.copy(title = occ.title),
                         displayZone = zoneId,
-                        overrideDate = today,
+                        overrideDate = occDate,
                         overrideIsCompleted = occ.isCompleted,
                     )
                     if (!parsedQuery.matches(doc)) return@mapNotNull null
@@ -128,7 +142,7 @@ class AgendaViewModel @Inject constructor(
                 }
             }
 
-            val floatingRaw = if (activeScope == TabFilterScope.CALENDAR_ONLY) {
+            val floatingRaw = if (activeScope == TabFilterScope.CALENDAR_ONLY || activeWindowMode != AgendaWindowMode.TODAY) {
                 emptyList()
             } else {
                 floatingItems.mapIndexedNotNull { idx, details ->
@@ -152,7 +166,7 @@ class AgendaViewModel @Inject constructor(
             }
 
             AgendaUiState(
-                dateHeader = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                dateHeader = targetDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
                 scheduledEntries = activeSort.sortList(scheduledRaw, { it.title }, { it.sortEpochMs }),
                 floatingReminders = activeSort.sortList(floatingRaw, { it.title }, { it.sortEpochMs }),
             )
@@ -175,6 +189,10 @@ class AgendaViewModel @Inject constructor(
 
     fun setFilterScope(scope: TabFilterScope) {
         filterScope.value = scope
+    }
+
+    fun setWindowMode(mode: AgendaWindowMode) {
+        windowMode.value = mode
     }
 
     fun onMarkCompleted(itemId: String, occurrenceEpochMs: Long? = null) {
