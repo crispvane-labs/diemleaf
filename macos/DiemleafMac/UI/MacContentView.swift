@@ -474,7 +474,7 @@ struct MacContentView: View {
 
                 if visibleEvents.isEmpty {
                     Text(activeToolbar == .search || isCalendarListView ? "No matching calendar events." : "No events scheduled for this day.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                         .padding(.vertical, 8)
                 } else {
                     ForEach(visibleEvents) { item in
@@ -531,7 +531,7 @@ struct MacContentView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if reminders.isEmpty {
                     Text("No reminders yet. Click + to add one in plain English.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                         .padding(.vertical, 12)
                 } else {
                     ForEach(reminders) { item in
@@ -549,10 +549,10 @@ struct MacContentView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("All scheduled calendar events and reminders • \(sortOption.label)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                 if allScheduled.isEmpty {
                     Text("No scheduled calendar events or reminders yet.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                         .padding(.vertical, 12)
                 } else {
                     ForEach(allScheduled) { item in
@@ -587,7 +587,7 @@ struct MacContentView: View {
                 }
                 if sorted.isEmpty {
                     Text("No pinned items in \(activeTab.rawValue).")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                 } else {
                     ForEach(sorted) { item in itemRow(item) }
                 }
@@ -678,7 +678,7 @@ struct MacContentView: View {
                     .font(.headline)
                 if store.unscheduledNotes.isEmpty {
                     Text("No unscheduled notes yet.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                 } else {
                     ForEach(store.unscheduledNotes) { note in
                         HStack {
@@ -888,7 +888,7 @@ struct MacContentView: View {
     private func settingsSectionBody(_ section: MacSettingsSection) -> some View {
         switch section {
         case .about:
-            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (macOS)\nVersion: 1.0.0 (Build macos-f2)\nBundle: com.crispvanelabs.diemleaf\nSandbox: App Sandbox Enabled (Zero Network Entitlements)\nStorage: Single-Instance Markdown Vault (Bi-Directional Live Sync)")
+            Text("Diemleaf — Integrated Plain-Text Calendar & Reminders (macOS)\nVersion: 1.0.0 (Build 2027-01-01)\nBundle: com.crispvanelabs.diemleaf\nSandbox: App Sandbox Enabled (Zero Network Entitlements)\nStorage: Single-Instance Markdown Vault (Bi-Directional Live Sync)")
                 .font(.caption)
 
         case .alarmHealth:
@@ -915,7 +915,7 @@ struct MacContentView: View {
                         .font(.subheadline.bold())
                     Text("Vanilla installation assigns no shortcut keys to any element. Use Settings -> Shortcut Keys to assign or change shortcut keys.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                     ForEach(Array(DiemleafShortcutAction.alphabeticalEntries.enumerated()), id: \.element.id) { idx, action in
                         if idx > 0 { Divider().background(DiemleafColors.outline(colorScheme)) }
                         let assigned = store.shortcuts[action]
@@ -924,7 +924,7 @@ struct MacContentView: View {
                                 Text(action.displayName).font(.subheadline.weight(.semibold))
                                 Text("\(action.area) — \(action.description)")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                             }
                             Spacer()
                             Text(assigned ?? "Not assigned")
@@ -1023,7 +1023,7 @@ struct MacContentView: View {
             let totalCount = DiemleafShortcutAction.alphabeticalEntries.count
             Text("Assigned: \(assignedCount) of \(totalCount) elements. Default vanilla setup leaves all shortcut keys unassigned.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DiemleafColors.onSurface(colorScheme))
             Button {
                 store.clearAllShortcuts()
             } label: {
@@ -1075,7 +1075,7 @@ struct MacContentView: View {
                     if let start = item.startDate {
                         Text(start.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -32,7 +32,7 @@ public enum ThemeMode: String, Codable, CaseIterable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
-        case .system: return "System"
+        case .system: return "Auto mode"
         case .light: return "Light"
         case .dark: return "Dark"
         }
