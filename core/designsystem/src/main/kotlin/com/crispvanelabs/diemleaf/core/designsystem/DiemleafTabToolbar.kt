@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Today
@@ -74,6 +75,8 @@ fun DiemleafTabToolbar(
     isTodayActive: Boolean,
     isTomorrowActive: Boolean = false,
     showTomorrowFilter: Boolean = false,
+    isNext7DaysActive: Boolean = false,
+    showNext7DaysFilter: Boolean = false,
     isPinnedActive: Boolean,
     activeTagFilter: String?,
     isUnscheduledActive: Boolean,
@@ -83,6 +86,7 @@ fun DiemleafTabToolbar(
     onSelectActiveButton: (ActiveToolbarButton) -> Unit,
     onTodayClick: () -> Unit,
     onTomorrowClick: () -> Unit = {},
+    onNext7DaysClick: () -> Unit = {},
     onPinnedClick: () -> Unit,
     onTagsClick: () -> Unit,
     onUnscheduledClick: () -> Unit,
@@ -95,7 +99,7 @@ fun DiemleafTabToolbar(
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
-    val anySubFilterActive = isTodayActive || isTomorrowActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive || isTagsPaneActive
+    val anySubFilterActive = isTodayActive || isTomorrowActive || isNext7DaysActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive || isTagsPaneActive
     val isFilterSelected = activeButton == ActiveToolbarButton.FILTER
     val isSearchSelected = activeButton == ActiveToolbarButton.SEARCH
     val isSortSelected = activeButton == ActiveToolbarButton.SORT
@@ -168,6 +172,21 @@ fun DiemleafTabToolbar(
                                 onClick = {
                                     filterMenuExpanded = false
                                     onTomorrowClick()
+                                },
+                            )
+                        }
+                        if (showNext7DaysFilter) {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Outlined.DateRange, contentDescription = null) },
+                                text = {
+                                    Text(
+                                        text = if (isNext7DaysActive) "✓ 7 days" else "7 days",
+                                        fontWeight = if (isNext7DaysActive) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = {
+                                    filterMenuExpanded = false
+                                    onNext7DaysClick()
                                 },
                             )
                         }

@@ -33,6 +33,7 @@ import javax.inject.Inject
 enum class AgendaWindowMode {
     TODAY,
     TOMORROW,
+    NEXT_7_DAYS,
 }
 
 data class AgendaEntryUi(
@@ -75,12 +76,18 @@ class AgendaViewModel @Inject constructor(
     ) { clock, activeWindowMode -> clock to activeWindowMode }
         .flatMapLatest { (clock, activeWindowMode) ->
         val zoneId = clock.zoneId
-        val targetDate = when (activeWindowMode) {
-            AgendaWindowMode.TODAY -> clock.today
+        val windowStartDate = when (activeWindowMode) {
+            AgendaWindowMode.TODAY, AgendaWindowMode.NEXT_7_DAYS -> clock.today
             AgendaWindowMode.TOMORROW -> clock.today.plusDays(1)
         }
-        val windowStart = ZonedDateTime.of(targetDate, LocalTime.MIN, zoneId).toInstant()
-        val windowEnd = ZonedDateTime.of(targetDate, LocalTime.MAX, zoneId).toInstant()
+        val windowEndDate = when (activeWindowMode) {
+            AgendaWindowMode.TODAY -> clock.today
+            AgendaWindowMode.TOMORROW -> clock.today.plusDays(1)
+            AgendaWindowMode.NEXT_7_DAYS -> clock.today.plusDays(6)
+        }
+        val windowStart = ZonedDateTime.of(windowStartDate, LocalTime.MIN, zoneId).toInstant()
+        val windowEnd = ZonedDateTime.of(windowEndDate, LocalTime.MAX, zoneId).toInstant()
+        val shortDateFmt = DateTimeFormatter.ofPattern("EEE, d MMM")
 
         combine(
             scheduleItemDao.observeItemsForWindow(windowStart.toEpochMilli(), windowEnd.toEpochMilli()),
@@ -113,7 +120,7 @@ class AgendaViewModel @Inject constructor(
                     if (!parsedQuery.matches(doc)) return@mapNotNull null
 
                     val end = occ.endInstant
-                    val timeLabel = when {
+                    val baseTimeLabel = when {
                         occ.isAllDay -> "All day"
                         end != null -> {
                             val startStr = occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
@@ -121,6 +128,11 @@ class AgendaViewModel @Inject constructor(
                             "$startStr - $endStr"
                         }
                         else -> occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
+                    }
+                    val timeLabel = if (activeWindowMode == AgendaWindowMode.NEXT_7_DAYS) {
+                        "${occDate.format(shortDateFmt)} • $baseTimeLabel"
+                    } else {
+                        baseTimeLabel
                     }
                     val isOverdue = !occ.isCompleted &&
                         occ.kind != ItemKind.EVENT &&
@@ -165,8 +177,14 @@ class AgendaViewModel @Inject constructor(
                 }
             }
 
+            val dateHeader = if (activeWindowMode == AgendaWindowMode.NEXT_7_DAYS) {
+                "${windowStartDate.format(shortDateFmt)} – ${windowEndDate.format(shortDateFmt)}"
+            } else {
+                windowStartDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+            }
+
             AgendaUiState(
-                dateHeader = targetDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                dateHeader = dateHeader,
                 scheduledEntries = activeSort.sortList(scheduledRaw, { it.title }, { it.sortEpochMs }),
                 floatingReminders = activeSort.sortList(floatingRaw, { it.title }, { it.sortEpochMs }),
             )

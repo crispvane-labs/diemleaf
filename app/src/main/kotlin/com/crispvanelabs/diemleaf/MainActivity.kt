@@ -348,6 +348,7 @@ private enum class FilterOverlayView {
     PINNED,
     TODAY,
     TOMORROW,
+    NEXT_7_DAYS,
     UNSCHEDULED,
     TAGS,
     SETTINGS;
@@ -357,6 +358,7 @@ private enum class FilterOverlayView {
         PINNED -> PersistedTabFilterOverlay.PINNED
         TODAY -> PersistedTabFilterOverlay.TODAY
         TOMORROW -> PersistedTabFilterOverlay.TOMORROW
+        NEXT_7_DAYS -> PersistedTabFilterOverlay.NEXT_7_DAYS
         UNSCHEDULED -> PersistedTabFilterOverlay.UNSCHEDULED
         TAGS, SETTINGS -> null
     }
@@ -367,6 +369,7 @@ private enum class FilterOverlayView {
             PersistedTabFilterOverlay.PINNED -> PINNED
             PersistedTabFilterOverlay.TODAY -> TODAY
             PersistedTabFilterOverlay.TOMORROW -> TOMORROW
+            PersistedTabFilterOverlay.NEXT_7_DAYS -> NEXT_7_DAYS
             PersistedTabFilterOverlay.UNSCHEDULED -> UNSCHEDULED
         }
     }
@@ -603,6 +606,8 @@ private fun DiemleafAppShell(
                     isTodayActive = activeOverlay == FilterOverlayView.TODAY,
                     isTomorrowActive = activeOverlay == FilterOverlayView.TOMORROW,
                     showTomorrowFilter = activeTab == PrimaryTab.CALENDAR,
+                    isNext7DaysActive = activeOverlay == FilterOverlayView.NEXT_7_DAYS,
+                    showNext7DaysFilter = activeTab == PrimaryTab.CALENDAR,
                     isPinnedActive = activeOverlay == FilterOverlayView.PINNED,
                     activeTagFilter = activeTagFilterForTab,
                     isUnscheduledActive = activeOverlay == FilterOverlayView.UNSCHEDULED,
@@ -642,6 +647,15 @@ private fun DiemleafAppShell(
                             activeToolbarButton = ActiveToolbarButton.NONE
                         } else {
                             setOverlay(FilterOverlayView.TOMORROW)
+                            activeToolbarButton = ActiveToolbarButton.FILTER
+                        }
+                    },
+                    onNext7DaysClick = {
+                        if (activeOverlay == FilterOverlayView.NEXT_7_DAYS) {
+                            setOverlay(FilterOverlayView.NONE)
+                            activeToolbarButton = ActiveToolbarButton.NONE
+                        } else {
+                            setOverlay(FilterOverlayView.NEXT_7_DAYS)
                             activeToolbarButton = ActiveToolbarButton.FILTER
                         }
                     },
@@ -850,6 +864,21 @@ private fun DiemleafAppShell(
                     sortOption = activeSortOption,
                     scope = activeFilterScope,
                     windowMode = AgendaWindowMode.TOMORROW,
+                )
+                FilterOverlayView.NEXT_7_DAYS -> AgendaScreen(
+                    onOpenCalendarEvent = {
+                        editingCalendarEventSheetTitle = if (activeTab == PrimaryTab.REMINDERS) {
+                            "Edit Reminder"
+                        } else {
+                            "Edit Calendar Event"
+                        }
+                        editingCalendarEventId = it
+                    },
+                    onOpenReminder = { editingReminderId = it },
+                    searchQuery = masterSearchQuery,
+                    sortOption = activeSortOption,
+                    scope = activeFilterScope,
+                    windowMode = AgendaWindowMode.NEXT_7_DAYS,
                 )
                 FilterOverlayView.UNSCHEDULED -> UnscheduledListScreen(
                     onSendToQuickAdd = { noteId, text ->
