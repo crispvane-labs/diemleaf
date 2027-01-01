@@ -1244,6 +1244,9 @@ private struct MacQuickAddSheet: View {
     @State private var selectedKind: ItemKind = .reminder
     @State private var isPinned: Bool = false
     @State private var alertMode: AlertDeliveryMode = .notifyNoAlarm
+    @State private var manualStartDate: Date? = nil
+    @State private var showDateTimePicker: Bool = false
+    @State private var pickerDraftDate: Date = Date()
 
     init(store: MarkdownVaultStore, initialText: String = "") {
         self.store = store
@@ -1254,17 +1257,59 @@ private struct MacQuickAddSheet: View {
     var body: some View {
         let draft = DiemleafPlainText.parseQuickAdd(inputText)
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effectiveStart = manualStartDate ?? draft.startDate
+        let effectiveHasSchedule = manualStartDate != nil || draft.hasExplicitSchedule
+        let effectiveEnd: Date? = {
+            guard let start = effectiveStart else { return nil }
+            let mins = draft.durationMinutes ?? 60
+            return start.addingTimeInterval(TimeInterval(mins * 60))
+        }()
 
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("Quick Add").font(.title2.bold())
-                    Spacer()
-                    Button("Back") { dismiss() }
-                        .buttonStyle(DiemleafTapButtonStyle())
+                HStack(spacing: 10) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Back").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle())
+
+                    Button {
+                        inputText = ""
+                        manualStartDate = nil
+                        showDateTimePicker = false
+                    } label: {
+                        Text("Clear").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle())
+                    .disabled(trimmed.isEmpty && manualStartDate == nil)
+
+                    Button {
+                        let resolvedTitle = draft.title.isEmpty ? trimmed : draft.title
+                        if effectiveHasSchedule, let start = effectiveStart {
+                            store.saveItem(
+                                ScheduleItem(
+                                    kind: selectedKind,
+                                    title: resolvedTitle,
+                                    startDate: start,
+                                    endDate: selectedKind == .event ? effectiveEnd : nil,
+                                    isPinned: isPinned,
+                                    alertMode: alertMode
+                                )
+                            )
+                        } else {
+                            store.saveUnscheduledNote(resolvedTitle)
+                        }
+                        dismiss()
+                    } label: {
+                        Text("Diemleaf").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle())
+                    .disabled(trimmed.isEmpty)
                 }
 
-                TextField("Event or reminder (e.g. Math study Thursday two thirty pm for forty five minutes)", text: $inputText, axis: .vertical)
+                TextField("Quick Add (e.g. Math study Thursday two thirty pm for forty five minutes)", text: $inputText, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(3...5)
                     .padding(12)
@@ -1294,17 +1339,62 @@ private struct MacQuickAddSheet: View {
                     .buttonStyle(DiemleafTapButtonStyle(isSelected: isPinned))
                 }
 
-                if !trimmed.isEmpty {
-                    if let start = draft.startDate {
-                        let dur = draft.durationMinutes.map { " (\($0) min)" } ?? ""
-                        Text("Detected schedule: \(start.formatted(date: .abbreviated, time: .shortened))\(dur)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("No date or time detected — clicking Save sends this note to Unscheduled_Diemleaf.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                Button {
+                    pickerDraftDate = effectiveStart ?? Date()
+                    showDateTimePicker.toggle()
+                } label: {
+                    HStack {
+                        if let start = effectiveStart {
+                            let dur = draft.durationMinutes.map { " (\($0) min)" } ?? ""
+                            let sourceLabel = manualStartDate != nil ? "Selected schedule" : "Detected schedule"
+                            Text("\(sourceLabel): \(start.formatted(date: .abbreviated, time: .shortened))\(dur)")
+                        } else {
+                            Text("No date or time detected — click to pick date & time, or click Diemleaf to save to Unscheduled")
+                        }
+                        Spacer()
+                        Image(systemName: showDateTimePicker ? "chevron.up" : "calendar")
                     }
+                    .font(.caption)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(DiemleafTapButtonStyle(isSelected: showDateTimePicker))
+
+                if showDateTimePicker {
+                    VStack(alignment: .leading, spacing: 10) {
+                        DatePicker(
+                            "Date & Time",
+                            selection: $pickerDraftDate,
+                            displayedComponents: [.date, .hourAndMinute]
+                        )
+                        .datePickerStyle(.graphical)
+                        .onChange(of: pickerDraftDate) { _, newDate in
+                            manualStartDate = newDate
+                        }
+                        HStack(spacing: 8) {
+                            Button {
+                                manualStartDate = pickerDraftDate
+                                showDateTimePicker = false
+                            } label: {
+                                Text("Apply Date & Time").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(DiemleafTapButtonStyle())
+
+                            if manualStartDate != nil {
+                                Button {
+                                    manualStartDate = nil
+                                    showDateTimePicker = false
+                                } label: {
+                                    Text("Reset to Auto").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(DiemleafTapButtonStyle())
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(DiemleafColors.outline(colorScheme), lineWidth: 1)
+                    )
                 }
 
                 Text("Alerts").font(.headline)
@@ -1318,28 +1408,6 @@ private struct MacQuickAddSheet: View {
                         .buttonStyle(DiemleafTapButtonStyle(isSelected: selected))
                     }
                 }
-
-                Button {
-                    if draft.hasExplicitSchedule {
-                        store.saveItem(
-                            ScheduleItem(
-                                kind: selectedKind,
-                                title: draft.title,
-                                startDate: draft.startDate,
-                                endDate: draft.endDate,
-                                isPinned: isPinned,
-                                alertMode: alertMode
-                            )
-                        )
-                    } else {
-                        store.saveUnscheduledNote(draft.title)
-                    }
-                    dismiss()
-                } label: {
-                    Text("Save").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(DiemleafTapButtonStyle())
-                .disabled(trimmed.isEmpty)
             }
             .padding(20)
         }
