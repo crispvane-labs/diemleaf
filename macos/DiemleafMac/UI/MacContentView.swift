@@ -1455,14 +1455,48 @@ private struct MacItemEditorSheet: View {
                         .buttonStyle(DiemleafTapButtonStyle())
                 }
 
-                Button { isPinned.toggle() } label: {
-                    if isPinned {
-                        Image(systemName: "star.fill").foregroundStyle(DiemleafColors.starYellow)
+                HStack(spacing: 10) {
+                    if showConfirmDelete {
+                        Button {
+                            store.deleteItem(id: originalItem.id)
+                            dismiss()
+                        } label: {
+                            Text("Confirm Deletion").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(DiemleafTapButtonStyle(isDestructive: true))
                     } else {
-                        Text("Pinned")
+                        Button { showConfirmDelete = true } label: {
+                            Text("Delete").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(DiemleafTapButtonStyle(isDestructive: true))
                     }
+
+                    Button { isPinned.toggle() } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: isPinned ? "star.fill" : "star")
+                                .foregroundStyle(isPinned ? DiemleafColors.starYellow : DiemleafColors.onSurface(colorScheme))
+                            Text(isPinned ? "✓ Pinned" : "Pinned")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle(isSelected: isPinned))
+
+                    Button {
+                        var updated = originalItem
+                        updated.title = DiemleafPlainText.sanitize(title).trimmingCharacters(in: .whitespacesAndNewlines)
+                        updated.isPinned = isPinned
+                        updated.startDate = startDate
+                        updated.endDate = originalItem.kind == .event ? max(startDate, endDate) : nil
+                        updated.alertMode = alertMode
+                        updated.tags = tags
+                        store.saveItem(updated)
+                        dismiss()
+                    } label: {
+                        Text("Save").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(DiemleafTapButtonStyle())
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .buttonStyle(DiemleafTapButtonStyle())
 
                 TextField("Title", text: $title)
                     .textFieldStyle(.plain)
@@ -1524,39 +1558,6 @@ private struct MacItemEditorSheet: View {
                                 .buttonStyle(DiemleafTapButtonStyle(isSelected: true))
                         }
                     }
-                }
-
-                HStack(spacing: 10) {
-                    if showConfirmDelete {
-                        Button {
-                            store.deleteItem(id: originalItem.id)
-                            dismiss()
-                        } label: {
-                            Text("Confirm Deletion").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(DiemleafTapButtonStyle(isDestructive: true))
-                    } else {
-                        Button { showConfirmDelete = true } label: {
-                            Text("Delete").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(DiemleafTapButtonStyle(isDestructive: true))
-                    }
-
-                    Button {
-                        var updated = originalItem
-                        updated.title = DiemleafPlainText.sanitize(title).trimmingCharacters(in: .whitespacesAndNewlines)
-                        updated.isPinned = isPinned
-                        updated.startDate = startDate
-                        updated.endDate = originalItem.kind == .event ? max(startDate, endDate) : nil
-                        updated.alertMode = alertMode
-                        updated.tags = tags
-                        store.saveItem(updated)
-                        dismiss()
-                    } label: {
-                        Text("Save").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(DiemleafTapButtonStyle())
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .padding(20)
