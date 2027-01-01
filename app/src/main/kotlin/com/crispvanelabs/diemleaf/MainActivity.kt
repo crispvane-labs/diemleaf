@@ -612,7 +612,7 @@ private fun DiemleafAppShell(
                     isNext7DaysActive = activeOverlay == FilterOverlayView.NEXT_7_DAYS,
                     showNext7DaysFilter = true,
                     isAllActive = activeOverlay == FilterOverlayView.ALL,
-                    showAllFilter = activeTab == PrimaryTab.INTEGRATED,
+                    showAllFilter = activeTab == PrimaryTab.INTEGRATED || activeTab == PrimaryTab.CALENDAR,
                     isPinnedActive = activeOverlay == FilterOverlayView.PINNED,
                     activeTagFilter = activeTagFilterForTab,
                     isUnscheduledActive = activeOverlay == FilterOverlayView.UNSCHEDULED,
