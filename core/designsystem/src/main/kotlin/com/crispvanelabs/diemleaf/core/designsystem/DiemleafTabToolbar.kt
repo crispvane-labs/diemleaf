@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
@@ -77,6 +78,8 @@ fun DiemleafTabToolbar(
     showTomorrowFilter: Boolean = false,
     isNext7DaysActive: Boolean = false,
     showNext7DaysFilter: Boolean = false,
+    isAllActive: Boolean = false,
+    showAllFilter: Boolean = false,
     isPinnedActive: Boolean,
     activeTagFilter: String?,
     isUnscheduledActive: Boolean,
@@ -87,6 +90,7 @@ fun DiemleafTabToolbar(
     onTodayClick: () -> Unit,
     onTomorrowClick: () -> Unit = {},
     onNext7DaysClick: () -> Unit = {},
+    onAllClick: () -> Unit = {},
     onPinnedClick: () -> Unit,
     onTagsClick: () -> Unit,
     onUnscheduledClick: () -> Unit,
@@ -99,7 +103,7 @@ fun DiemleafTabToolbar(
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
-    val anySubFilterActive = isTodayActive || isTomorrowActive || isNext7DaysActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive || isTagsPaneActive
+    val anySubFilterActive = isTodayActive || isTomorrowActive || isNext7DaysActive || isAllActive || isPinnedActive || activeTagFilter != null || isUnscheduledActive || isTagsPaneActive
     val isFilterSelected = activeButton == ActiveToolbarButton.FILTER
     val isSearchSelected = activeButton == ActiveToolbarButton.SEARCH
     val isSortSelected = activeButton == ActiveToolbarButton.SORT
@@ -187,6 +191,21 @@ fun DiemleafTabToolbar(
                                 onClick = {
                                     filterMenuExpanded = false
                                     onNext7DaysClick()
+                                },
+                            )
+                        }
+                        if (showAllFilter) {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ViewList, contentDescription = null) },
+                                text = {
+                                    Text(
+                                        text = if (isAllActive) "✓ All" else "All",
+                                        fontWeight = if (isAllActive) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = {
+                                    filterMenuExpanded = false
+                                    onAllClick()
                                 },
                             )
                         }

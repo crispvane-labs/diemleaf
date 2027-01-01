@@ -81,6 +81,7 @@ fun AgendaScreen(
         AgendaWindowMode.TODAY -> "Today"
         AgendaWindowMode.TOMORROW -> "Tomorrow"
         AgendaWindowMode.NEXT_7_DAYS -> "Next 7 days"
+        AgendaWindowMode.ALL -> "All items"
     }
 
     val scopeLabel = when (scope) {
@@ -100,6 +101,11 @@ fun AgendaScreen(
             TabFilterScope.CALENDAR_ONLY -> "No calendar events in the next 7 days"
             TabFilterScope.REMINDERS_ONLY -> "No reminders in the next 7 days"
             TabFilterScope.INTEGRATED_ALL -> "Nothing scheduled in the next 7 days"
+        }
+        AgendaWindowMode.ALL -> when (scope) {
+            TabFilterScope.CALENDAR_ONLY -> "No calendar events yet"
+            TabFilterScope.REMINDERS_ONLY -> "No reminders yet"
+            TabFilterScope.INTEGRATED_ALL -> "No items yet"
         }
     }
 

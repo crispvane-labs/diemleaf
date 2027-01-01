@@ -6,6 +6,7 @@ import com.crispvanelabs.diemleaf.core.database.dao.ScheduleItemDao
 import com.crispvanelabs.diemleaf.core.database.mapper.toDomain
 import com.crispvanelabs.diemleaf.core.interop.markdown.MarkdownVaultSyncEngine
 import com.crispvanelabs.diemleaf.core.model.ItemKind
+import com.crispvanelabs.diemleaf.core.model.ItemStatus
 import com.crispvanelabs.diemleaf.core.model.RecurrenceExpander
 import com.crispvanelabs.diemleaf.core.model.TabFilterScope
 import com.crispvanelabs.diemleaf.core.model.search.DiemleafMasterSearchEngine
@@ -34,6 +35,7 @@ enum class AgendaWindowMode {
     TODAY,
     TOMORROW,
     NEXT_7_DAYS,
+    ALL,
 }
 
 data class AgendaEntryUi(
@@ -77,20 +79,28 @@ class AgendaViewModel @Inject constructor(
         .flatMapLatest { (clock, activeWindowMode) ->
         val zoneId = clock.zoneId
         val windowStartDate = when (activeWindowMode) {
-            AgendaWindowMode.TODAY, AgendaWindowMode.NEXT_7_DAYS -> clock.today
+            AgendaWindowMode.TODAY, AgendaWindowMode.NEXT_7_DAYS, AgendaWindowMode.ALL -> clock.today
             AgendaWindowMode.TOMORROW -> clock.today.plusDays(1)
         }
         val windowEndDate = when (activeWindowMode) {
-            AgendaWindowMode.TODAY -> clock.today
+            AgendaWindowMode.TODAY, AgendaWindowMode.ALL -> clock.today
             AgendaWindowMode.TOMORROW -> clock.today.plusDays(1)
             AgendaWindowMode.NEXT_7_DAYS -> clock.today.plusDays(6)
         }
         val windowStart = ZonedDateTime.of(windowStartDate, LocalTime.MIN, zoneId).toInstant()
         val windowEnd = ZonedDateTime.of(windowEndDate, LocalTime.MAX, zoneId).toInstant()
         val shortDateFmt = DateTimeFormatter.ofPattern("EEE, d MMM")
+        val dateTimeFmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+        val scheduledSourceFlow = if (activeWindowMode == AgendaWindowMode.ALL) {
+            scheduleItemDao.observeAllScheduledItems()
+        } else {
+            scheduleItemDao.observeItemsForWindow(windowStart.toEpochMilli(), windowEnd.toEpochMilli())
+        }
 
         combine(
-            scheduleItemDao.observeItemsForWindow(windowStart.toEpochMilli(), windowEnd.toEpochMilli()),
+            scheduledSourceFlow,
             scheduleItemDao.observeFloatingInboxReminders(),
             searchQuery,
             sortOption,
@@ -100,61 +110,120 @@ class AgendaViewModel @Inject constructor(
             val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
             val parsedQuery = DiemleafMasterSearchEngine.parse(activeQuery)
 
-            val scheduledRaw = windowItems.flatMap { details ->
-                val domain = details.toDomain()
-                if (!activeScope.matches(domain.kind)) return@flatMap emptyList()
-                val exceptions = details.exceptions.map { it.toDomain() }
-                RecurrenceExpander.expand(
-                    item = domain,
-                    windowStart = windowStart,
-                    windowEnd = windowEnd,
-                    exceptions = exceptions,
-                ).mapNotNull { occ ->
-                    val occDate = occ.startInstant.atZone(zoneId).toLocalDate()
+            val scheduledRaw = if (activeWindowMode == AgendaWindowMode.ALL) {
+                windowItems.mapIndexedNotNull { idx, details ->
+                    val domain = details.toDomain()
+                    if (!activeScope.matches(domain.kind)) return@mapIndexedNotNull null
+                    val isRecurring = !domain.rrule.isNullOrBlank()
+                    val exceptions = details.exceptions.map { it.toDomain() }
+                    val nextOcc = if (isRecurring) {
+                        RecurrenceExpander.nextUncompletedOccurrence(
+                            item = domain,
+                            referenceInstant = now,
+                            exceptions = exceptions,
+                        )
+                    } else {
+                        null
+                    }
+                    val rowCompleted = if (isRecurring) false else domain.status == ItemStatus.COMPLETED
+                    val start = nextOcc?.startInstant ?: domain.startInstant
+                    val end = nextOcc?.endInstant ?: domain.endInstant
                     val doc = DiemleafSearchDocument.fromScheduleItem(
-                        item = domain.copy(title = occ.title),
+                        item = domain.copy(title = nextOcc?.title ?: domain.title),
                         displayZone = zoneId,
-                        overrideDate = occDate,
-                        overrideIsCompleted = occ.isCompleted,
+                        overrideDate = start?.atZone(zoneId)?.toLocalDate(),
+                        overrideIsCompleted = rowCompleted,
                     )
-                    if (!parsedQuery.matches(doc)) return@mapNotNull null
+                    if (!parsedQuery.matches(doc)) return@mapIndexedNotNull null
 
-                    val end = occ.endInstant
-                    val baseTimeLabel = when {
-                        occ.isAllDay -> "All day"
+                    val timeLabel = when {
+                        start == null -> "Scheduled"
+                        domain.isAllDay -> "${start.atZone(zoneId).toLocalDate().format(dateFmt)} • All day"
                         end != null -> {
-                            val startStr = occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
+                            val startStr = start.atZone(zoneId).format(dateTimeFmt)
                             val endStr = end.atZone(zoneId).toLocalTime().format(timeFmt)
                             "$startStr - $endStr"
                         }
-                        else -> occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
+                        else -> start.atZone(zoneId).format(dateTimeFmt)
                     }
-                    val timeLabel = if (activeWindowMode == AgendaWindowMode.NEXT_7_DAYS) {
-                        "${occDate.format(shortDateFmt)} • $baseTimeLabel"
-                    } else {
-                        baseTimeLabel
-                    }
-                    val isOverdue = !occ.isCompleted &&
-                        occ.kind != ItemKind.EVENT &&
-                        !occ.isAllDay &&
-                        occ.startInstant.isBefore(now)
+                    val isOverdue = !rowCompleted &&
+                        domain.kind != ItemKind.EVENT &&
+                        !domain.isAllDay &&
+                        start != null &&
+                        start.isBefore(now)
 
                     AgendaEntryUi(
-                        itemId = occ.itemId,
-                        title = PlainTextSanitizer.sanitize(occ.title),
-                        kind = occ.kind,
+                        itemId = domain.id,
+                        title = PlainTextSanitizer.sanitize(nextOcc?.title ?: domain.title),
+                        kind = domain.kind,
                         timeLabel = timeLabel,
-                        sortEpochMs = occ.startInstant.toEpochMilli(),
-                        occurrenceEpochMs = occ.originalStartInstant.toEpochMilli(),
-                        isCompleted = occ.isCompleted,
+                        sortEpochMs = start?.toEpochMilli() ?: (4_102_444_800_000L + idx),
+                        occurrenceEpochMs = nextOcc?.originalStartInstant?.toEpochMilli(),
+                        isCompleted = rowCompleted,
                         isOverdue = isOverdue,
                         isFloating = false,
                         isPinned = domain.isFlagged,
                     )
                 }
+            } else {
+                windowItems.flatMap { details ->
+                    val domain = details.toDomain()
+                    if (!activeScope.matches(domain.kind)) return@flatMap emptyList()
+                    val exceptions = details.exceptions.map { it.toDomain() }
+                    RecurrenceExpander.expand(
+                        item = domain,
+                        windowStart = windowStart,
+                        windowEnd = windowEnd,
+                        exceptions = exceptions,
+                    ).mapNotNull { occ ->
+                        val occDate = occ.startInstant.atZone(zoneId).toLocalDate()
+                        val doc = DiemleafSearchDocument.fromScheduleItem(
+                            item = domain.copy(title = occ.title),
+                            displayZone = zoneId,
+                            overrideDate = occDate,
+                            overrideIsCompleted = occ.isCompleted,
+                        )
+                        if (!parsedQuery.matches(doc)) return@mapNotNull null
+
+                        val end = occ.endInstant
+                        val baseTimeLabel = when {
+                            occ.isAllDay -> "All day"
+                            end != null -> {
+                                val startStr = occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
+                                val endStr = end.atZone(zoneId).toLocalTime().format(timeFmt)
+                                "$startStr - $endStr"
+                            }
+                            else -> occ.startInstant.atZone(zoneId).toLocalTime().format(timeFmt)
+                        }
+                        val timeLabel = if (activeWindowMode == AgendaWindowMode.NEXT_7_DAYS) {
+                            "${occDate.format(shortDateFmt)} • $baseTimeLabel"
+                        } else {
+                            baseTimeLabel
+                        }
+                        val isOverdue = !occ.isCompleted &&
+                            occ.kind != ItemKind.EVENT &&
+                            !occ.isAllDay &&
+                            occ.startInstant.isBefore(now)
+
+                        AgendaEntryUi(
+                            itemId = occ.itemId,
+                            title = PlainTextSanitizer.sanitize(occ.title),
+                            kind = occ.kind,
+                            timeLabel = timeLabel,
+                            sortEpochMs = occ.startInstant.toEpochMilli(),
+                            occurrenceEpochMs = occ.originalStartInstant.toEpochMilli(),
+                            isCompleted = occ.isCompleted,
+                            isOverdue = isOverdue,
+                            isFloating = false,
+                            isPinned = domain.isFlagged,
+                        )
+                    }
+                }
             }
 
-            val floatingRaw = if (activeScope == TabFilterScope.CALENDAR_ONLY || activeWindowMode != AgendaWindowMode.TODAY) {
+            val includeFloating = activeScope != TabFilterScope.CALENDAR_ONLY &&
+                (activeWindowMode == AgendaWindowMode.TODAY || activeWindowMode == AgendaWindowMode.ALL)
+            val floatingRaw = if (!includeFloating) {
                 emptyList()
             } else {
                 floatingItems.mapIndexedNotNull { idx, details ->
@@ -177,16 +246,23 @@ class AgendaViewModel @Inject constructor(
                 }
             }
 
-            val dateHeader = if (activeWindowMode == AgendaWindowMode.NEXT_7_DAYS) {
-                "${windowStartDate.format(shortDateFmt)} – ${windowEndDate.format(shortDateFmt)}"
-            } else {
-                windowStartDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+            val scheduledSorted = activeSort.sortList(scheduledRaw, { it.title }, { it.sortEpochMs })
+            val floatingSorted = activeSort.sortList(floatingRaw, { it.title }, { it.sortEpochMs })
+            val totalCount = scheduledSorted.size + floatingSorted.size
+
+            val dateHeader = when (activeWindowMode) {
+                AgendaWindowMode.NEXT_7_DAYS ->
+                    "${windowStartDate.format(shortDateFmt)} – ${windowEndDate.format(shortDateFmt)}"
+                AgendaWindowMode.ALL ->
+                    if (totalCount == 1) "1 item" else "$totalCount items"
+                AgendaWindowMode.TODAY, AgendaWindowMode.TOMORROW ->
+                    windowStartDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
             }
 
             AgendaUiState(
                 dateHeader = dateHeader,
-                scheduledEntries = activeSort.sortList(scheduledRaw, { it.title }, { it.sortEpochMs }),
-                floatingReminders = activeSort.sortList(floatingRaw, { it.title }, { it.sortEpochMs }),
+                scheduledEntries = scheduledSorted,
+                floatingReminders = floatingSorted,
             )
         }
     }.stateIn(

@@ -25,6 +25,7 @@ enum class PersistedTabFilterOverlay {
     TODAY,
     TOMORROW,
     NEXT_7_DAYS,
+    ALL,
     UNSCHEDULED,
 }
 
