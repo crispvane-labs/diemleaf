@@ -152,9 +152,19 @@ public final class MarkdownVaultStore {
         unscheduledNotes.insert(note, at: 0)
     }
 
-    public func toggleComplete(id: String) {
+    public func toggleComplete(id: String, occurrenceDate: Date? = nil) {
         guard var item = items.first(where: { $0.id == id }) else { return }
-        item.isCompleted.toggle()
+        if item.repeatRule.frequency != .none {
+            let key = ScheduleItem.dayKey(for: occurrenceDate ?? Date())
+            if item.completedOccurrenceDays.contains(key) {
+                item.completedOccurrenceDays.remove(key)
+            } else {
+                item.completedOccurrenceDays.insert(key)
+            }
+            item.isCompleted = false
+        } else {
+            item.isCompleted.toggle()
+        }
         saveItem(item)
     }
 

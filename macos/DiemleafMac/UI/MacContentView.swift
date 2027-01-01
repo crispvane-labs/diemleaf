@@ -817,7 +817,8 @@ struct MacContentView: View {
                         .foregroundStyle(DiemleafColors.onSurface(colorScheme))
                         .padding(.vertical, 8)
                 } else {
-                    ForEach(items) { item in itemRow(item) }
+                    let occDate: Date? = (mode == .tomorrow) ? startOfTomorrow : startOfToday
+                    ForEach(items) { item in itemRow(item, occurrenceDate: occDate) }
                 }
             }
             .padding(20)
@@ -1051,13 +1052,14 @@ struct MacContentView: View {
         }
     }
 
-    private func itemRow(_ item: ScheduleItem) -> some View {
-        HStack(spacing: 12) {
+    private func itemRow(_ item: ScheduleItem, occurrenceDate: Date? = nil) -> some View {
+        let rowCompleted = item.isCompleted(on: occurrenceDate ?? Date())
+        return HStack(spacing: 12) {
             Button {
-                store.toggleComplete(id: item.id)
+                store.toggleComplete(id: item.id, occurrenceDate: occurrenceDate)
             } label: {
                 Image(systemName: item.kind == .reminder
-                      ? (item.isCompleted ? "checkmark.square.fill" : "square")
+                      ? (rowCompleted ? "checkmark.square.fill" : "square")
                       : "calendar")
                     .font(.title3)
             }
@@ -1069,7 +1071,7 @@ struct MacContentView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title)
                         .font(.body.weight(.medium))
-                        .strikethrough(item.isCompleted)
+                        .strikethrough(rowCompleted)
                     if let start = item.startDate {
                         Text(start.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption)

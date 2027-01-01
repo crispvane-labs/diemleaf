@@ -234,6 +234,7 @@ public struct ScheduleItem: Identifiable, Equatable, Sendable {
     public var repeatRule: RepeatRule
     public var isPinned: Bool
     public var isCompleted: Bool
+    public var completedOccurrenceDays: Set<String>
     public var alertMode: AlertDeliveryMode
     public var tags: [String]
     public var updatedAt: Date
@@ -248,6 +249,7 @@ public struct ScheduleItem: Identifiable, Equatable, Sendable {
         repeatRule: RepeatRule = RepeatRule(),
         isPinned: Bool = false,
         isCompleted: Bool = false,
+        completedOccurrenceDays: Set<String> = [],
         alertMode: AlertDeliveryMode = .notifyNoAlarm,
         tags: [String] = [],
         updatedAt: Date = Date()
@@ -261,9 +263,22 @@ public struct ScheduleItem: Identifiable, Equatable, Sendable {
         self.repeatRule = repeatRule
         self.isPinned = isPinned
         self.isCompleted = isCompleted
+        self.completedOccurrenceDays = completedOccurrenceDays
         self.alertMode = alertMode
         self.tags = tags
         self.updatedAt = updatedAt
+    }
+
+    public static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
+        let comps = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
+    }
+
+    public func isCompleted(on date: Date, calendar: Calendar = .current) -> Bool {
+        if repeatRule.frequency == .none {
+            return isCompleted
+        }
+        return completedOccurrenceDays.contains(ScheduleItem.dayKey(for: date, calendar: calendar))
     }
 }
 
@@ -358,6 +373,9 @@ public enum MarkdownItemCodec {
         }
         lines.append("pinned: \(item.isPinned)")
         lines.append("completed: \(item.isCompleted)")
+        if !item.completedOccurrenceDays.isEmpty {
+            lines.append("completed_occurrences: \(item.completedOccurrenceDays.sorted().joined(separator: ", "))")
+        }
         lines.append("alert_mode: \(item.alertMode.rawValue)")
         if !item.tags.isEmpty {
             lines.append("tags: \(item.tags.joined(separator: ", "))")
@@ -396,6 +414,12 @@ public enum MarkdownItemCodec {
         )
         let pinned = (meta["pinned"] ?? "false").lowercased() == "true"
         let completed = (meta["completed"] ?? "false").lowercased() == "true"
+        let completedOccDays = Set(
+            (meta["completed_occurrences"] ?? "")
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        )
         let alert = meta["alert_mode"].flatMap(AlertDeliveryMode.init(rawValue:)) ?? .notifyNoAlarm
         let tags = (meta["tags"] ?? "")
             .split(separator: ",")
@@ -413,6 +437,7 @@ public enum MarkdownItemCodec {
             repeatRule: repeatRule,
             isPinned: pinned,
             isCompleted: completed,
+            completedOccurrenceDays: completedOccDays,
             alertMode: alert,
             tags: tags,
             updatedAt: updated
