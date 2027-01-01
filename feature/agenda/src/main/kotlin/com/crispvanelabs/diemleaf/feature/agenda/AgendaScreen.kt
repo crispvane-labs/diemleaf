@@ -86,7 +86,7 @@ fun AgendaScreen(
     val scopeLabel = when (scope) {
         TabFilterScope.CALENDAR_ONLY -> if (windowMode == AgendaWindowMode.TODAY) "Calendar Events" else "Calendar List"
         TabFilterScope.REMINDERS_ONLY -> if (windowMode == AgendaWindowMode.TODAY) "Reminders" else "Reminders List"
-        TabFilterScope.INTEGRATED_ALL -> "Calendar Events & Reminders"
+        TabFilterScope.INTEGRATED_ALL -> if (windowMode == AgendaWindowMode.TODAY) "Calendar Events & Reminders" else "Integrated List"
     }
 
     val emptyStateTitle = when (windowMode) {
