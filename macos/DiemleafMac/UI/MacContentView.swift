@@ -13,6 +13,9 @@ private enum MacToolbarItem: Equatable {
 private enum MacFilterView: Equatable {
     case none
     case today
+    case tomorrow
+    case next7Days
+    case all
     case pinned
     case tags
     case unscheduled
@@ -188,11 +191,30 @@ struct MacContentView: View {
             .padding(.bottom, (activeToolbar == .none || activeToolbar == .settings) ? 10 : 4)
 
             if activeToolbar == .filter {
-                HStack(spacing: 8) {
-                    filterChip("Today", target: .today)
-                    filterChip("Pinned", target: .pinned)
-                    filterChip("Tags", target: .tags)
-                    filterChip("Unscheduled", target: .unscheduled)
+                let hasActiveFilter = activeFilterView != .none || activeTagFilter != nil
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        filterChip("Today", target: .today)
+                        filterChip("Tomorrow", target: .tomorrow)
+                        filterChip("7 days", target: .next7Days)
+                        filterChip("All", target: .all)
+                    }
+                    HStack(spacing: 8) {
+                        filterChip("Pinned", target: .pinned)
+                        filterChip("Tags", target: .tags)
+                        filterChip("Unscheduled", target: .unscheduled)
+                        if hasActiveFilter {
+                            Button {
+                                activeFilterView = .none
+                                setActiveTagFilter(nil)
+                                activeToolbar = .none
+                            } label: {
+                                Text("Show All (Clear Filter)")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(DiemleafTapButtonStyle())
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
@@ -282,6 +304,12 @@ struct MacContentView: View {
             unscheduledPaneView
         } else if activeFilterView == .today && activeTab != .calendar {
             todayFilteredView
+        } else if activeFilterView == .tomorrow {
+            windowFilteredView(mode: .tomorrow)
+        } else if activeFilterView == .next7Days {
+            windowFilteredView(mode: .next7Days)
+        } else if activeFilterView == .all {
+            windowFilteredView(mode: .all)
         } else {
             switch activeTab {
             case .calendar: calendarTabView
@@ -602,14 +630,111 @@ struct MacContentView: View {
         let today = Date()
         let items = scopedItemsForActiveTab().filter { item in
             guard let start = item.startDate else { return false }
-            return cal.isDate(start, inSameDayAs: today)
+            let dates = item.repeatRule.occurrences(startingAt: start, calendar: cal)
+            return dates.contains { cal.isDate($0, inSameDayAs: today) }
         }
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Today (\(activeTab.rawValue))").font(.headline)
                 if items.isEmpty {
                     Text("Nothing scheduled for today in \(activeTab.rawValue).")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
+                } else {
+                    ForEach(items) { item in itemRow(item) }
+                }
+            }
+            .padding(20)
+        }
+    }
+
+    private func windowFilteredView(mode: MacFilterView) -> some View {
+        let cal = Calendar.current
+        let startOfToday = cal.startOfDay(for: Date())
+        let startOfTomorrow = cal.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
+        let endOf7Days = cal.date(byAdding: .day, value: 6, to: startOfToday) ?? startOfToday
+        let endOf7DaysMax = cal.date(byAdding: DateComponents(day: 7, second: -1), to: startOfToday) ?? endOf7Days
+
+        let scoped = scopedItemsForActiveTab()
+        let items: [ScheduleItem] = {
+            switch mode {
+            case .tomorrow:
+                return scoped.filter { item in
+                    guard let start = item.startDate else { return false }
+                    let dates = item.repeatRule.occurrences(startingAt: start, calendar: cal)
+                    return dates.contains { cal.isDate($0, inSameDayAs: startOfTomorrow) }
+                }
+            case .next7Days:
+                return scoped.filter { item in
+                    guard let start = item.startDate else { return false }
+                    let dates = item.repeatRule.occurrences(startingAt: start, calendar: cal)
+                    return dates.contains { $0 >= startOfToday && $0 <= endOf7DaysMax }
+                }
+            case .all:
+                return scoped
+            default:
+                return scoped
+            }
+        }()
+
+        let headerTitle: String = {
+            switch mode {
+            case .tomorrow: return "Tomorrow"
+            case .next7Days: return "Next 7 days"
+            case .all: return "All items"
+            default: return "Today"
+            }
+        }()
+
+        let scopeListLabel: String = {
+            switch activeTab {
+            case .calendar: return "Calendar List"
+            case .reminders: return "Reminders List"
+            case .integrated: return "Integrated List"
+            }
+        }()
+
+        let subtitlePrefix: String = {
+            switch mode {
+            case .tomorrow:
+                return startOfTomorrow.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            case .next7Days:
+                let s = startOfToday.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                let e = endOf7Days.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                return "\(s) – \(e)"
+            case .all:
+                return items.count == 1 ? "1 item" : "\(items.count) items"
+            default:
+                return startOfToday.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            }
+        }()
+
+        let emptyText: String = {
+            switch (mode, activeTab) {
+            case (.tomorrow, .calendar): return "No calendar events tomorrow."
+            case (.tomorrow, .reminders): return "No reminders tomorrow."
+            case (.tomorrow, .integrated): return "Nothing scheduled for tomorrow."
+            case (.next7Days, .calendar): return "No calendar events in the next 7 days."
+            case (.next7Days, .reminders): return "No reminders in the next 7 days."
+            case (.next7Days, .integrated): return "Nothing scheduled in the next 7 days."
+            case (.all, .calendar): return "No calendar events yet."
+            case (.all, .reminders): return "No reminders yet."
+            default: return "No items yet."
+            }
+        }()
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(headerTitle)
+                        .font(.title2.bold())
+                    Text("\(subtitlePrefix) • \(scopeListLabel)")
+                        .font(.subheadline)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
+                }
+                if items.isEmpty {
+                    Text(emptyText)
+                        .foregroundStyle(DiemleafColors.onSurface(colorScheme))
+                        .padding(.vertical, 8)
                 } else {
                     ForEach(items) { item in itemRow(item) }
                 }
